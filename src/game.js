@@ -2,7 +2,9 @@ import * as T from 'three'
 import { maple } from './textures.js'
 import { puddles } from './puddles.js'
 import { buildCity } from './city.js'
-import { coupe, sedan } from './car.js'
+import {chase} from './camera.js'
+import {repair} from './drive.js'
+import { factoryCar, sedan } from './car.js'
 import {
   drive,
   spawn,
@@ -108,18 +110,18 @@ export async function createGame() {
   const water = puddles(groundMap)
   scene.add(water)
   const player = spawn(),
-    car = coupe(),
+    followCam=chase(),
     traffic = makeTraffic()
   const models = [0x8e3231, 0x263244, 0xabc4ce, 0xbd9861, 0x354b51].map(sedan)
   for (const [i, t] of traffic.entries()) {
     t.model = models[i % models.length].clone()
     scene.add(t.model)
   }
+  let car=factoryCar(player.spec)
   scene.add(car.root)
   const leaves = fallingLeaves(scene)
   let time = 0,
-    camAngle = 0,
-    view = 0,
+
     quality = 1,
     range = 300,
     elapsed = 0,
@@ -144,28 +146,8 @@ export async function createGame() {
   document.body.append(renderer.domElement)
 
   function follow(dt) {
-    const speed = Math.abs(player.v)
-    camAngle = damp(camAngle, player.yaw, 8.5, dt)
-    const s = Math.sin(camAngle),
-      c = Math.cos(camAngle)
-    const { x, z } = player
-    let dist = [6.35, 8.65, 4.87][view] + speed * 0.019
-    let height = [2.5, 3.98, 1.63][view]
-    // Shorten the boom at walls instead of viewing the car through buildings.
-    for (const box of world.near(x, z)) {
-      if (!box.building) continue
-      for (let d = 0.6; d < dist; d += 0.3) {
-        if (Math.abs(x - d * s - box.x) < box.w + 0.36 && Math.abs(z + d * c - box.z) < box.d + 0.36) {
-          height += Math.max(0, dist - d) * 0.38
-          dist = d
-          break
-        }
-      }
-    }
-    camera.position.set(x - s * dist, height, z + c * dist)
-    camera.lookAt(x + s * 4.3, 1.03, z - c * 4.3)
-    camera.fov = damp(camera.fov, 58 + speed * 0.28, 4, dt)
-    camera.updateProjectionMatrix()
+    followCam.update(camera,player,world,dt)
+    const {x,z}=player
     sun.target.position.set(Math.round(x), 0, Math.round(z))
     sun.position.copy(sun.target.position).add(new T.Vector3(-42, 65, -40))
     for (const m of chunks) {
@@ -199,7 +181,7 @@ export async function createGame() {
     follow(dt)
     leaves(player, time)
     renderer.render(scene, camera)
-    const kmh = Math.round(Math.abs(player.v) * 3.6)
+    const kmh = Math.round(player.kmh)
     const gear = player.v < -0.2 ? 'R' : kmh < 1 ? 'N' : Math.min(6, 1 + Math.floor(kmh / 36))
     const rpm = kmh < 1 ? 0.09 : typeof gear === 'number' ? 0.28 + (kmh % 36) / 51 : kmh / 48
     hudTime -= dt
@@ -207,6 +189,8 @@ export async function createGame() {
       speedometer.textContent = String(kmh).padStart(3, '0')
       shift.textContent = gear
       meter.style.width = rpm * 100 + '%'
+      $('#fix').hidden=player.damage<.005
+      $('#fix').textContent='Повреждения '+Math.round(player.damage*100)+'%  ·  F  Ремонт'
       area.textContent = district(player.x, player.z)
       drawMap(player, world, traffic)
       hudTime = 0.045
@@ -216,16 +200,20 @@ export async function createGame() {
   return {
     configure,
     tick,
-    changeView() {
-      view = (view + 1) % 3
-    },
+    drag:followCam.drag,
+    changeView:followCam.change,
+    repair(){repair(player)},
     reset() {
       resetToRoad(player, traffic)
-      camAngle = player.yaw
+      followCam.reset(player.yaw)
     },
-    restart() {
-      Object.assign(player, spawn())
-      camAngle = time = elapsed = hudTime = 0
+    restart(spec=player.spec) {
+      scene.remove(car.root)
+      car=factoryCar(spec)
+      scene.add(car.root)
+      Object.assign(player,spawn(spec))
+      followCam.reset(0)
+      time = elapsed = hudTime = 0
       const fresh = makeTraffic()
       traffic.forEach((car, i) => Object.assign(car, fresh[i]))
     },

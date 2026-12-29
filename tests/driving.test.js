@@ -20,12 +20,12 @@ function step(p, seconds, input, world = empty, cars = []) {
 
 test('accelerates, coasts and brakes into reverse', () => {
   const p = spawn()
-  step(p, 2, { up: true })
+  step(p, 3.25, { up: true })
   const speed = p.v
   assert.ok(speed > 18 && p.z < 75)
   step(p, 0.25, {})
   assert.ok(p.v < speed && p.v > 16)
-  step(p, 0.5, { down: true })
+  step(p, 0.9, { down: true })
   assert.ok(p.v > 0 && p.v < 11 && p.brake)
   step(p, 1, { down: true })
   assert.ok(p.v < 0)
@@ -102,4 +102,51 @@ test('traffic follows the street grid and yields to the player', () => {
       }
   }
   assert.ok(Math.hypot(t.x - x, t.z - z) > 10)
+})
+
+import {fleet,sprint} from '../src/fleet.js'
+import {boom} from '../src/camera.js'
+import {repair} from '../src/drive.js'
+
+test('factory cars reach distinct 0-100 times and respect individual top speeds',()=>{
+  const results=new Set()
+  for (const spec of fleet){
+    const p=spawn(spec)
+    let t=0
+    while(p.v<100/3.6 && t<18){step(p,1/120,{up:true});t+=1/120}
+    assert.ok(Math.abs(t-Number(sprint(spec)))<.2 && t<12)
+    results.add(t)
+    step(p,95,{up:true})
+    assert.ok(Math.abs(p.kmh-spec.top)<1)
+  }
+  assert.equal(results.size,4)
+})
+test('speedometer measures both axes in metres per second, including drifting',()=>{
+  const p={...spawn(),v:18,side:7}
+  const dt=1/120
+  step(p,dt,{hand:true})
+  const distance=Math.hypot(p.x-2.65,p.z-92)
+  assert.ok(Math.abs(p.kmh-distance*3.6/dt*(1-Math.exp(-15*dt)))<.001)
+})
+test('damage depends on collision energy, persists through recovery and can be repaired',()=>{
+  const world=new Obstacles()
+  world.add(0,89,20,1,true)
+  const impacts=[6,25].map(v=>{
+    const p={...spawn(),v}
+    step(p,.2,{},world)
+    const damage=p.damage
+    assert.ok(p.front===damage&&damage>0)
+    resetToRoad(p,[])
+    assert.equal(p.damage,damage)
+    repair(p)
+    assert.equal(p.damage+p.front,0)
+    return damage
+  })
+  assert.ok(impacts[1]>impacts[0]*2)
+})
+test('camera stops before walls and clears parallel obstacles',()=>{
+  const boxes=[{x:2,z:5,w:2,d:.1,building:true}]
+  assert.ok(Math.abs(boom(0,0,0,1,7,boxes)-4.58)<.001)
+  assert.equal(boom(-1,0,0,1,7,boxes),7)
+  assert.ok(boom(0,0,.4,.92,7,boxes)<5)
 })

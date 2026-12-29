@@ -21,6 +21,7 @@
       </symbol>
       <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zm13 1 5 5m0-5-5 5" /></symbol>
       <symbol id="screen" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6" /></symbol>
+      <symbol id="vehicle" viewBox="0 0 24 24"><path d="M3 11l3-6h12l3 6v8H3zm0 0h18M6 15h2m8 0h2M5 19v2m14-2v2"/></symbol>
       <symbol id="gear" viewBox="0 0 24 24">
         <path
           d="m10 2-.6 2.4-2 .9L5 4.1 2.4 8.5l2 1.8v3.4l-2 1.8L5 20l2.4-1.3 2 .9.6 2.4h4l.6-2.4 2-.9L19 20l2.6-4.5-2-1.8v-3.4l2-1.8L19 4l-2.4 1.3-2-.9L14 2Z"
@@ -56,6 +57,7 @@
           <button id="play" class="selected">
             <svg><use href="#flag" /></svg><span>Свободная езда</span><svg><use href="#arrows" /></svg>
           </button>
+          <button id="cars"><svg><use href="#vehicle"/></svg><span>Выбор автомобиля</span><svg><use href="#arrows"/></svg></button>
           <button id="settings">
             <svg><use href="#gear" /></svg><span>Настройки</span><svg><use href="#arrows" /></svg>
           </button>
@@ -77,14 +79,25 @@
         <div class="line">Движение <strong>WASD / Стрелки</strong></div>
         <div class="line">Ручной тормоз <strong>Пробел</strong></div>
         <div class="line">Вернуться на дорогу <strong>R</strong></div>
-        <div class="line">Камера / Пауза <strong>C / Esc</strong></div>
+        <div class="line">Ремонт <strong>F</strong></div><div class="line">Камера / Пауза <strong>Мышь, C / Esc</strong></div>
         <nav><button id="back" class="selected">Назад</button></nav>
       </section>
       <footer>
         <div class="help"><kbd>↑</kbd><kbd>↓</kbd> Выбор <kbd>Enter ↵</kbd> Подтвердить</div>
-        <div class="version">v1.0.0 <b></b></div>
+        <div class="version">v0.2 <b></b></div>
       </footer>
     </main>
+    <div id="garage" hidden>
+      <div id="studio"></div>
+      <button id="leave">‹　Назад</button>
+      <div id="catalog">
+        <div class="overline"><span id="className"></span><span id="serial"></span></div>
+        <div class="model"><button id="previous" aria-label="Предыдущий автомобиль">‹</button><h2 id="modelName"></h2><button id="next" aria-label="Следующий автомобиль">›</button></div>
+        <div id="specs"></div>
+        <button id="choose">Выбрать и выехать　»</button>
+      </div>
+      <div class="gesture">Тяните для поворота　·　Колесо или щипок для масштаба</div>
+    </div>
     <aside id="hud" hidden>
       <div id="district">
         <svg><use href="#pin" /></svg><span></span>
@@ -92,13 +105,14 @@
       <button id="pauseBtn" aria-label="Пауза">
         <svg><use href="#pause" /></svg>
       </button>
+      <button id="fix" hidden></button>
       <canvas id="map" width="384" height="384"></canvas>
       <div id="speed">
         <div><small id="shift">N</small><span>000</span></div>
         <div class="rpm"><div></div></div>
         км/ч
       </div>
-      <div id="hint">WASD / Стрелки · Пробел — ручник · C — камера · R — на дорогу · Esc — пауза</div>
+      <div id="hint">WASD / Стрелки · Пробел — ручник · Мышь / C — камера · R — на дорогу · Esc — пауза</div>
       <div id="touch">
         <button data-key="ArrowLeft">‹</button><button data-key="ArrowRight">›</button>
         <button data-key="Space">Ручник</button><button data-key="ArrowDown">↓</button

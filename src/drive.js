@@ -1,9 +1,10 @@
+import { fleet, thrust } from './fleet.js'
 export const roadsX = [-565, -437, -275, -154, 0, 124, 290, 412, 565]
 export const roadsZ = [-565, -415, -303, -132, 0, 163, 267, 425, 565]
 export const width = (n) => (!n || Math.abs(n) === 565 || n === -275 || n === 267 ? 21 : 12)
 export const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x))
 export const damp = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt))
-export const spawn = () => ({ x: 2.65, z: 92, v: 0, side: 0, yaw: 0, steer: 0, brake: false, impact: 0 })
+export const spawn = (spec=fleet[0]) => ({spec,damage:0,front:0,rear:0,sideDamage:0,accel:0,kmh:0, x: 2.65, z: 92, v: 0, side: 0, yaw: 0, steer: 0, brake: false, impact: 0 })
 export const district = (x, z) =>
   z < -303
     ? 'Заднепровье'
@@ -48,7 +49,10 @@ function resolve(p, nx, nz, depth) {
     lateral = nx * c + nz * s
   const hit = forward * p.v + lateral * p.side
   if (hit < 0) {
-    p.impact = Math.max(p.impact, -hit)
+    if(-hit>p.impact){
+      p.impact=-hit
+      p.contact=Math.abs(forward)<.55?'sideDamage':forward<0?'front':'rear'
+    }
     p.v -= 1.12 * hit * forward
     p.side -= 1.12 * hit * lateral
   }
@@ -59,7 +63,8 @@ function collide(p, world, traffic) {
   const nearby = world.near(p.x, p.z)
   const s = Math.sin(p.yaw),
     c = Math.cos(p.yaw)
-  for (const offset of [-1.32, 0, 1.32]) {
+  const extent=p.spec.length/2-.94
+  for (const offset of [-extent, 0, extent]) {
     for (const box of nearby) {
       const x = p.x + offset * s - box.x,
         z = p.z - offset * c - box.z
@@ -87,25 +92,49 @@ function collide(p, world, traffic) {
 }
 
 export function drive(p, input, dt, world, traffic = []) {
+  const spec=p.spec
   const gas = Number(input.up) - Number(input.down)
   const speed = Math.abs(p.v)
   const turn = Number(input.right) - Number(input.left)
   p.steer = damp(p.steer, turn, turn ? 6.6 : 10, dt)
   p.brake = !!input.hand || gas * p.v < 0
   p.impact = 0
-  if (gas && !input.hand) {
-    const power = p.brake ? 18 : gas > 0 ? 10.8 : 6
-    p.v += gas * power * dt
+  const rolling = 1.12 + .00075*speed*speed
+  const effort = input.hand ? -Math.sign(p.v)*13 :
+    p.brake ? gas*spec.braking :
+    gas>0 ? thrust(spec,speed)*(1-.24*p.damage) :
+    gas<0 ? -4.8 : -Math.sign(p.v)*rolling
+  p.accel=damp(p.accel,effort,p.brake?18:9,dt)
+  if(p.brake||!gas){
+    p.v=Math.sign(p.v)*Math.max(0,speed-Math.abs(p.accel)*dt)
+    if(!p.v)p.accel=0
+  }else{
+    p.v=clamp(p.v+p.accel*dt,-13,spec.top/3.6)
   }
-  const drag = (input.hand ? 14 : gas ? 0.35 : 2.1) + 0.0036 * speed * speed
-  p.v = clamp(Math.sign(p.v) * Math.max(0, Math.abs(p.v) - drag * dt), -13, 55)
-  const angle = ((p.steer * Math.tanh(p.v / 7) * 2.12) / (1 + speed * 0.024)) * dt * (input.hand ? 1.58 : 1)
+  const angle = p.steer*Math.tanh(p.v/6)*spec.turn/(1+speed*.026)*dt*(input.hand?1.7:1)
   p.yaw += angle
-  // Rotate momentum into the new body frame. Handbrake releases lateral grip.
-  p.side = damp(p.side - p.v * angle, 0, input.hand ? 1.5 : 10, dt)
+  // Rotate momentum into the new body frame before applying tyre grip.
+  const forward=p.v*Math.cos(angle)+p.side*Math.sin(angle)
+  p.side=damp(p.side*Math.cos(angle)-p.v*Math.sin(angle),0,input.hand?1.55:spec.grip,dt)
+  p.v=forward
+  const x=p.x,z=p.z
   p.x += (Math.sin(p.yaw) * p.v + Math.cos(p.yaw) * p.side) * dt
   p.z += (-Math.cos(p.yaw) * p.v + Math.sin(p.yaw) * p.side) * dt
   collide(p, world, traffic)
+  if(p.impact>2.5){
+    const severity=clamp((p.impact-2.5)**1.4*spec.mass/235000,0,1)
+    p.damage=Math.min(1,p.damage+severity)
+    p[p.contact]=Math.min(1,p[p.contact]+severity)
+    p.accel=0
+  }
+  // Sample resolved displacement, including lateral slide. Recovery never contributes.
+  const measured=3.6*Math.hypot(p.x-x,p.z-z)/dt
+  p.kmh=damp(p.kmh,measured,15,dt)
+  if(measured<.1&&p.kmh<.5)p.kmh=0
+}
+
+export function repair(p){
+  p.damage=p.front=p.rear=p.sideDamage=0
 }
 
 export function resetToRoad(p, traffic) {
@@ -114,7 +143,8 @@ export function resetToRoad(p, traffic) {
     z = nearest(roadsZ, p.z)
   const vertical = Math.abs(p.x - x) < Math.abs(p.z - z)
   const dir = (vertical ? Math.cos(p.yaw) : Math.sin(p.yaw)) >= 0 ? 1 : -1
-  const spot = spawn()
+  const spot = spawn(p.spec)
+  for(const key of ['damage','front','rear','sideDamage'])spot[key]=p[key]
   spot.yaw = vertical ? (dir > 0 ? 0 : Math.PI) : (dir * Math.PI) / 2
   for (let i = 0; i < 30; i++) {
     const shift = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 6
