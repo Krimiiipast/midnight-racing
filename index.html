@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Midnight Racing — Смоленск</title>
+    <link rel="icon" href="./icon.svg" />
+    <link rel="preload" href="./midnight.webp" as="image" />
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <symbol id="pin" viewBox="0 0 24 24">
+        <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" />
+        <circle cx="12" cy="10" r="2.8" />
+      </symbol>
+      <symbol id="cloud" viewBox="0 0 24 24">
+        <path d="M7 19a5.5 5.5 0 1 1 1.2-10.9 6.4 6.4 0 0 1 12 3.2A4 4 0 0 1 19 19Z" />
+      </symbol>
+      <symbol id="sound" viewBox="0 0 24 24">
+        <path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8m3-11q7 7 0 14" />
+      </symbol>
+      <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zm13 1 5 5m0-5-5 5" /></symbol>
+      <symbol id="screen" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6" /></symbol>
+      <symbol id="gear" viewBox="0 0 24 24">
+        <path
+          d="m10 2-.6 2.4-2 .9L5 4.1 2.4 8.5l2 1.8v3.4l-2 1.8L5 20l2.4-1.3 2 .9.6 2.4h4l.6-2.4 2-.9L19 20l2.6-4.5-2-1.8v-3.4l2-1.8L19 4l-2.4 1.3-2-.9L14 2Z"
+        />
+        <circle cx="12" cy="12" r="3.3" />
+      </symbol>
+      <symbol id="arrows" viewBox="0 0 24 24"><path d="m4 5 7 7-7 7m9-14 7 7-7 7" /></symbol>
+      <symbol id="flag" viewBox="0 0 24 24">
+        <path d="M3 22V3h18v12H3" />
+        <path stroke="none" fill="currentColor" d="M3 3h6v6H3zm6 6h6v6H9zm6-6h6v6h-6z" />
+      </symbol>
+      <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4" /></symbol>
+    </svg>
+    <main id="menu">
+      <header>
+        <div class="location">
+          <svg><use href="#pin" /></svg>Смоленск, Россия<i></i><svg><use href="#cloud" /></svg>+8°C
+        </div>
+        <div class="tools">
+          <button id="audio" aria-label="Звук" title="Звук">
+            <svg><use href="#sound" /></svg>
+          </button>
+          <button id="fullscreen" aria-label="Полный экран" title="Полный экран">
+            <svg><use href="#screen" /></svg>
+          </button>
+        </div>
+      </header>
+      <section id="home">
+        <h1>
+          Midnight<span><b></b>Racing</span>
+        </h1>
+        <nav id="choices">
+          <button id="play" class="selected">
+            <svg><use href="#flag" /></svg><span>Свободная езда</span><svg><use href="#arrows" /></svg>
+          </button>
+          <button id="settings">
+            <svg><use href="#gear" /></svg><span>Настройки</span><svg><use href="#arrows" /></svg>
+          </button>
+          <button id="exit" hidden><span>В главное меню</span></button>
+        </nav>
+        <div id="status" role="status" hidden></div>
+      </section>
+      <section id="options" hidden>
+        <h2>Настройки</h2>
+        <label
+          >Графика<select id="quality">
+            <option value="0">Низкая</option>
+            <option value="1" selected>Средняя</option>
+            <option value="2">Высокая</option>
+          </select></label
+        >
+        <label>Громкость<input type="range" min="0" max="100" value="45" id="volume" /></label>
+        <h3>Управление</h3>
+        <div class="line">Движение <strong>WASD / Стрелки</strong></div>
+        <div class="line">Ручной тормоз <strong>Пробел</strong></div>
+        <div class="line">Вернуться на дорогу <strong>R</strong></div>
+        <div class="line">Камера / Пауза <strong>C / Esc</strong></div>
+        <nav><button id="back" class="selected">Назад</button></nav>
+      </section>
+      <footer>
+        <div class="help"><kbd>↑</kbd><kbd>↓</kbd> Выбор <kbd>Enter ↵</kbd> Подтвердить</div>
+        <div class="version">v1.0.0 <b></b></div>
+      </footer>
+    </main>
+    <aside id="hud" hidden>
+      <div id="district">
+        <svg><use href="#pin" /></svg><span></span>
+      </div>
+      <button id="pauseBtn" aria-label="Пауза">
+        <svg><use href="#pause" /></svg>
+      </button>
+      <canvas id="map" width="384" height="384"></canvas>
+      <div id="speed">
+        <div><small id="shift">N</small><span>000</span></div>
+        <div class="rpm"><div></div></div>
+        км/ч
+      </div>
+      <div id="hint">WASD / Стрелки · Пробел — ручник · C — камера · R — на дорогу · Esc — пауза</div>
+      <div id="touch">
+        <button data-key="ArrowLeft">‹</button><button data-key="ArrowRight">›</button>
+        <button data-key="Space">Ручник</button><button data-key="ArrowDown">↓</button
+        ><button data-key="ArrowUp">↑</button>
+      </div>
+    </aside>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,357 @@
+import * as T from 'three'
+import { roadsX, roadsZ, width, Obstacles, randomSeed } from './drive.js'
+import { asphalt, facade, haze, sign, maple } from './textures.js'
+
+const leaf = maple()
+const block = new T.BoxGeometry()
+const post = new T.CylinderGeometry(0.42, 0.55, 1, 7)
+const roof = new T.ConeGeometry(0.68, 1, 8)
+const dome = new T.SphereGeometry(0.5, 16, 10)
+const flat = new T.PlaneGeometry()
+const lit = new T.MeshLambertMaterial()
+// Draw paint after the translucent wet surface, with a bias against z-fighting.
+const markings = new T.MeshLambertMaterial({
+  transparent: true,
+  opacity: 0.91,
+  polygonOffset: true,
+  polygonOffsetFactor: -1,
+  polygonOffsetUnits: -1,
+})
+const bright = new T.MeshBasicMaterial()
+const iron = 0x32353a
+const cream = 0xf0dda9
+
+// Static scenery shares draw calls. Chunk bounds also cull distant instances.
+function batches(scene) {
+  const groups = new Map(),
+    dummy = new T.Object3D()
+  function add(shape, material, color, x, y, z, w, h, d, ry = 0, rx = 0, rz = 0) {
+    const cell = shape === leaf ? 55 : 155
+    const key = [Math.floor(x / cell), Math.floor(z / cell), shape.id, material.id].join('/')
+    if (!groups.has(key)) groups.set(key, { shape, material, items: [] })
+    dummy.position.set(x, y, z)
+    dummy.scale.set(w, h, d)
+    dummy.rotation.set(rx, ry, rz, 'YXZ')
+    dummy.updateMatrix()
+    groups.get(key).items.push([dummy.matrix.clone(), new T.Color(color)])
+  }
+  function finish() {
+    const chunks = []
+    for (const { shape, material, items } of groups.values()) {
+      const mesh = new T.InstancedMesh(shape, material, items.length)
+      items.forEach(([m, c], i) => {
+        mesh.setMatrixAt(i, m)
+        mesh.setColorAt(i, c)
+      })
+      mesh.castShadow = material.isMeshLambertMaterial && shape !== flat && shape !== leaf
+      mesh.receiveShadow = material.isMeshLambertMaterial && shape !== leaf
+      mesh.userData.detail = shape === leaf || material.userData.detail
+      mesh.computeBoundingSphere()
+      scene.add(mesh)
+      chunks.push(mesh)
+    }
+    groups.clear()
+    return chunks
+  }
+  return { add, finish }
+}
+
+export function buildCity(scene, trees, sky) {
+  const world = new Obstacles(),
+    rand = randomSeed(504)
+  const { add, finish } = batches(scene)
+  const box = (...args) => add(block, lit, ...args)
+  const pole = (...args) => add(post, lit, ...args)
+  const glow = new T.MeshBasicMaterial({
+    map: haze(),
+    transparent: true,
+    opacity: 0.55,
+    blending: T.AdditiveBlending,
+    depthWrite: false,
+  })
+  const shadow = new T.MeshBasicMaterial({ map: haze(), transparent: true, opacity: 0.75, depthWrite: false })
+  shadow.userData.detail = true
+  const walls = facade()
+  const signs = ['КОФЕ', 'КНИГИ', 'АПТЕКА', 'ПЕКАРНЯ', 'ЦВЕТЫ', 'ОТЕЛЬ'].map(
+    (title, i) => new T.MeshBasicMaterial({ map: sign(title, ['#683129', '#20435c', '#216246'][i % 3]) }),
+  )
+  const groundMap = asphalt()
+  const road = new T.Mesh(
+    new T.PlaneGeometry(1250, 1250),
+    new T.MeshPhongMaterial({
+      map: groundMap,
+      bumpMap: groundMap,
+      bumpScale: 0.035,
+      specular: 0x777777,
+      shininess: 28,
+      envMap: sky,
+      combine: T.MixOperation,
+      reflectivity: 0.115,
+    }),
+  )
+  road.rotation.x = -Math.PI / 2
+  road.receiveShadow = true
+  scene.add(road)
+  const leaves = [0xd37925, 0xb85912, 0xffbb39, 0x914b24]
+  const forest = new T.MeshBasicMaterial({ map: trees, alphaTest: 0.47, side: T.DoubleSide })
+  const species = [0, 1, 2].map((i) => {
+    const g = flat.clone(),
+      uv = g.attributes.uv
+    const edges = [0, 0.333, 0.63, 1]
+    for (let n = 0; n < uv.count; n++) uv.setX(n, edges[i] + uv.getX(n) * (edges[i + 1] - edges[i]))
+    return g
+  })
+  function tree(x, z, h = 9 + rand() * 7) {
+    const k = Math.floor(rand() * 3)
+    const w = h * [0.57, 0.48, 0.59][k]
+    const angle = rand() * Math.PI
+    for (const a of [angle, angle + Math.PI / 2]) {
+      add(species[k], forest, 0xffebdc, x, h / 2, z, w, h, 1, a)
+    }
+    add(flat, shadow, 0, x, 0.156, z, w, w, 1, 0, -Math.PI / 2)
+    world.add(x, z, 0.44, 0.44)
+    for (let i = 0; i < 6; i++) {
+      const size = 0.06 + rand() * 0.16
+      add(
+        leaf,
+        lit,
+        leaves[i % 4],
+        x + rand() * 8 - 4,
+        0.16,
+        z + rand() * 8 - 4,
+        size,
+        size * 0.9,
+        1,
+        rand() * 6,
+        -Math.PI / 2,
+      )
+    }
+  }
+
+  function lamp(x, z, axis, side) {
+    const dx = axis ? 0 : -side,
+      dz = axis ? -side : 0
+    pole(iron, x, 4.2, z, 0.17, 8.4, 0.17)
+    pole(iron, x, 0.68, z, 0.32, 1.36, 0.32)
+    pole(0xac9f87, x, 1.39, z, 0.33, 0.13, 0.33)
+    box(iron, x + dx * 1.1, 8.4, z + dz * 1.1, axis ? 0.11 : 2.4, 0.12, axis ? 2.4 : 0.11)
+    const lx = x + dx * 2.15,
+      lz = z + dz * 2.15
+    box(iron, lx, 8.37, lz, axis ? 0.49 : 1, 0.25, axis ? 1 : 0.49)
+    add(block, bright, 0xffebc2, lx, 8.22, lz, axis ? 0.43 : 0.94, 0.09, axis ? 0.94 : 0.43)
+    for (let j = 0; j < 2; j++) add(flat, glow, 0xffac47, lx, 8.13, lz, 3.8, 3.8, 1, (j * Math.PI) / 2)
+    add(flat, glow, 0xffa041, lx, 0.022, lz, 5, 8, 1, 0, -Math.PI / 2)
+    world.add(x, z, 0.26, 0.26)
+  }
+  glow.side = T.DoubleSide
+  glow.forceSinglePass = true
+
+  // Axis 0 runs north to south, axis 1 runs west to east.
+  function street(axis, n, start, end) {
+    const a = start + width(start) / 2,
+      b = end - width(end) / 2,
+      len = b - a,
+      mid = (b + a) / 2,
+      half = width(n) / 2
+    const coord = (u, v) => (axis ? [v, n + u] : [n + u, v])
+    function line(u, v, w, d, color = 0xccc6b3, y = 0.014) {
+      const [x, z] = coord(u, v)
+      add(flat, markings, color, x, y, z, axis ? d : w, axis ? w : d, 1, 0, -Math.PI / 2)
+    }
+    for (const side of [-1, 1]) {
+      line(side * (half - 0.48), mid, 0.15, len)
+      line(side * 0.17, mid, 0.13, len - 12, 0xe8cb8c)
+      if (half > 8) for (let v = a + 9; v < b - 7; v += 8) line(side * 5.25, v, 0.17, 3.5)
+      const count = Math.ceil(len / 36)
+      for (let j = 0; j < count; j++) {
+        lamp(...coord(side * (half + 1.25), a + ((j + 0.5) * len) / count), axis, side)
+      }
+      for (let v = a + 7; v < b - 4; v += 10 + rand() * 4) {
+        if (Math.abs(v - mid) > 6) tree(...coord(side * (half + 3 + rand() * 1.8), v))
+      }
+      if (half > 8) {
+        const [x, z] = coord(side * 3, mid)
+        box(iron, x, 7.3, z, axis ? end - start : 0.032, 0.034, axis ? 0.032 : end - start)
+        for (let v = a + 12; v < b; v += 30) {
+          const [px, pz] = coord(0, v)
+          if (side === 1)
+            box(iron, px, 7.35, pz, axis ? 0.03 : 2 * half + 3, 0.03, axis ? 2 * half + 3 : 0.03)
+        }
+      }
+      for (let j = 0; j < len * 0.93; j++) {
+        const size = 0.07 + rand() * 0.21
+        const u = half - 0.22 - Math.pow(rand(), 3) * half
+        const [x, z] = coord(side * u, a + rand() * len)
+        add(leaf, lit, leaves[j % 4], x, 0.026, z, size, size, 1, j * 2.7, -Math.PI / 2)
+      }
+    }
+    for (const v of [a + 3, b - 3]) {
+      for (let u = -half + 1; u < half - 0.6; u += 1.1) line(u, v, 0.54, 3.25)
+      const side = v < mid ? 1 : -1
+      const [x, z] = coord(side * (half + 1), v)
+      pole(iron, x, 1.65, z, 0.09, 3.3, 0.09)
+      box(0xe5e1cd, x, 3, z, axis ? 0.15 : 0.85, 0.85, axis ? 0.85 : 0.15)
+      box(0x204b88, x, 3, z, axis ? 0.16 : 0.72, 0.72, axis ? 0.72 : 0.16)
+      box(cream, x, 3, z, axis ? 0.18 : 0.3, 0.32, axis ? 0.32 : 0.3)
+      world.add(x, z, 0.14, 0.14)
+    }
+  }
+  for (const n of roadsX) for (let i = 0; i < 8; i++) street(0, n, roadsZ[i], roadsZ[i + 1])
+  for (const n of roadsZ) for (let i = 0; i < 8; i++) street(1, n, roadsX[i], roadsX[i + 1])
+
+  function house(x, z, w, d, floors, palette, front) {
+    const h = floors * 3.3,
+      wall = palette[Math.floor(rand() * palette.length)]
+    add(block, walls, wall, x, h / 2 + 0.24, z, w, h, d)
+    world.add(x, z, w, d, true)
+    box(0x615d58, x, 0.5, z, w + 0.27, 1, d + 0.27)
+    box(0x494950, x, h + 0.68, z, w + 0.92, 0.54, d + 0.92)
+    box(0xdacdbb, x, h + 0.23, z, w + 0.65, 0.32, d + 0.65)
+    box(0xb5a798, x, 3.5, z, w + 0.58, 0.32, d + 0.58)
+    box(0x756d68, x - w * 0.2, h + 1.21, z, 3, 1.4, 2)
+    pole(iron, x + w * 0.25, h + 1.7, z, 0.45, 2.4, 0.45)
+    if (floors <= 5) {
+      for (const side of [-1, 1]) {
+        box(0x554f4b, x, h + 1.33, z + side * d * 0.24, w + 0.86, 0.38, d * 0.54, 0, side * 0.23)
+        for (const zz of [z - d / 2, z + d / 2])
+          box(0xdac5ac, x + side * (w / 2 - 0.28), h / 2, zz, 0.64, h, 0.34)
+      }
+    } else {
+      for (let i = 0; i < Math.floor(w / 11); i++)
+        for (let j = 1; j < floors; j++) {
+          const bx = x - w / 2 + 5.5 + i * 11
+          box(0x9e9a91, bx, j * 3.3 + 0.68, z + d / 2 + 0.54, 3.7, 1, 1.42)
+          box(iron, bx, j * 3.3 + 1.2, z + d / 2 + 1.21, 3.7, 0.1, 0.09)
+        }
+    }
+    const signX = front === 0 ? x : x + front * (w / 2 + 0.18)
+    const signZ = front === 0 ? z + d / 2 + 0.18 : z
+    box(0x282e36, signX, 1.53, signZ, front ? 0.36 : 3.3, 3, front ? 3.3 : 0.36)
+    const shop = signs[Math.floor(rand() * signs.length)]
+    add(block, shop, 0xffffff, signX, 3.3, signZ, 5.6, 1, 0.65, (front * Math.PI) / 2)
+    add(flat, shadow, 0, x, 0.147, z, w * 1.8, d * 2, 1, 0, -Math.PI / 2)
+  }
+
+  function cathedral(x, z) {
+    const jade = 0x438083,
+      gold = 0xf7b546
+    world.add(x, z, 34, 32, true)
+    box(jade, x, 10, z, 32, 20, 30)
+    for (let i = -2; i <= 2; i++) {
+      for (const s of [-1, 1]) {
+        box(cream, x + i * 7, 11, z + 15 * s, 1.4, 22, 1.5)
+        box(cream, x + 16 * s, 11, z + i * 6, 1.5, 22, 1.4)
+        if (i < 2)
+          for (const y of [6, 15]) {
+            box(0x253947, x + i * 7 + 3.5, y, z + s * 15, 2.4, 5, 0.55)
+            box(0x253947, x + s * 16, y, z + i * 6 + 3, 0.55, 5, 2.4)
+          }
+      }
+    }
+    for (const y of [1, 10, 20, 21.5]) box(cream, x, y, z, 34, 1, 32)
+    add(dome, lit, jade, x, 21, z, 34, 14, 32)
+    for (const [a, b] of [
+      [0, 0],
+      [11, 10],
+      [11, -10],
+      [-11, 10],
+      [-11, -10],
+    ]) {
+      const y = a ? 30 : 37,
+        r = a ? 6 : 10
+      pole(jade, x + a, (21 + y) / 2, z + b, r, y - 21, r)
+      for (let j = 0; j < 8; j++) {
+        const ang = (Math.PI * j) / 4
+        pole(
+          cream,
+          x + a + Math.sin(ang) * r * 0.47,
+          (24 + y) / 2,
+          z + b + Math.cos(ang) * r * 0.47,
+          0.65,
+          y - 24,
+          0.65,
+        )
+      }
+      pole(cream, x + a, y, z + b, r * 1.24, 1, r * 1.24)
+      add(dome, lit, gold, x + a, y + r * 0.49, z + b, r * 1.04, r * 1.12, r * 1.04)
+      add(roof, lit, gold, x + a, y + r * 0.97, z + b, r * 0.56, r * 0.68, r * 0.56)
+      pole(gold, x + a, y + r * 1.32, z + b, 0.24, 3.5, 0.24)
+      box(gold, x + a, y + r * 1.32 + 0.54, z + b, 2, 0.25, 0.25)
+    }
+  }
+
+  function fort(x, z, len) {
+    box(0x994b37, x, 4, z, len, 8, 4)
+    for (let a = -len / 2; a < len / 2; a += 2.2) box(0xb56048, x + a, 8.5, z, 1.34, 1.4, 4)
+    world.add(x, z, len, 4, true)
+    for (const a of [-len * 0.4, len * 0.4]) {
+      pole(0xaa5038, x + a, 7, z, 12, 14, 12)
+      pole(cream, x + a, 13, z, 13, 0.75, 13)
+      add(roof, lit, 0x38483e, x + a, 19, z, 11, 11, 11)
+      world.add(x + a, z, 12, 12, true)
+    }
+  }
+  const old = [0xffddaa, 0xe7d9c3, 0xba9d85, 0xf5c990, 0xa0bcbc, 0xd19378]
+  const modern = [0xb2b8bb, 0xb79c82, 0xdfd7c8, 0x8c979d, 0xcac0ae]
+  for (let i = 0; i < 8; i++)
+    for (let j = 0; j < 8; j++) {
+      const left = roadsX[i] + width(roadsX[i]) / 2,
+        right = roadsX[i + 1] - width(roadsX[i + 1]) / 2
+      const top = roadsZ[j] + width(roadsZ[j]) / 2,
+        bottom = roadsZ[j + 1] - width(roadsZ[j + 1]) / 2
+      const x = (left + right) / 2,
+        z = (top + bottom) / 2,
+        w = right - left,
+        d = bottom - top
+      box(0x87837c, x, 0.044, z, w, 0.088, d)
+      for (const side of [-1, 1]) {
+        box(0xb0a99b, x + side * (w / 2 - 0.15), 0.065, z, 0.3, 0.13, d)
+        box(0xb0a99b, x, 0.065, z + side * (d / 2 - 0.15), w, 0.13, 0.3)
+      }
+      const center = i === 4 && j === 3
+      if (center || i === 1 || ((i * 3 + j) % 9 === 4 && j !== 4)) {
+        box(0x777337, x, 0.1, z, w - 13, 0.045, d - 13)
+        box(0xb7aa93, x, 0.127, z, w - 12, 0.01, 6)
+        box(0xb7aa93, x, 0.127, z, 6, 0.01, d - 12)
+        if (center) cathedral(x - 12, z + 9)
+        if (i === 1) fort(x, z, w - 30)
+        for (let t = 0; t < 42; t++) {
+          const a = (rand() - 0.5) * (w - 19),
+            b = (rand() - 0.5) * (d - 19)
+          if (Math.abs(a) > 6 && Math.abs(b) > 10 && (!center || Math.abs(a) > 35 || Math.abs(b) > 31))
+            tree(x + a, z + b)
+        }
+        continue
+      }
+      const high = i >= 5 || j >= 6 || j < 2
+      const floors = () => (high ? 6 + Math.floor(rand() * 6) : 3 + Math.floor(rand() * 3))
+      const palette = high ? modern : old
+      for (const side of [-1, 1]) {
+        const bx = x + side * (w / 2 - 16)
+        for (const k of [-1, 1]) {
+          house(bx, z + k * d * 0.25, 16, d * 0.5 - 15, floors(), palette, -side)
+        }
+        if (w > 93) house(x, z + side * (d / 2 - 15), w - 61, 14, floors(), palette, 0)
+        for (let t = 0; t < 5; t++) tree(x + side * (w / 2 - 30), z + (rand() - 0.5) * (d - 56))
+      }
+      if (i === 6) {
+        for (const a of [-1, 1]) {
+          pole(0x935f46, x + a * 9, 21, z, 4, 42, 4)
+          pole(cream, x + a * 9, 38, z, 3.7, 3, 3.7)
+          world.add(x + a * 9, z, 4, 4)
+        }
+      }
+    }
+  for (const s of [-1, 1]) {
+    for (const axis of [0, 1]) {
+      const x = axis ? 584 * s : 0,
+        z = axis ? 0 : 584 * s,
+        w = axis ? 0.48 : 1170,
+        d = axis ? 1170 : 0.48
+      box(0x888684, x, 0.47, z, w, 0.94, d)
+      world.add(x, z, w, d, true)
+      for (let t = -585; t < 585; t += 7) tree(axis ? s * 591 : t, axis ? t : s * 591, 16 + rand() * 12)
+    }
+  }
+  return { world, chunks: finish(), groundMap, forest }
+}
