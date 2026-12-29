@@ -105,6 +105,14 @@
       <button id="pauseBtn" aria-label="Пауза">
         <svg><use href="#pause" /></svg>
       </button>
+      <div id="offer" hidden><button id="join"></button><button id="skip" aria-label="Пропустить">×</button></div>
+      <div id="raceInfo" hidden>
+        <div>Позиция<strong id="position"></strong></div><div>Время<strong id="timer"></strong></div><div>Точки<strong id="progress"></strong></div>
+        <button id="quit" aria-label="Покинуть заезд" title="Покинуть заезд (X)">×</button>
+        <div id="route"><span id="direction">↑</span><span id="distance"></span></div>
+      </div>
+      <div id="count" hidden></div>
+      <div id="results" hidden><div id="raceTitle"></div><h2 id="rank"></h2><div id="resultTime"></div><p id="opponents"></p><button id="continue">Свободная езда　↵</button></div>
       <button id="fix" hidden></button>
       <canvas id="map" width="384" height="384"></canvas>
       <div id="speed">

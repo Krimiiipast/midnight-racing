@@ -143,7 +143,6 @@ $('#cars').onclick=async()=>{
   $('#status').hidden=true
 }
 $('#leave').onclick=()=>showMenu(false)
-$('#fix').onclick=()=>game.repair()
 $('#settings').onclick = () => {
   mode = 'settings'
   home.hidden = true
@@ -219,6 +218,8 @@ window.addEventListener('keydown', (e) => {
     keys.add(code)
     if (e.repeat) return
     if (code === 'Escape') showMenu(true)
+    if(code==='KeyE'||code==='Enter')game.accept()
+    if(code==='KeyX')game.dismiss()
     if(code==='KeyF')game.repair()
     if (code === 'KeyR') game.reset()
     if (code === 'KeyC') game.changeView()

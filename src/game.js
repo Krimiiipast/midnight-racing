@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {Events} from './race.js'
+import {raceView,mapRace} from './event-view.js'
 import { maple } from './textures.js'
 import { puddles } from './puddles.js'
 import { buildCity } from './city.js'
@@ -25,7 +27,7 @@ const speedometer = $('#speed span'),
   shift = $('#shift'),
   meter = $('.rpm div'),
   area = $('#district span')
-function drawMap(player, world, traffic) {
+function drawMap(player, world, traffic,events) {
   map.fillStyle = '#0a1119'
   map.fillRect(0, 0, 384, 384)
   map.save()
@@ -42,6 +44,7 @@ function drawMap(player, world, traffic) {
   for (const n of roadsZ) map.fillRect(-576, n - width(n) / 2, 1152, width(n))
   map.fillStyle = '#ff834a'
   for (const car of traffic) map.fillRect(car.x - 2, car.z - 2, 5, 5)
+  mapRace(map,events,player)
   map.restore()
   map.beginPath()
   map.moveTo(192, 168)
@@ -119,6 +122,8 @@ export async function createGame() {
   }
   let car=factoryCar(player.spec)
   scene.add(car.root)
+  const events=new Events(),race=raceView(scene,events,player,followCam)
+  $("#fix").onclick=()=>repair(player)
   const leaves = fallingLeaves(scene)
   let time = 0,
 
@@ -163,13 +168,16 @@ export async function createGame() {
     const step = 1 / 120
     let impact = 0
     while (elapsed >= step) {
-      moveTraffic(traffic, player, step)
-      drive(player, input, step, world, traffic)
+      if(!events.active)moveTraffic(traffic,player,step)
+      if(!events.active||events.phase==='running')drive(player,input,step,world,events.active?[]:traffic)
+      else player.impact=0
+      events.advance(player,step)
       impact = Math.max(impact, player.impact)
       elapsed -= step
     }
+    race.update()
     for (const t of traffic) {
-      t.model.visible = Math.abs(t.x - player.x) < range && Math.abs(t.z - player.z) < range
+      t.model.visible = !events.active && Math.abs(t.x - player.x) < range && Math.abs(t.z - player.z) < range
       t.model.position.set(t.x, 0, t.z)
       t.model.rotation.y = -t.yaw
     }
@@ -192,7 +200,7 @@ export async function createGame() {
       $('#fix').hidden=player.damage<.005
       $('#fix').textContent='Повреждения '+Math.round(player.damage*100)+'%  ·  F  Ремонт'
       area.textContent = district(player.x, player.z)
-      drawMap(player, world, traffic)
+      drawMap(player, world,events.active?[]:traffic,events)
       hudTime = 0.045
     }
     return { rpm, impact, slip: Math.abs(player.side) }
@@ -201,10 +209,13 @@ export async function createGame() {
     configure,
     tick,
     drag:followCam.drag,
+    accept:race.accept,
+    dismiss:race.dismiss,
     changeView:followCam.change,
     repair(){repair(player)},
     reset() {
-      resetToRoad(player, traffic)
+      if(events.phase==='countdown'||events.phase==='results')return
+      resetToRoad(player,events.active?[]:traffic)
       followCam.reset(player.yaw)
     },
     restart(spec=player.spec) {
@@ -213,6 +224,7 @@ export async function createGame() {
       scene.add(car.root)
       Object.assign(player,spawn(spec))
       followCam.reset(0)
+      events.clear(11)
       time = elapsed = hudTime = 0
       const fresh = makeTraffic()
       traffic.forEach((car, i) => Object.assign(car, fresh[i]))
