@@ -1,0 +1,233 @@
+import * as T from 'three'
+import { maple } from './textures.js'
+import { puddles } from './puddles.js'
+import { buildCity } from './city.js'
+import { coupe, sedan } from './car.js'
+import {
+  drive,
+  spawn,
+  roadsX,
+  roadsZ,
+  width,
+  makeTraffic,
+  moveTraffic,
+  resetToRoad,
+  district,
+  damp,
+  randomSeed,
+} from './drive.js'
+
+const $ = (s) => document.querySelector(s)
+const map = $('#map').getContext('2d')
+const speedometer = $('#speed span'),
+  shift = $('#shift'),
+  meter = $('.rpm div'),
+  area = $('#district span')
+function drawMap(player, world, traffic) {
+  map.fillStyle = '#0a1119'
+  map.fillRect(0, 0, 384, 384)
+  map.save()
+  map.translate(192, 192)
+  map.rotate(-player.yaw)
+  map.scale(1.13, 1.13)
+  map.translate(-player.x, -player.z)
+  map.fillStyle = '#303c45'
+  for (const { x, z, w, d } of world.buildings) {
+    if (Math.abs(x - player.x) < 245 && Math.abs(z - player.z) < 245) map.fillRect(x - w, z - d, w * 2, d * 2)
+  }
+  map.fillStyle = '#92a0a5'
+  for (const n of roadsX) map.fillRect(n - width(n) / 2, -576, width(n), 1152)
+  for (const n of roadsZ) map.fillRect(-576, n - width(n) / 2, 1152, width(n))
+  map.fillStyle = '#ff834a'
+  for (const car of traffic) map.fillRect(car.x - 2, car.z - 2, 5, 5)
+  map.restore()
+  map.beginPath()
+  map.moveTo(192, 168)
+  map.lineTo(209, 213)
+  map.lineTo(192, 205)
+  map.lineTo(175, 213)
+  map.closePath()
+  map.lineWidth = 5
+  map.strokeStyle = '#121519'
+  map.stroke()
+  map.fillStyle = '#d2ff28'
+  map.fill()
+}
+
+function fallingLeaves(scene) {
+  const n = 320,
+    rand = randomSeed(978),
+    dummy = new T.Object3D()
+  const leaves = new T.InstancedMesh(maple(), new T.MeshBasicMaterial({ side: T.DoubleSide }), n)
+  leaves.frustumCulled = false
+  const states = Array.from({ length: n }, (_, i) => {
+    leaves.setColorAt(i, new T.Color([0xcb5926, 0xffb03e, 0xd97516][i % 3]))
+    return [rand() * 54, rand() * 13, rand() * 54]
+  })
+  scene.add(leaves)
+  const wrap = (v) => v - Math.floor(v / 54) * 54 - 27
+  return (p, time) => {
+    states.forEach(([x, y, z], i) => {
+      dummy.scale.setScalar(0.14)
+      dummy.position.set(
+        p.x + wrap(x - p.x + time),
+        13 - ((y + time * (0.8 + (i % 4) * 0.32)) % 13),
+        p.z + wrap(z - p.z + time * 0.34),
+      )
+      dummy.rotation.set(i + time * 3, i * 2 + time, i * 0.7 + time)
+      dummy.updateMatrix()
+      leaves.setMatrixAt(i, dummy.matrix)
+    })
+    leaves.instanceMatrix.needsUpdate = true
+  }
+}
+
+export async function createGame() {
+  const loader = new T.TextureLoader()
+  const [trees, sky] = await Promise.all(
+    ['trees', 'sky'].map((name) => loader.loadAsync('./' + name + '.webp')),
+  )
+  trees.colorSpace = sky.colorSpace = T.SRGBColorSpace
+  sky.mapping = T.EquirectangularReflectionMapping
+  const renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
+  const scene = new T.Scene(),
+    camera = new T.PerspectiveCamera(61, 1, 0.08, 480)
+  scene.background = scene.environment = sky
+  scene.environmentIntensity = 1.1
+  scene.fog = new T.FogExp2(0x9ca5b1, 0.0055)
+  const sun = new T.DirectionalLight(0xffdfbe, 2.1)
+  sun.position.set(-42, 65, -40)
+  sun.castShadow = true
+  sun.shadow.mapSize.set(1536, 1536)
+  Object.assign(sun.shadow.camera, { left: -57, right: 57, top: 57, bottom: -57, near: 1, far: 190 })
+  sun.shadow.normalBias = 0.035
+  sun.shadow.bias = -0.0002
+  renderer.shadowMap.type = T.PCFShadowMap
+  scene.add(sun, sun.target, new T.HemisphereLight(0xdce9ff, 0xa68f7e, 1.65))
+  const { world, chunks, groundMap, forest } = buildCity(scene, trees, sky)
+  const water = puddles(groundMap)
+  scene.add(water)
+  const player = spawn(),
+    car = coupe(),
+    traffic = makeTraffic()
+  const models = [0x8e3231, 0x263244, 0xabc4ce, 0xbd9861, 0x354b51].map(sedan)
+  for (const [i, t] of traffic.entries()) {
+    t.model = models[i % models.length].clone()
+    scene.add(t.model)
+  }
+  scene.add(car.root)
+  const leaves = fallingLeaves(scene)
+  let time = 0,
+    camAngle = 0,
+    view = 0,
+    quality = 1,
+    range = 300,
+    elapsed = 0,
+    hudTime = 0
+  function resize() {
+    camera.aspect = innerWidth / innerHeight
+    camera.updateProjectionMatrix()
+    renderer.setPixelRatio(Math.min(devicePixelRatio, [0.72, 1, 1.6][quality]))
+    renderer.setSize(innerWidth, innerHeight)
+  }
+  function configure(q) {
+    quality = q
+    range = [190, 300, 430][q]
+    water.visible = q === 2
+    for (const mesh of chunks) if (mesh.material === forest) mesh.castShadow = q === 2
+    renderer.shadowMap.enabled = q > 0
+    scene.fog.density = [0.009, 0.0064, 0.0049][q]
+    camera.far = range + 25
+    resize()
+  }
+  window.addEventListener('resize', resize)
+  document.body.append(renderer.domElement)
+
+  function follow(dt) {
+    const speed = Math.abs(player.v)
+    camAngle = damp(camAngle, player.yaw, 8.5, dt)
+    const s = Math.sin(camAngle),
+      c = Math.cos(camAngle)
+    const { x, z } = player
+    let dist = [6.35, 8.65, 4.87][view] + speed * 0.019
+    let height = [2.5, 3.98, 1.63][view]
+    // Shorten the boom at walls instead of viewing the car through buildings.
+    for (const box of world.near(x, z)) {
+      if (!box.building) continue
+      for (let d = 0.6; d < dist; d += 0.3) {
+        if (Math.abs(x - d * s - box.x) < box.w + 0.36 && Math.abs(z + d * c - box.z) < box.d + 0.36) {
+          height += Math.max(0, dist - d) * 0.38
+          dist = d
+          break
+        }
+      }
+    }
+    camera.position.set(x - s * dist, height, z + c * dist)
+    camera.lookAt(x + s * 4.3, 1.03, z - c * 4.3)
+    camera.fov = damp(camera.fov, 58 + speed * 0.28, 4, dt)
+    camera.updateProjectionMatrix()
+    sun.target.position.set(Math.round(x), 0, Math.round(z))
+    sun.position.copy(sun.target.position).add(new T.Vector3(-42, 65, -40))
+    for (const m of chunks) {
+      const sphere = m.boundingSphere
+      const visibleRange = m.userData.detail ? 55 : range
+      m.visible = sphere.center.distanceToSquared(camera.position) < (visibleRange + sphere.radius) ** 2
+    }
+  }
+
+  function tick(dt, input) {
+    time += dt
+    elapsed += dt
+    const step = 1 / 120
+    let impact = 0
+    while (elapsed >= step) {
+      moveTraffic(traffic, player, step)
+      drive(player, input, step, world, traffic)
+      impact = Math.max(impact, player.impact)
+      elapsed -= step
+    }
+    for (const t of traffic) {
+      t.model.visible = Math.abs(t.x - player.x) < range && Math.abs(t.z - player.z) < range
+      t.model.position.set(t.x, 0, t.z)
+      t.model.rotation.y = -t.yaw
+    }
+    car.update(player, dt)
+    const onRoad =
+      roadsX.some((n) => Math.abs(n - player.x) < width(n) / 2) ||
+      roadsZ.some((n) => Math.abs(n - player.z) < width(n) / 2)
+    car.root.position.y = damp(car.root.position.y, onRoad ? 0 : 0.126, 20, dt)
+    follow(dt)
+    leaves(player, time)
+    renderer.render(scene, camera)
+    const kmh = Math.round(Math.abs(player.v) * 3.6)
+    const gear = player.v < -0.2 ? 'R' : kmh < 1 ? 'N' : Math.min(6, 1 + Math.floor(kmh / 36))
+    const rpm = kmh < 1 ? 0.09 : typeof gear === 'number' ? 0.28 + (kmh % 36) / 51 : kmh / 48
+    hudTime -= dt
+    if (hudTime <= 0) {
+      speedometer.textContent = String(kmh).padStart(3, '0')
+      shift.textContent = gear
+      meter.style.width = rpm * 100 + '%'
+      area.textContent = district(player.x, player.z)
+      drawMap(player, world, traffic)
+      hudTime = 0.045
+    }
+    return { rpm, impact, slip: Math.abs(player.side) }
+  }
+  return {
+    configure,
+    tick,
+    changeView() {
+      view = (view + 1) % 3
+    },
+    reset() {
+      resetToRoad(player, traffic)
+      camAngle = player.yaw
+    },
+    restart() {
+      Object.assign(player, spawn())
+      camAngle = time = elapsed = hudTime = 0
+      const fresh = makeTraffic()
+      traffic.forEach((car, i) => Object.assign(car, fresh[i]))
+    },
+  }
+}
