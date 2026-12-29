@@ -76,7 +76,7 @@ export function facade() {
         c.fillRect(x + 23, y + 17, 82, 92)
         c.fillStyle = '#eee6cf'
         c.fillRect(x + 27, y + 21, 77, 88)
-        const lit = rand() < 0.16
+        const lit = rand() < 0.32
         const glass = c.createLinearGradient(0, y, 0, y + 110)
         glass.addColorStop(0, lit ? '#ffcd76' : rand() < 0.55 ? '#596b7c' : '#38495b')
         glass.addColorStop(1, lit ? '#ffa142' : '#142030')

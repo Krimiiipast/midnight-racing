@@ -1,7 +1,14 @@
 import * as T from 'three'
-import { roadsX, roadsZ, width, Obstacles, randomSeed } from './drive.js'
+import { roadsX, roadsZ, width, green, Obstacles, randomSeed } from './drive.js'
 import { asphalt, facade, haze, sign, maple } from './textures.js'
 
+const crown = new T.IcosahedronGeometry(1, 0)
+// Keep leaf detail continuous across adjoining facets using spherical UVs.
+const uv = crown.attributes.uv
+for (let i = 0; i < uv.count; i++) {
+  uv.setXY(i, 0.032 + uv.getX(i) * 0.253, 0.39 + uv.getY(i) * 0.49)
+}
+const details = new T.MeshLambertMaterial()
 const leaf = maple()
 const block = new T.BoxGeometry()
 const post = new T.CylinderGeometry(0.42, 0.55, 1, 7)
@@ -26,7 +33,7 @@ function batches(scene) {
   const groups = new Map(),
     dummy = new T.Object3D()
   function add(shape, material, color, x, y, z, w, h, d, ry = 0, rx = 0, rz = 0) {
-    const cell = shape === leaf ? 55 : 155
+    const cell = shape === leaf ? 46 : material.userData.shared ? 310 : 135
     const key = [Math.floor(x / cell), Math.floor(z / cell), shape.id, material.id].join('/')
     if (!groups.has(key)) groups.set(key, { shape, material, items: [] })
     dummy.position.set(x, y, z)
@@ -43,9 +50,18 @@ function batches(scene) {
         mesh.setMatrixAt(i, m)
         mesh.setColorAt(i, c)
       })
-      mesh.castShadow = material.isMeshLambertMaterial && shape !== flat && shape !== leaf
+      mesh.castShadow =
+        shape !== crown &&
+        material.isMeshLambertMaterial &&
+        material !== details &&
+        shape !== flat &&
+        shape !== leaf
       mesh.receiveShadow = material.isMeshLambertMaterial && shape !== leaf
-      mesh.userData.detail = shape === leaf || material.userData.detail
+      if (shape === leaf) mesh.userData.range = 34
+      else if (shape === crown) mesh.userData.range = 87
+      else if (material.userData.detail) mesh.userData.range = 56
+      else if (material === details || shape === post || material === bright) mesh.userData.range = 125
+      else if (material === markings) mesh.userData.range = 155
       mesh.computeBoundingSphere()
       scene.add(mesh)
       chunks.push(mesh)
@@ -62,6 +78,18 @@ export function buildCity(scene, trees, sky) {
   const { add, finish } = batches(scene)
   const box = (...args) => add(block, lit, ...args)
   const pole = (...args) => add(post, lit, ...args)
+  const detail = (...args) => add(block, details, ...args)
+  const signalsByAxis = [0, 1].map(() => [new T.MeshBasicMaterial(), new T.MeshBasicMaterial()])
+  for (const light of signalsByAxis.flat()) light.userData.shared = true
+  function signals(t) {
+    signalsByAxis.forEach(([stop, go], axis) => {
+      const free = green(axis === 0, t)
+      stop.color.setHex(free ? 0x410a0a : 0xff2b10)
+      go.color.setHex(free ? 0x40ff8e : 0x072511)
+    })
+  }
+  const routeSign = new T.MeshBasicMaterial({ map: sign('СМОЛЕНСК', '#125681') })
+  const schedule = new T.MeshBasicMaterial({ map: sign('  А   7   14  ', '#106ca0') })
   const glow = new T.MeshBasicMaterial({
     map: haze(),
     transparent: true,
@@ -75,6 +103,7 @@ export function buildCity(scene, trees, sky) {
   const signs = ['КОФЕ', 'КНИГИ', 'АПТЕКА', 'ПЕКАРНЯ', 'ЦВЕТЫ', 'ОТЕЛЬ'].map(
     (title, i) => new T.MeshBasicMaterial({ map: sign(title, ['#683129', '#20435c', '#216246'][i % 3]) }),
   )
+  for (const material of [routeSign, schedule, ...signs]) material.userData.shared = true
   const groundMap = asphalt()
   const road = new T.Mesh(
     new T.PlaneGeometry(1250, 1250),
@@ -94,6 +123,7 @@ export function buildCity(scene, trees, sky) {
   scene.add(road)
   const leaves = [0xd37925, 0xb85912, 0xffbb39, 0x914b24]
   const forest = new T.MeshBasicMaterial({ map: trees, alphaTest: 0.47, side: T.DoubleSide })
+  const foliage = new T.MeshLambertMaterial({ map: trees, alphaTest: 0.5 })
   const species = [0, 1, 2].map((i) => {
     const g = flat.clone(),
       uv = g.attributes.uv
@@ -101,12 +131,42 @@ export function buildCity(scene, trees, sky) {
     for (let n = 0; n < uv.count; n++) uv.setX(n, edges[i] + uv.getX(n) * (edges[i + 1] - edges[i]))
     return g
   })
+  const amber = new T.MeshBasicMaterial({
+    map: haze(),
+    transparent: true,
+    opacity: 0.5,
+    blending: T.AdditiveBlending,
+    depthWrite: false,
+  })
+  function streetLight(night) {
+    amber.opacity = night ? 0.59 : 0.19
+    glow.opacity = night ? 0.77 : 0.54
+    road.material.reflectivity = night ? 0.065 : 0.115
+  }
   function tree(x, z, h = 9 + rand() * 7) {
     const k = Math.floor(rand() * 3)
     const w = h * [0.57, 0.48, 0.59][k]
     const angle = rand() * Math.PI
     for (const a of [angle, angle + Math.PI / 2]) {
       add(species[k], forest, 0xffebdc, x, h / 2, z, w, h, 1, a)
+    }
+    if (k !== 1) {
+      add(post, details, 0x48322a, x, 1.52, z, 0.35, 3.04, 0.35)
+      for (let m = 0; m < 3; m++) {
+        const a = angle + m * 2.094
+        add(
+          crown,
+          foliage,
+          k === 0 ? [0xffedc4, 0xffc096, 0xffb49b][m] : [0xff7261, 0xffa293, 0xff9689][m],
+          x + w * 0.135 * Math.sin(a),
+          h * (0.52 + m * 0.112),
+          z + w * 0.135 * Math.cos(a),
+          w * 0.173,
+          h * 0.133,
+          w * 0.174,
+          a,
+        )
+      }
     }
     add(flat, shadow, 0, x, 0.156, z, w, w, 1, 0, -Math.PI / 2)
     world.add(x, z, 0.44, 0.44)
@@ -140,7 +200,21 @@ export function buildCity(scene, trees, sky) {
     box(iron, lx, 8.37, lz, axis ? 0.49 : 1, 0.25, axis ? 1 : 0.49)
     add(block, bright, 0xffebc2, lx, 8.22, lz, axis ? 0.43 : 0.94, 0.09, axis ? 0.94 : 0.43)
     for (let j = 0; j < 2; j++) add(flat, glow, 0xffac47, lx, 8.13, lz, 3.8, 3.8, 1, (j * Math.PI) / 2)
-    add(flat, glow, 0xffa041, lx, 0.022, lz, 5, 8, 1, 0, -Math.PI / 2)
+    detail(
+      iron,
+      x + dx * 0.71,
+      7.92,
+      z + dz * 0.71,
+      axis ? 0.11 : 1.75,
+      0.09,
+      axis ? 1.75 : 0.11,
+      0,
+      axis ? side * 0.57 : 0,
+      axis ? 0 : -side * 0.57,
+    )
+    detail(0x887558, x, 0.35, z, 0.45, 0.6, 0.45)
+    add(flat, amber, 0xff9f40, lx, 0.038, lz, axis ? 15 : 11, axis ? 11 : 15, 1, 0, -Math.PI / 2)
+    add(flat, glow, 0xffbb60, lx, 0.039, lz, axis ? 8 : 0.58, axis ? 0.58 : 8, 1, 0, -Math.PI / 2)
     world.add(x, z, 0.26, 0.26)
   }
   glow.side = T.DoubleSide
@@ -169,6 +243,26 @@ export function buildCity(scene, trees, sky) {
       for (let v = a + 7; v < b - 4; v += 10 + rand() * 4) {
         if (Math.abs(v - mid) > 6) tree(...coord(side * (half + 3 + rand() * 1.8), v))
       }
+      // Benches, bus shelters and route boards sit between the tree rows.
+      if (half > 8 && side > 0) {
+        const [px, pz] = coord(side * (half + 2.9), mid)
+        const prop = (color, off, y, v, w, h, d) =>
+          detail(color, px + (axis ? v : off), y, pz + (axis ? off : v), axis ? d : w, h, axis ? w : d)
+        for (const v of [-2.7, 2.7]) prop(iron, 0.79, 1.55, v, 0.14, 3, 0.14)
+        prop(0x253947, 0.92, 1.55, 0, 0.11, 2.76, 5.48)
+        prop(0x273546, 0, 3.06, 0, 2.6, 0.24, 6.38)
+        prop(0x9e6038, 0.34, 0.69, 0, 0.72, 0.16, 4.78)
+        prop(iron, 0.34, 0.4, 0, 0.38, 0.55, 4.7)
+        add(block, bright, 0xffebae, px, 2.92, pz, axis ? 5.4 : 0.24, 0.08, axis ? 0.24 : 5.4)
+        add(block, schedule, 0xffffff, px, 3.52, pz, 3.4, 0.74, 0.15, axis ? Math.PI : -Math.PI / 2)
+        world.add(px, pz, axis ? 5.55 : 2, axis ? 2 : 5.55, true)
+      } else if (!axis) {
+        const [px, pz] = coord(side * (half + 1.85), mid)
+        detail(0x975425, px, 0.65, pz, 0.56, 0.11, 2.6)
+        detail(0xa3673b, px + side * 0.26, 0.99, pz, 0.11, 0.46, 2.6)
+        for (const off of [-1, 1]) detail(iron, px, 0.36, pz + off, 0.36, 0.53, 0.12)
+        world.add(px, pz, 0.6, 2.6)
+      }
       if (half > 8) {
         const [x, z] = coord(side * 3, mid)
         box(iron, x, 7.3, z, axis ? end - start : 0.032, 0.034, axis ? 0.032 : end - start)
@@ -186,8 +280,53 @@ export function buildCity(scene, trees, sky) {
       }
     }
     for (const v of [a + 3, b - 3]) {
+      for (const lane of half > 8 ? [2.67, 7.6] : [2.8]) {
+        const direction = v < mid ? 1 : -1
+        const base = v + direction * 11,
+          offset = direction * lane * (axis ? 1 : -1)
+        line(offset, base, 0.2, 3)
+        for (const s of [-1, 1]) {
+          const [x, z] = coord(offset + s * 0.35, base - direction * 1.14)
+          add(
+            flat,
+            markings,
+            0xe2dfd2,
+            x,
+            0.02,
+            z,
+            0.18,
+            1.15,
+            1,
+            (axis ? Math.PI / 2 : 0) + (axis ? -1 : 1) * s * direction * 0.69,
+            -Math.PI / 2,
+          )
+        }
+      }
       for (let u = -half + 1; u < half - 0.6; u += 1.1) line(u, v, 0.54, 3.25)
-      const side = v < mid ? 1 : -1
+      const side = (v < mid ? -1 : 1) * (axis ? -1 : 1)
+      const [sx, sz] = coord(side * (half + 0.74), v + (v < mid ? 2 : -2))
+      pole(iron, sx, 2.12, sz, 0.148, 4.2, 0.148)
+      detail(iron, sx, 4.25, sz, axis ? 0.41 : 0.66, 1.38, axis ? 0.66 : 0.41)
+      for (let k = 0; k < 2; k++) {
+        add(
+          block,
+          signalsByAxis[axis][k],
+          0xffffff,
+          sx,
+          4.54 - k * 0.6,
+          sz,
+          axis ? 0.44 : 0.42,
+          0.42,
+          axis ? 0.42 : 0.44,
+        )
+      }
+      if (half > 8 && v > mid) {
+        const [tx, tz] = coord(side * (half + 1.94), v - 12)
+        pole(iron, tx, 2.55, tz, 0.135, 5, 0.135)
+        add(block, routeSign, 0xffffff, tx, 4.54, tz, 3.95, 0.89, 0.142, axis ? Math.PI / 2 : 0)
+        world.add(tx, tz, 0.16, 0.16)
+      }
+      world.add(sx, sz, 0.18, 0.18)
       const [x, z] = coord(side * (half + 1), v)
       pole(iron, x, 1.65, z, 0.09, 3.3, 0.09)
       box(0xe5e1cd, x, 3, z, axis ? 0.15 : 0.85, 0.85, axis ? 0.85 : 0.15)
@@ -227,6 +366,36 @@ export function buildCity(scene, trees, sky) {
     const signX = front === 0 ? x : x + front * (w / 2 + 0.18)
     const signZ = front === 0 ? z + d / 2 + 0.18 : z
     box(0x282e36, signX, 1.53, signZ, front ? 0.36 : 3.3, 3, front ? 3.3 : 0.36)
+    const facing = front || 1
+    for (const direction of [-1, 1]) {
+      const u = direction * 4.65
+      const wx = signX + (front ? 0 : u),
+        wz = signZ + (front ? u : 0)
+      detail(0x202c38, wx, 1.68, wz, front ? 0.39 : 4.7, 2.62, front ? 4.7 : 0.39)
+      for (const off of [-1.03, 1.03]) {
+        add(
+          block,
+          bright,
+          wall,
+          wx + (front ? facing * 0.2 : off),
+          1.75,
+          wz + (front ? off : 0.2),
+          front ? 0.055 : 1.91,
+          2.07,
+          front ? 1.91 : 0.055,
+        )
+      }
+      detail(
+        [0x6a2c2d, 0x165553, 0x233d57][floors % 3],
+        wx,
+        2.96,
+        wz,
+        front ? 1.55 : 4.89,
+        0.25,
+        front ? 4.89 : 1.55,
+      )
+      add(flat, amber, 0xff9239, wx, 0.146, wz, 7, 7, 1, 0, -Math.PI / 2)
+    }
     const shop = signs[Math.floor(rand() * signs.length)]
     add(block, shop, 0xffffff, signX, 3.3, signZ, 5.6, 1, 0.65, (front * Math.PI) / 2)
     add(flat, shadow, 0, x, 0.147, z, w * 1.8, d * 2, 1, 0, -Math.PI / 2)
@@ -303,7 +472,7 @@ export function buildCity(scene, trees, sky) {
         z = (top + bottom) / 2,
         w = right - left,
         d = bottom - top
-      box(0x87837c, x, 0.044, z, w, 0.088, d)
+      box(0x827974, x, 0.044, z, w, 0.088, d)
       for (const side of [-1, 1]) {
         box(0xb0a99b, x + side * (w / 2 - 0.15), 0.065, z, 0.3, 0.13, d)
         box(0xb0a99b, x, 0.065, z + side * (d / 2 - 0.15), w, 0.13, 0.3)
@@ -323,13 +492,19 @@ export function buildCity(scene, trees, sky) {
         }
         continue
       }
+      box(0x46494a, x, 0.094, z, w - 0.6, 0.006, 6.7)
+      detail(0x575958, x, 0.099, z, 8, 0.006, d * 0.43)
+      for (const dir of [-1, 1]) {
+        detail(0x77734b, x + dir * 11, 0.129, z - dir * 12, 10, 0.07, 12)
+        for (let n = -2; n <= 2; n++) detail(0xc0b48d, x + n * 2.65, 0.12, z + dir * 6.28, 0.092, 0.008, 4.57)
+      }
       const high = i >= 5 || j >= 6 || j < 2
       const floors = () => (high ? 6 + Math.floor(rand() * 6) : 3 + Math.floor(rand() * 3))
       const palette = high ? modern : old
       for (const side of [-1, 1]) {
         const bx = x + side * (w / 2 - 16)
         for (const k of [-1, 1]) {
-          house(bx, z + k * d * 0.25, 16, d * 0.5 - 15, floors(), palette, -side)
+          house(bx, z + k * d * 0.25, 16, d * 0.5 - 15, floors(), palette, side)
         }
         if (w > 93) house(x, z + side * (d / 2 - 15), w - 61, 14, floors(), palette, 0)
         for (let t = 0; t < 5; t++) tree(x + side * (w / 2 - 30), z + (rand() - 0.5) * (d - 56))
@@ -353,5 +528,13 @@ export function buildCity(scene, trees, sky) {
       for (let t = -585; t < 585; t += 7) tree(axis ? s * 591 : t, axis ? t : s * 591, 16 + rand() * 12)
     }
   }
-  return { world, chunks: finish(), groundMap, forest }
+  // Distant housing beyond the ring road gives the city a skyline at its edges.
+  for (let n = -640; n <= 640; n += 44) {
+    for (const dir of [-1, 1]) {
+      const h = 13 + rand() * 33
+      add(block, walls, 0xa9a4a3, n, h / 2, dir * 654, 37, h, 23)
+      add(block, walls, 0x899aa1, dir * 654, h / 2, n, 25, h, 38)
+    }
+  }
+  return { world, chunks: finish(), groundMap, forest, signals, streetLight }
 }

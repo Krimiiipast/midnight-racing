@@ -1,4 +1,5 @@
 import './style.css'
+import { findCar } from './fleet.js'
 
 const $ = (s) => document.querySelector(s)
 const menu = $('#menu'),
@@ -17,13 +18,17 @@ let animation,
 let context, master, motor, engine, skid, crash
 const quality = $('#quality'),
   volume = $('#volume')
-let muted = false
+let muted = false,
+  selectedId = 'coupe',
+  garage
 try {
   const prefs = JSON.parse(localStorage.getItem('mr-settings'))
   if (prefs) {
     quality.value = prefs.quality
+    $('#lighting').value = prefs.lighting ?? 'night'
     volume.value = prefs.volume
     muted = prefs.muted
+    selectedId = findCar(prefs.car).id
   }
 } catch {}
 function preferences() {
@@ -38,7 +43,13 @@ function preferences() {
   try {
     localStorage.setItem(
       'mr-settings',
-      JSON.stringify({ quality: quality.value, volume: volume.value, muted }),
+      JSON.stringify({
+        quality: quality.value,
+        volume: volume.value,
+        muted,
+        car: selectedId,
+        lighting: $('#lighting').value,
+      }),
     )
   } catch {}
 }
@@ -84,6 +95,7 @@ volume.oninput = () => {
   preferences()
 }
 quality.onchange = preferences
+$('#lighting').onchange = preferences
 $('#audio').onclick = () => {
   if (Number(volume.value) === 0) {
     volume.value = 45
@@ -108,10 +120,39 @@ function showMenu(pause) {
   options.hidden = hud.hidden = true
   $('#play span').textContent = paused ? 'Продолжить' : 'Свободная езда'
   $('#exit').hidden = !paused
+  $('#cars').hidden = paused
+  $('#garage').hidden = true
   keys.clear()
   select(0)
   preferences()
 }
+$('#cars').onclick = async () => {
+  if (mode !== 'menu' || paused) return
+  mode = 'loading'
+  $('#status').hidden = false
+  $('#status').textContent = 'Загрузка гаража…'
+  try {
+    if (!garage) {
+      const { showroom } = await import('./garage.js')
+      garage = showroom((id) => {
+        selectedId = id
+        preferences()
+        showMenu(false)
+        $('#play').click()
+      })
+    }
+    menu.hidden = true
+    garage(selectedId)
+    mode = 'garage'
+  } catch (error) {
+    console.error(error)
+    showMenu(false)
+    $('#status').textContent = 'Гараж недоступен. Проверьте WebGL 2.'
+    return
+  }
+  $('#status').hidden = true
+}
+$('#leave').onclick = () => showMenu(false)
 $('#settings').onclick = () => {
   mode = 'settings'
   home.hidden = true
@@ -157,8 +198,8 @@ $('#play').onclick = async () => {
       const { createGame } = await import('./game.js')
       game = await createGame()
     }
-    game.configure(Number(quality.value))
-    if (!paused) game.restart()
+    game.configure(Number(quality.value), $('#lighting').value)
+    if (!paused) game.restart(findCar(selectedId))
     keys.clear()
     mode = 'drive'
     menu.hidden = true
@@ -187,19 +228,46 @@ window.addEventListener('keydown', (e) => {
     keys.add(code)
     if (e.repeat) return
     if (code === 'Escape') showMenu(true)
+    if (code === 'KeyE' || code === 'Enter') game.accept()
+    if (code === 'KeyX') game.dismiss()
+    if (code === 'KeyF') game.repair()
     if (code === 'KeyR') game.reset()
     if (code === 'KeyC') game.changeView()
+  } else if (mode === 'garage') {
+    if (code === 'Escape') showMenu(false)
+    if (code === 'ArrowLeft') $('#previous').click()
+    if (code === 'ArrowRight') $('#next').click()
+    if (code === 'Enter') {
+      e.preventDefault()
+      $('#choose').click()
+    }
   } else if (mode === 'settings' && code === 'Escape') showMenu(paused)
   else if (mode === 'menu') {
-    const count = paused ? 3 : 2
+    const visible = buttons.filter((b) => !b.hidden)
+    const count = visible.length
     if (['ArrowDown', 'KeyS', 'ArrowUp', 'KeyW'].includes(code)) {
       e.preventDefault()
-      select((selected + (['ArrowDown', 'KeyS'].includes(code) ? 1 : count - 1)) % count)
+      select(
+        buttons.indexOf(
+          visible[
+            (visible.indexOf(buttons[selected]) + (['ArrowDown', 'KeyS'].includes(code) ? 1 : count - 1)) %
+              count
+          ],
+        ),
+      )
       buttons[selected].focus({ preventScroll: true })
     }
     if (code === 'Enter' && document.activeElement === document.body) buttons[selected].click()
     if (code === 'Escape' && paused && !e.repeat) $('#play').click()
   }
+})
+window.addEventListener('pointermove', (e) => {
+  if (
+    mode === 'drive' &&
+    e.target === document.querySelector('body>canvas') &&
+    (e.pointerType === 'mouse' || e.buttons)
+  )
+    game.drag(e.movementX, e.movementY)
 })
 window.addEventListener('keyup', (e) => keys.delete(e.code))
 window.addEventListener('blur', () => {

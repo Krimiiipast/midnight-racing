@@ -120,66 +120,87 @@ function tire() {
   return wheel
 }
 
-export function coupe() {
+let wheelModel
+const models = new Map()
+export function factoryCar(spec) {
+  if (!models.has(spec.id)) models.set(spec.id, buildCar(spec))
+  return models.get(spec.id)
+}
+
+function buildCar(spec) {
+  const hatch = spec.id === 'hatch',
+    sport = spec.id === 'sport',
+    sedan = spec.id === 'sedan'
+  const four = sedan || hatch,
+    high = spec.height,
+    nose = sport ? 0.56 : 0.7
   const root = new T.Group(),
     body = new T.Group()
+  root.scale.set(hatch ? 0.9 : sport ? 1 : 0.945, 1, spec.length / 4.6)
   root.add(body)
-  const paintwork = metal(0x596573, 0.74, 0.19)
-  const inner = new T.MeshBasicMaterial({ color: 0x830507 })
-  const lamps = new T.MeshBasicMaterial({ color: 0xf31d0a })
-  const glint = new T.MeshBasicMaterial({ color: 0xff6548 })
+  const paintwork = metal(spec.color, 0.47, 0.235)
+  const lamps = new T.MeshBasicMaterial({ color: 0xff2717 })
+  const headlights = bulb.clone()
   const fade = haze()
   const halo = new T.MeshBasicMaterial({
     map: fade,
     transparent: true,
     blending: T.AdditiveBlending,
     depthWrite: false,
-    color: 0xff1a00,
+    color: 0xff210a,
   })
   const pool = part(
     root,
-    new T.PlaneGeometry(4.3, 7),
-    new T.MeshBasicMaterial({ map: fade, color: 0x000000, transparent: true, depthWrite: false, opacity: 1 }),
+    new T.PlaneGeometry(4.5, 7.4),
+    new T.MeshBasicMaterial({ map: fade, color: 0x000000, transparent: true, depthWrite: false }),
   )
   pool.rotation.x = -Math.PI / 2
   pool.position.y = 0.044
+  const belt = sport ? 0.81 : hatch ? 1.01 : 0.95
   shell(
     body,
     paintwork,
     [
-      [-2.32, 0.81, 0.65, 0.53],
-      [-2.25, 0.956, 0.74, 0.62],
-      [-2, 0.99, 0.806, 0.715],
-      [-1.53, 1.016, 0.87, 0.77],
-      [-1, 0.986, 0.88, 0.772],
-      [0, 0.952, 0.9, 0.77],
-      [0.7, 0.986, 0.92, 0.808],
-      [1.44, 1.039, 0.974, 0.84],
-      [1.94, 1.02, 0.985, 0.862],
-      [2.25, 0.958, 0.94, 0.839],
-      [2.29, 0.89, 0.899, 0.812],
+      [-2.32, 0.81, nose, nose - 0.115],
+      [-2.25, 0.956, nose + 0.08, nose - 0.04],
+      [-2, 0.99, nose + 0.13, nose],
+      [-1.53, 1.016, sport ? 0.808 : 0.895, 0.77],
+      [-1, 0.986, belt - 0.05, belt - 0.16],
+      [0, 0.952, belt - 0.04, belt - 0.15],
+      [0.7, 0.986, belt - 0.01, belt - 0.13],
+      [1.44, 1.028, belt + 0.04, belt - 0.09],
+      [1.94, 1.02, belt + 0.035, belt - 0.09],
+      [2.25, 0.958, belt, belt - 0.106],
+      [2.29, 0.89, belt - 0.026, belt - 0.132],
     ],
     0.172,
   )
+  const front = four ? -0.69 : -0.47,
+    back = hatch ? 1.61 : sedan ? 0.79 : sport ? 0.39 : 0.57
+  const edge = hatch ? 2.16 : sport ? 1.83 : 1.55
+  const top = sport ? 0.68 : 0.72
   shell(
     body,
     glass,
     [
-      [-1.28, 0.88, 0.846, 0.8],
-      [-0.52, 0.796, 1.324, 0.845],
-      [-0.38, 0.79, 1.371, 0.85],
-      [0.46, 0.8, 1.36, 0.86],
-      [0.67, 0.82, 1.32, 0.86],
-      [1.5, 0.9, 0.946, 0.836],
+      [-1.31, 0.88, belt - 0.044, belt - 0.135],
+      [front, 0.778, high - 0.036, belt - 0.08],
+      [front + 0.17, 0.78, high, belt - 0.08],
+      [back - 0.15, 0.79, high, belt - 0.08],
+      [back, 0.8, high - 0.04, belt - 0.08],
+      [edge, 0.887, belt + 0.01, belt - 0.095],
     ],
-    0.79,
+    belt - 0.158,
   )
-  box(body, paintwork, 0, 1.351, 0.06, 1.42, 0.066, 1.11, 0.032)
-  box(body, black, 0, 0.73, 2.266, 1.89, 0.294, 0.091, 0.044)
-  box(body, black, 0, 0.207, 2.23, 1.89, 0.199, 0.14, 0.032)
-  box(body, black, 0, 0.46, 2.284, 0.753, 0.324, 0.044, 0.02)
-  box(body, black, 0, 0.36, -2.294, 1.28, 0.242, 0.11, 0.04)
-  box(body, black, 0, 0.17, -2.237, 1.936, 0.069, 0.267, 0.032)
+  box(body, paintwork, 0, high - 0.027, (front + back) / 2, top * 2, 0.082, back - front + 0.07, 0.04)
+  box(body, black, 0, belt - 0.213, 2.266, 1.85, 0.236, 0.093, 0.045)
+  box(body, black, 0, 0.222, 2.235, 1.82, 0.128, 0.145, 0.045)
+  box(body, black, 0, 0.438, 2.285, 0.753, 0.222, 0.044, 0.02)
+  box(body, black, 0, nose - 0.27, -2.294, sport ? 1.35 : 0.98, 0.221, 0.112, 0.046)
+  for (let i = 0; i < 3; i++)
+    box(body, rim, 0, nose - 0.32 + i * 0.052, -2.352, sport ? 1.23 : 0.86, 0.012, 0.008)
+  box(body, rim, 0, nose - 0.1, -2.341, 0.14, 0.065, 0.028, 0.012)
+  box(body, rim, 0, belt - 0.214, 2.325, 0.162, 0.026, 0.014)
   const plate = paint(512, 108, (c) => {
     c.fillStyle = '#11161f'
     c.fillRect(0, 0, 512, 108)
@@ -188,115 +209,245 @@ export function coupe() {
     c.textAlign = 'center'
     c.fillText('MIDNIGHT', 256, 83)
   })
-  box(body, new T.MeshBasicMaterial({ map: plate }), 0, 0.476, 2.318, 0.615, 0.141, 0.02)
-  box(body, black, 0, 1.254, 2.04, 2.065, 0.066, 0.32, 0.03).rotation.x = -0.11
-  box(body, paintwork, 0, 1.287, 2.14, 2.046, 0.035, 0.16, 0.017).rotation.x = -0.13
-  box(body, lamps, 0, 0.99, 1.51, 0.59, 0.029, 0.03)
+  box(body, new T.MeshBasicMaterial({ map: plate }), 0, 0.437, 2.318, 0.615, 0.141, 0.02)
   const wheels = [],
-    wheel = tire()
+    wheel = (wheelModel ??= tire()),
+    beams = []
   for (const side of [-1, 1]) {
     const b = (mat, x, y, z, ...dim) => box(body, mat, x * side, y, z, ...dim)
-    for (const z of [-1.48, 1.5]) {
+    const strut = (mat, a, b, size) =>
+      rod(body, mat, [a[0] * side, ...a.slice(1)], [b[0] * side, ...b.slice(1)], size)
+    for (const z of [-1.47, 1.48]) {
       const group = new T.Group()
-      group.position.set(side * 0.937, 0.37, z)
-      group.add(wheel.clone())
+      group.position.set(side * 0.921, 0.367, z)
+      const tireMesh = wheel.clone()
+      tireMesh.scale.z = 4.6 / spec.length
+      group.add(tireMesh)
       root.add(group)
       wheels.push(group)
+      part(body, new T.CylinderGeometry(0.405, 0.405, 0.053, 28), black, side * 1.013, 0.35, z).rotation.z =
+        Math.PI / 2
       part(
         body,
-        new T.TorusGeometry(0.396, 0.037, 8, 36, Math.PI),
+        new T.TorusGeometry(0.416, 0.026, 6, 24, Math.PI),
         paintwork,
-        side * 1.013,
-        0.351,
+        side * 1.024,
+        0.35,
         z,
       ).rotation.y = (side * Math.PI) / 2
     }
-    b(black, 1, 0.175, 0, 0.088, 0.122, 2.27, 0.032)
-    b(paintwork, 0.993, 0.256, 0, 0.062, 0.1, 2.15, 0.027)
-    b(black, 0.984, 0.767, 0.397, 0.035, 0.045, 0.214, 0.015)
-    b(black, 1.008, 0.936, -0.817, 0.256, 0.108, 0.174, 0.045)
-    b(paintwork, 1.027, 0.964, -0.806, 0.236, 0.071, 0.163, 0.03)
-    rod(body, paintwork, [side * 0.87, 0.856, -1.23], [side * 0.69, 1.343, -0.48], 0.062)
-    rod(body, paintwork, [side * 0.689, 1.33, 0.53], [side * 0.833, 0.943, 1.46], 0.119)
-    rod(body, black, [side * 0.701, 1.33, 0.32], [side * 0.813, 0.864, 0.29], 0.063)
-    b(black, 0.68, 1.094, 2.042, 0.059, 0.329, 0.177).rotation.x = 0.19
-    b(black, 1.026, 1.269, 2.04, 0.034, 0.15, 0.365, 0.015)
-    b(bulb, 0.66, 0.636, -2.294, 0.433, 0.124, 0.086, 0.038).rotation.y = -side * 0.15
-    b(black, 0.74, 0.346, -2.278, 0.3, 0.178, 0.068, 0.023)
-    b(lamps, 0.75, 0.49, 2.288, 0.265, 0.032, 0.03)
-    for (const x of [0.527, 0.795]) {
-      const rear = x * side
-      part(body, new T.CylinderGeometry(0.131, 0.131, 0.055, 32), black, rear, 0.751, 2.318).rotation.x =
-        Math.PI / 2
-      part(body, new T.TorusGeometry(0.094, 0.026, 10, 40), lamps, rear, 0.751, 2.352)
-      part(body, new T.TorusGeometry(0.087, 0.009, 6, 40), glint, rear, 0.751, 2.375)
-      part(body, new T.CircleGeometry(0.066, 28), inner, rear, 0.751, 2.351)
-      part(body, new T.PlaneGeometry(0.72, 0.72), halo, rear, 0.751, 2.391)
+    b(black, 0.974, 0.185, 0, 0.06, 0.062, 2.19, 0.027)
+    b(paintwork, 0.972, 0.254, 0, 0.061, 0.092, 2.15, 0.027)
+    b(rim, 0.988, belt - 0.196, four ? -0.052 : 0.563, 0.035, 0.038, 0.221, 0.014)
+    if (four) b(rim, 1.013, belt - 0.196, 0.957, 0.027, 0.037, 0.21, 0.01)
+    b(black, 0.988, belt + 0.031, -0.834, 0.24, 0.093, 0.18, 0.043)
+    b(paintwork, 1.024, belt + 0.059, -0.817, 0.211, 0.066, 0.164, 0.03)
+    strut(paintwork, [0.871, belt - 0.051, -1.27], [top, high - 0.033, front], 0.069)
+    strut(paintwork, [top, high - 0.04, back], [0.862, belt - 0.021, edge], hatch ? 0.14 : 0.112)
+    strut(
+      black,
+      [top + 0.027, high - 0.043, four ? 0.04 : 0.29],
+      [0.824, belt - 0.029, four ? 0.04 : 0.23],
+      0.078,
+    )
+    strut(rim, [0.873, belt - 0.047, -1.219], [0.89, belt + 0.031, edge - 0.05], 0.022)
+    b(black, 0.653, nose - 0.09, -2.28, 0.529, 0.167, 0.124, 0.052).rotation.y = -side * 0.16
+    b(headlights, 0.65, nose - 0.095, -2.319, 0.474, sport ? 0.063 : 0.096, 0.075, 0.033).rotation.y =
+      -side * 0.16
+    b(black, 0.73, 0.331, -2.28, 0.262, 0.111, 0.065, 0.026)
+    if (spec.id === 'coupe') {
+      for (const x of [0.54, 0.789]) {
+        part(body, new T.CircleGeometry(0.098, 24), black, x * side, belt - 0.211, 2.32)
+        part(body, new T.TorusGeometry(0.082, 0.022, 6, 24), lamps, x * side, belt - 0.211, 2.336)
+      }
+    } else {
+      b(lamps, 0.65, belt - 0.188, 2.324, sport ? 0.565 : 0.47, sedan ? 0.132 : 0.071, 0.035, 0.015)
+      if (hatch) b(lamps, 0.841, belt - 0.121, 2.306, 0.107, 0.301, 0.051, 0.021)
+      if (sport) b(lamps, 0.65, belt - 0.253, 2.324, 0.537, 0.026, 0.035, 0.012)
     }
-    b(black, 0.83, 0.158, 2.079, 0.268, 0.24, 0.31, 0.033)
-    b(black, 0.959, 0.594, 1.66, 0.08, 0.019, 0.88)
-    b(black, 0.959, 0.572, 1.66, 0.08, 0.008, 0.88)
-    for (const x of [0.624, 0.777]) {
-      part(body, new T.CylinderGeometry(0.077, 0.077, 0.24, 24), rim, x * side, 0.244, 2.266).rotation.x =
+    part(body, new T.PlaneGeometry(0.91, 0.635), halo, side * 0.672, belt - 0.206, 2.371)
+    if (!four || side < 0) {
+      part(body, new T.CylinderGeometry(0.064, 0.064, 0.21, 16), rim, side * 0.73, 0.222, 2.268).rotation.x =
         Math.PI / 2
-      part(body, new T.CircleGeometry(0.064, 24), black, x * side, 0.244, 2.39)
+      part(body, new T.CircleGeometry(0.053, 16), black, side * 0.73, 0.222, 2.378)
     }
-    for (let j = 0; j < 3; j++) b(black, 0.19 + j * 0.128, 0.174, 2.217, 0.026, 0.148, 0.3)
     const reflection = part(root, new T.PlaneGeometry(1.05, 3.8), halo, side * 0.707, 0.051, 2.53)
     reflection.rotation.x = -Math.PI / 2
     const light = part(
       root,
-      new T.PlaneGeometry(3.35, 8.5),
+      new T.PlaneGeometry(4, 11),
       new T.MeshBasicMaterial({
         map: fade,
         color: 0xffe6bc,
         transparent: true,
-        opacity: 0.32,
+        opacity: 0.43,
         blending: T.AdditiveBlending,
         depthWrite: false,
       }),
       side * 0.739,
       0.048,
-      -4.18,
+      -5.24,
     )
     light.rotation.x = -Math.PI / 2
+    beams.push(light)
   }
   weld(body)
-  return {
-    root,
-    update(p, dt) {
-      root.position.x = p.x
-      root.position.z = p.z
-      root.rotation.y = -p.yaw
-      for (const wheel of wheels) {
-        wheel.children[0].rotation.x -= (p.v * dt) / 0.365
-        if (wheel.position.z < 0) wheel.rotation.y = -p.steer * 0.4
-      }
-      body.rotation.z = p.steer * Math.min(0.047, Math.abs(p.v) * 0.002)
-      body.rotation.x = T.MathUtils.damp(body.rotation.x, p.brake ? 0.021 : -0.005, 8, dt)
-      halo.opacity = p.brake ? 1 : 0.54
-      lamps.color.setHex(p.brake ? 0xff5334 : 0xff1204)
-    },
+  const panel = body.children.find((m) => m.material === paintwork).geometry.attributes.position
+  const original = panel.array.slice()
+  const scratches = new T.Group()
+  for (const side of [-1, 1])
+    for (let i = 0; i < 6; i++) {
+      const y = 0.42 + i * 0.028
+      rod(scratches, rim, [side * 0.991, y, 0.73], [side * 0.968, y + 0.067, 0.11 + i * 0.057], 0.013)
+      rod(scratches, rim, [side * 0.37, y, 2.329], [side * 0.83, y - 0.045, 2.302], 0.009)
+    }
+  weld(scratches)
+  body.add(scratches)
+  const smoke = new T.Group()
+  for (let i = 0; i < 7; i++)
+    smoke.add(
+      new T.Sprite(
+        new T.SpriteMaterial({
+          map: fade,
+          color: 0x88868b,
+          transparent: true,
+          opacity: 0.6,
+          depthWrite: false,
+        }),
+      ),
+    )
+  root.add(smoke)
+  scratches.visible = smoke.visible = false
+  let time = 0,
+    previous = -1
+  function damage(p) {
+    if (previous === p.damage) return
+    previous = p.damage
+    for (let i = 0; i < original.length; i += 3) {
+      const x = original[i],
+        y = original[i + 1],
+        z = original[i + 2]
+      const dent = Math.max(0, Math.abs(z) - 1.75) * (z > 0 ? p.rear : p.front)
+      panel.setXYZ(
+        i / 3,
+        x * (1 - 0.12 * p.sideDamage * Math.max(0, 1 - Math.abs(z))),
+        y + dent * (0.2 + 0.07 * Math.cos(21 * x)),
+        z - Math.sign(z) * dent * 0.3,
+      )
+    }
+    panel.needsUpdate = true
+    scratches.visible = p.damage > 0.1
+    smoke.visible = p.damage >= 0.72
+    headlights.color.setHex(p.front > 0.38 ? 0x343338 : 0xfff3d9)
+    for (const beam of beams) beam.visible = p.front <= 0.38
   }
+  function update(p, dt) {
+    time += dt
+    damage(p)
+    root.position.set(p.x, root.position.y, p.z)
+    root.rotation.y = -p.yaw
+    if (smoke.visible)
+      smoke.children.forEach((s, i) => {
+        const age = (time * 0.68 + i / 7) % 1
+        s.position.set(
+          0.35 * Math.sin(6 * age),
+          1.02 + age * 3.35,
+          -1.6 + age * Math.min(4, Math.abs(p.v) * 0.32),
+        )
+        s.scale.setScalar(0.86 + age * 2.12)
+        s.material.opacity = 0.85 * (1 - age)
+      })
+    for (const wheel of wheels) {
+      wheel.children[0].rotation.x -= (p.v * dt) / 0.365
+      if (wheel.position.z < 0) wheel.rotation.y = -p.steer * 0.4
+    }
+    body.rotation.z = T.MathUtils.damp(
+      body.rotation.z,
+      p.steer * Math.min(0.053, Math.abs(p.v) * 0.0027),
+      7,
+      dt,
+    )
+    body.rotation.x = T.MathUtils.damp(body.rotation.x, p.accel * 0.003, 9, dt)
+    body.position.y = T.MathUtils.damp(
+      body.position.y,
+      Math.sin(p.z * 1.28 + p.x) * Math.min(0.012, Math.abs(p.v) * 0.00057),
+      18,
+      dt,
+    )
+    halo.opacity = p.brake ? 1 : 0.54
+    lamps.color.setHex(p.brake ? 0xff6542 : 0xff1d0b)
+  }
+  return { root, update }
 }
 
-export function sedan(color) {
+// Simplified sedans, hatchbacks, vans and low-slung coupes share welded geometry.
+export function sedan(color, variant = 0, far = false) {
   const car = new T.Group(),
-    body = metal(color)
-  box(car, body, 0, 0.59, 0, 1.86, 0.79, 4.35, 0.17)
-  box(car, glass, 0, 1.06, 0.1, 1.65, 0.756, 2.69, 0.34)
-  box(car, body, 0, 1.42, 0.1, 1.47, 0.094, 2.04, 0.045)
+    body = metal(color, 0.36, 0.33)
+  const [height, roofLength, offset] = [
+    [1.46, 2.64, 0.11],
+    [1.56, 3.01, 0.44],
+    [2.12, 3.44, 0.28],
+    [1.27, 2.19, 0.15],
+  ][variant]
+  const depth = variant === 1 ? 3.92 : 4.35
+  box(car, body, 0, 0.59, 0, 1.86, 0.79, depth, far ? 0 : 0.145)
+  box(car, glass, 0, (height + 0.78) / 2, offset, 1.68, height - 0.78, roofLength, far ? 0 : 0.195)
+  box(car, body, 0, height, offset, 1.52, 0.083, roofLength - 0.32)
+  if (variant === 2) box(car, body, 0, 1.39, 0.97, 1.77, 1.32, 2.14)
   for (const s of [-1, 1]) {
-    box(car, bulb, 0.61 * s, 0.726, -2.163, 0.463, 0.159, 0.05)
-    box(car, red, 0.64 * s, 0.756, 2.161, 0.421, 0.196, 0.05)
-    box(car, body, 0.82 * s, 1.161, 0.184, 0.073, 0.57, 0.13)
+    box(car, bulb, 0.61 * s, 0.726, -depth / 2, 0.463, 0.159, 0.05)
+    box(car, red, 0.64 * s, 0.756, depth / 2, 0.421, 0.196, 0.05)
+    if (far) continue
+    box(car, body, 0.82 * s, (height + 0.88) / 2, offset, 0.073, height - 0.88, 0.13)
     for (const z of [-1.32, 1.32]) {
-      part(car, new T.CylinderGeometry(0.353, 0.353, 0.24, 12), rubber, s * 0.851, 0.356, z).rotation.z =
+      part(car, new T.CylinderGeometry(0.353, 0.353, 0.24, 10), rubber, s * 0.851, 0.356, z).rotation.z =
         Math.PI / 2
-      part(car, new T.CylinderGeometry(0.216, 0.216, 0.25, 12), rim, s * 0.852, 0.356, z).rotation.z =
+      part(car, new T.CylinderGeometry(0.216, 0.216, 0.25, 10), rim, s * 0.852, 0.356, z).rotation.z =
         Math.PI / 2
     }
   }
+  if (far) box(car, rubber, 0, 0.17, 0, 1.8, 0.29, depth - 0.6)
   weld(car)
   return car
+}
+
+export function trafficPool(scene) {
+  const palette = [
+    0x93321f, 0xe3cc97, 0xb7c4c6, 0x32527a, 0x739788, 0xf4a711, 0x414759, 0x985732, 0x242931, 0xd23934,
+    0x6d83ad, 0xdfe2d7,
+  ]
+  const cache = new Map()
+  function acquire(key) {
+    if (!cache.has(key)) {
+      const color = palette[key % palette.length]
+      cache.set(key, { free: [], model: sedan(color, key % 4, key >= palette.length) })
+    }
+    const group = cache.get(key)
+    const car = group.free.pop() ?? group.model.clone()
+    scene.add(car)
+    return car
+  }
+  return (cars, p, range, lead) => {
+    for (const car of cars) {
+      const dist = Math.hypot(car.x - p.x, car.z - p.z)
+      const key = dist >= range ? -1 : (car.id % palette.length) + (dist > 68 ? palette.length : 0)
+      if (key !== car.lod) {
+        if (car.model) {
+          scene.remove(car.model)
+          cache.get(car.lod).free.push(car.model)
+        }
+        car.lod = key
+        car.model = key === -1 ? null : acquire(key)
+      }
+      if (car.model) {
+        car.model.position.set(
+          car.x + car.v * Math.sin(car.yaw) * lead,
+          0,
+          car.z - car.v * Math.cos(car.yaw) * lead,
+        )
+        car.model.rotation.y = -car.yaw
+      }
+    }
+  }
 }

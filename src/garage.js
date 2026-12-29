@@ -1,0 +1,146 @@
+import * as T from 'three'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import { fleet, sprint } from './fleet.js'
+import { factoryCar } from './car.js'
+import { spawn } from './drive.js'
+import { paint } from './textures.js'
+
+const $ = (s) => document.querySelector(s)
+export function showroom(onChoose) {
+  const renderer = new T.WebGLRenderer({ antialias: true })
+  const canvas = renderer.domElement
+  $('#studio').append(canvas)
+  const scene = new T.Scene(),
+    camera = new T.PerspectiveCamera(36, 1, 0.1, 80)
+  scene.background = new T.Color(0x101622)
+  scene.fog = new T.Fog(0x121825, 10, 26)
+  const room = new RoomEnvironment()
+  const env = new T.PMREMGenerator(renderer)
+  scene.environment = env.fromScene(room, 0.03).texture
+  env.dispose()
+  room.dispose()
+  const controls = new OrbitControls(camera, canvas)
+  controls.target.set(0, 0.72, 0)
+  controls.minDistance = 3.35
+  controls.maxDistance = 13.5
+  controls.minPolarAngle = 0.22
+  controls.maxPolarAngle = Math.PI / 2 - 0.025
+  controls.enablePan = false
+  const mesh = (g, m, y) => {
+    const item = new T.Mesh(g, m)
+    item.position.y = y
+    scene.add(item)
+    return item
+  }
+  const dark = new T.MeshStandardMaterial({ color: 0x18202d, metalness: 0.65, roughness: 0.36 })
+  const strip = new T.MeshBasicMaterial({ color: 0xd9ff49 })
+  const wall = paint(1024, 256, (c) => {
+    c.fillStyle = '#192330'
+    c.fillRect(0, 0, 1024, 256)
+    for (let i = 0; i < 32; i++) {
+      c.fillStyle = '#27313e'
+      c.fillRect(i * 32, 0, 2, 256)
+    }
+    c.fillStyle = '#556677'
+    c.font = 'italic 900 78px sans-serif'
+    c.fillText('MIDNIGHT', 104, 154)
+    c.fillStyle = '#8c9969'
+    c.fillText('RACING', 544, 154)
+    c.fillStyle = '#bcced6'
+    c.fillRect(0, 20, 1024, 3)
+  })
+  wall.repeat.x = 4
+  mesh(
+    new T.CylinderGeometry(11, 11, 5, 64, 1, true),
+    new T.MeshBasicMaterial({ map: wall, side: T.BackSide }),
+    2.4,
+  ).scale.x = -1
+  mesh(new T.CircleGeometry(14, 80), dark, -0.09).rotation.x = -Math.PI / 2
+  mesh(
+    new T.CylinderGeometry(3.83, 3.88, 0.085, 96),
+    new T.MeshStandardMaterial({ color: 0x1b2537, roughness: 0.6, metalness: 0.66 }),
+    -0.045,
+  )
+  for (const r of [3.65, 3.74, 5.2])
+    mesh(new T.RingGeometry(r, r + (r === 3.65 ? 0.038 : 0.011), 120), strip, 0.003).rotation.x = -Math.PI / 2
+  const tube = new T.MeshBasicMaterial({ color: 0xd9f6ff })
+  for (let i = 0; i < 24; i++) {
+    const a = (i * Math.PI) / 12
+    mesh(new T.BoxGeometry(0.115, 4.7, 0.115), i % 3 ? tube : strip, 2.4).position.set(
+      10.73 * Math.sin(a),
+      2.4,
+      10.73 * Math.cos(a),
+    )
+  }
+  const key = new T.DirectionalLight(0xffeed9, 1.9)
+  key.position.set(-3, 6, 3)
+  scene.add(key, new T.HemisphereLight(0xdce9ff, 0x53566b, 1.3))
+  const rim = new T.PointLight(0x6daaff, 45, 11)
+  rim.position.set(1, 3, -4)
+  scene.add(rim)
+  let index = 0,
+    model,
+    scheduled = false
+  function render() {
+    if (scheduled) return
+    scheduled = true
+    requestAnimationFrame(() => {
+      scheduled = false
+      if (!$('#garage').hidden) renderer.render(scene, camera)
+    })
+  }
+  function resize() {
+    if ($('#garage').hidden) return
+    const { clientWidth: w, clientHeight: h } = $('#studio')
+    camera.aspect = w / h
+    camera.fov = Math.max(34, Math.min(68, 45 / camera.aspect))
+    camera.updateProjectionMatrix()
+    renderer.setPixelRatio(Math.min(1.6, devicePixelRatio))
+    renderer.setSize(w, h)
+    render()
+  }
+  controls.addEventListener('change', render)
+  window.addEventListener('resize', resize)
+  function show(n) {
+    index = (n + fleet.length) % fleet.length
+    const car = fleet[index]
+    if (model) scene.remove(model.root)
+    model = factoryCar(car)
+    model.update(spawn(car), 1)
+    model.root.position.set(0, 0, 0)
+    scene.add(model.root)
+    $('#serial').textContent = '0' + (index + 1) + ' / 0' + fleet.length
+    $('#modelName').textContent = car.name
+    $('#className').textContent = car.type
+    $('#specs').replaceChildren()
+    const stats = [
+      ['Мощность', car.power + ' л. с.', car.power / 400],
+      ['Масса', car.mass + ' кг', car.mass / 2000],
+      ['0 – 100 км/ч', sprint(car) + ' с', 4 / sprint(car)],
+      ['Макс. скорость', car.top + ' км/ч', car.top / 300],
+      ['Торможение', car.braking + ' м/с²', car.braking / 13],
+      ['Управляемость', Math.round(car.turn * car.grip * 4) + '/100', (car.turn * car.grip) / 25],
+    ]
+    for (const [name, value, fill] of stats) {
+      const row = document.createElement('div')
+      row.textContent = name
+      const val = document.createElement('strong')
+      val.textContent = value
+      row.append(val)
+      row.style.setProperty('--fill', fill * 100 + '%')
+      $('#specs').append(row)
+    }
+    render()
+  }
+  $('#previous').onclick = () => show(index - 1)
+  $('#next').onclick = () => show(index + 1)
+  $('#choose').onclick = () => onChoose(fleet[index].id)
+  return (id) => {
+    $('#garage').hidden = false
+    camera.position.set(5.05, 2.56, -6.11)
+    controls.update()
+    resize()
+    show(fleet.findIndex((c) => c.id === id))
+  }
+}
