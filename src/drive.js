@@ -4,7 +4,23 @@ export const roadsZ = [-565, -415, -303, -132, 0, 163, 267, 425, 565]
 export const width = (n) => (!n || Math.abs(n) === 565 || n === -275 || n === 267 ? 21 : 12)
 export const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x))
 export const damp = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt))
-export const spawn = (spec=fleet[0]) => ({spec,damage:0,front:0,rear:0,sideDamage:0,accel:0,kmh:0, x: 2.65, z: 92, v: 0, side: 0, yaw: 0, steer: 0, brake: false, impact: 0 })
+export const spawn = (spec = fleet[0]) => ({
+  spec,
+  damage: 0,
+  front: 0,
+  rear: 0,
+  sideDamage: 0,
+  accel: 0,
+  kmh: 0,
+  x: 2.65,
+  z: 92,
+  v: 0,
+  side: 0,
+  yaw: 0,
+  steer: 0,
+  brake: false,
+  impact: 0,
+})
 export const district = (x, z) =>
   z < -303
     ? 'Заднепровье'
@@ -49,21 +65,21 @@ function resolve(p, nx, nz, depth) {
     lateral = nx * c + nz * s
   const hit = forward * p.v + lateral * p.side
   if (hit < 0) {
-    if(-hit>p.impact){
-      p.impact=-hit
-      p.contact=Math.abs(forward)<.55?'sideDamage':forward<0?'front':'rear'
+    if (-hit > p.impact) {
+      p.impact = -hit
+      p.contact = Math.abs(forward) < 0.55 ? 'sideDamage' : forward < 0 ? 'front' : 'rear'
     }
     p.v -= 1.12 * hit * forward
     p.side -= 1.12 * hit * lateral
   }
 }
 
-// Three overlapping discs approximate the coupe, including its bumpers.
+// Three overlapping discs approximate the selected body, including its bumpers.
 function collide(p, world, traffic) {
   const nearby = world.near(p.x, p.z)
   const s = Math.sin(p.yaw),
     c = Math.cos(p.yaw)
-  const extent=p.spec.length/2-.94
+  const extent = p.spec.length / 2 - 0.94
   for (const offset of [-extent, 0, extent]) {
     for (const box of nearby) {
       const x = p.x + offset * s - box.x,
@@ -92,49 +108,56 @@ function collide(p, world, traffic) {
 }
 
 export function drive(p, input, dt, world, traffic = []) {
-  const spec=p.spec
+  const spec = p.spec
   const gas = Number(input.up) - Number(input.down)
   const speed = Math.abs(p.v)
   const turn = Number(input.right) - Number(input.left)
   p.steer = damp(p.steer, turn, turn ? 6.6 : 10, dt)
   p.brake = !!input.hand || gas * p.v < 0
   p.impact = 0
-  const rolling = 1.12 + .00075*speed*speed
-  const effort = input.hand ? -Math.sign(p.v)*13 :
-    p.brake ? gas*spec.braking :
-    gas>0 ? thrust(spec,speed)*(1-.24*p.damage) :
-    gas<0 ? -4.8 : -Math.sign(p.v)*rolling
-  p.accel=damp(p.accel,effort,p.brake?18:9,dt)
-  if(p.brake||!gas){
-    p.v=Math.sign(p.v)*Math.max(0,speed-Math.abs(p.accel)*dt)
-    if(!p.v)p.accel=0
-  }else{
-    p.v=clamp(p.v+p.accel*dt,-13,spec.top/3.6)
+  const rolling = 1.12 + 0.00075 * speed * speed
+  const effort = input.hand
+    ? -Math.sign(p.v) * 13
+    : p.brake
+      ? gas * spec.braking
+      : gas > 0
+        ? thrust(spec, speed) * (1 - 0.24 * p.damage)
+        : gas < 0
+          ? -4.8
+          : -Math.sign(p.v) * rolling
+  p.accel = damp(p.accel, effort, p.brake ? 18 : 9, dt)
+  if (p.brake || !gas) {
+    p.v = Math.sign(p.v) * Math.max(0, speed - Math.abs(p.accel) * dt)
+    if (!p.v) p.accel = 0
+  } else {
+    p.v = clamp(p.v + p.accel * dt, -13, spec.top / 3.6)
   }
-  const angle = p.steer*Math.tanh(p.v/6)*spec.turn/(1+speed*.026)*dt*(input.hand?1.7:1)
+  const angle =
+    ((p.steer * Math.tanh(p.v / 6) * spec.turn) / (1 + speed * 0.026)) * dt * (input.hand ? 1.7 : 1)
   p.yaw += angle
   // Rotate momentum into the new body frame before applying tyre grip.
-  const forward=p.v*Math.cos(angle)+p.side*Math.sin(angle)
-  p.side=damp(p.side*Math.cos(angle)-p.v*Math.sin(angle),0,input.hand?1.55:spec.grip,dt)
-  p.v=forward
-  const x=p.x,z=p.z
+  const forward = p.v * Math.cos(angle) + p.side * Math.sin(angle)
+  p.side = damp(p.side * Math.cos(angle) - p.v * Math.sin(angle), 0, input.hand ? 1.55 : spec.grip, dt)
+  p.v = forward
+  const x = p.x,
+    z = p.z
   p.x += (Math.sin(p.yaw) * p.v + Math.cos(p.yaw) * p.side) * dt
   p.z += (-Math.cos(p.yaw) * p.v + Math.sin(p.yaw) * p.side) * dt
   collide(p, world, traffic)
-  if(p.impact>2.5){
-    const severity=clamp((p.impact-2.5)**1.4*spec.mass/235000,0,1)
-    p.damage=Math.min(1,p.damage+severity)
-    p[p.contact]=Math.min(1,p[p.contact]+severity)
-    p.accel=0
+  if (p.impact > 2.5) {
+    const severity = clamp(((p.impact - 2.5) ** 1.4 * spec.mass) / 235000, 0, 1)
+    p.damage = Math.min(1, p.damage + severity)
+    p[p.contact] = Math.min(1, p[p.contact] + severity)
+    p.accel = 0
   }
   // Sample resolved displacement, including lateral slide. Recovery never contributes.
-  const measured=3.6*Math.hypot(p.x-x,p.z-z)/dt
-  p.kmh=damp(p.kmh,measured,15,dt)
-  if(measured<.1&&p.kmh<.5)p.kmh=0
+  const measured = (3.6 * Math.hypot(p.x - x, p.z - z)) / dt
+  p.kmh = damp(p.kmh, measured, 15, dt)
+  if (measured < 0.1 && p.kmh < 0.5) p.kmh = 0
 }
 
-export function repair(p){
-  p.damage=p.front=p.rear=p.sideDamage=0
+export function repair(p) {
+  p.damage = p.front = p.rear = p.sideDamage = 0
 }
 
 export function resetToRoad(p, traffic) {
@@ -144,7 +167,7 @@ export function resetToRoad(p, traffic) {
   const vertical = Math.abs(p.x - x) < Math.abs(p.z - z)
   const dir = (vertical ? Math.cos(p.yaw) : Math.sin(p.yaw)) >= 0 ? 1 : -1
   const spot = spawn(p.spec)
-  for(const key of ['damage','front','rear','sideDamage'])spot[key]=p[key]
+  for (const key of ['damage', 'front', 'rear', 'sideDamage']) spot[key] = p[key]
   spot.yaw = vertical ? (dir > 0 ? 0 : Math.PI) : (dir * Math.PI) / 2
   for (let i = 0; i < 30; i++) {
     const shift = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 6
@@ -213,26 +236,97 @@ export function makeTraffic() {
       speed: 9 + (cars.length % 5),
     })
   }
+  // Spread additional loops across the network without spawning overlapping cars.
+  const rand = randomSeed(3654)
+  for (let n = 0; cars.length < 84 && n < 400; n++) {
+    const i = Math.floor(rand() * 7),
+      j = Math.floor(rand() * 7)
+    const lane = (v) => (width(v) > 14 && rand() > 0.42 ? 7.4 : 2.7)
+    const l = roadsX[i],
+      r = roadsX[Math.min(8, i + 1 + Math.floor(rand() * 3))]
+    const t = roadsZ[j],
+      b = roadsZ[Math.min(8, j + 1 + Math.floor(rand() * 3))]
+    const path = loop(l + lane(l), r - lane(r), t + lane(t), b - lane(b))
+    const step = Math.floor(rand() * 4) * 7
+    const [x0, z0] = path[(step + 27) % 28],
+      [x1, z1] = path[step]
+    const fraction = rand()
+    const x = x0 + (x1 - x0) * fraction,
+      z = z0 + (z1 - z0) * fraction
+    if (Math.hypot(x - 2.65, z - 92) < 20 || cars.some((c) => Math.hypot(c.x - x, c.z - z) < 11)) continue
+    cars.push({ path, step, x, z, yaw: Math.atan2(x1 - x0, z0 - z1), speed: 8 + rand() * 6 })
+  }
+  cars.forEach((car, id) => {
+    car.id = id
+    car.v = car.speed
+  })
   return cars
 }
 
-export function moveTraffic(cars, player, dt) {
+// A short all-red interval lets cars already crossing clear the junction.
+export function green(vertical, time) {
+  const cycle = time % 20
+  return vertical ? cycle < 8.5 : cycle >= 10 && cycle < 18.5
+}
+
+function allowedSpeed(car, dx, dz, time) {
+  const vertical = Math.abs(dz) > 0.99
+  if (!vertical && Math.abs(dx) < 0.99) return 7.5
+  const streets = vertical ? roadsZ : roadsX
+  const sign = Math.sign(vertical ? dz : dx)
+  const pos = vertical ? car.z : car.x
+  let limit = car.speed
+  if (!green(vertical, time)) {
+    for (const n of streets) {
+      const gap = (n - pos) * sign - width(n) / 2 - 7.3
+      if (gap >= -0.35 && gap < 23) limit = Math.min(limit, Math.sqrt(Math.max(0, 10 * gap)))
+    }
+  }
+  return limit
+}
+
+export function moveTraffic(cars, player, dt, time = 0) {
+  // Spatial buckets prevent quadratic work as traffic density grows.
+  const cells = new Map()
+  for (const car of cars) {
+    const key = Math.floor(car.x / 24) * 128 + Math.floor(car.z / 24)
+    if (!cells.has(key)) cells.set(key, [])
+    cells.get(key).push(car)
+    car.cell = key
+  }
   for (const car of cars) {
     const [x, z] = car.path[car.step],
       dx = x - car.x,
       dz = z - car.z
     const dist = Math.hypot(dx, dz)
-    const blocked = (other) => {
+    if (dist < 1e-6) {
+      car.step = (car.step + 1) % car.path.length
+      continue
+    }
+    const ux = dx / dist,
+      uz = dz / dist
+    let limit = allowedSpeed(car, ux, uz, time)
+    function yieldTo(other) {
+      if (other === car) return
       const a = other.x - car.x,
         b = other.z - car.z
-      const ahead = (a * dx + b * dz) / dist
-      return ahead > 0 && ahead < 6 && Math.abs(a * dz - b * dx) < 2.2 * dist
+      const ahead = a * ux + b * uz,
+        lateral = Math.abs(a * uz - b * ux)
+      if (ahead <= 0 || ahead > 23 || lateral > 2.35) return
+      const gap = ahead - 5.3
+      limit = Math.min(limit, Math.sqrt(Math.max(0, gap * 10)))
     }
-    if (blocked(player) || cars.some(blocked)) continue
+    yieldTo(player)
+    for (let i = -1; i <= 1; i++)
+      for (let j = -1; j <= 1; j++) {
+        const group = cells.get(car.cell + i * 128 + j)
+        if (group) for (const other of group) yieldTo(other)
+      }
+    car.v = limit < 0.2 ? 0 : clamp(limit, car.v - 7 * dt, car.v + 3 * dt)
     car.yaw = Math.atan2(dx, -dz)
-    const step = Math.min(dist, car.speed * dt)
-    car.x += (dx * step) / dist
-    car.z += (dz * step) / dist
-    if (dist <= step) car.step = (car.step + 1) % car.path.length
+    const step = Math.min(dist, car.v * dt)
+    car.x += ux * step
+    car.z += uz * step
+    if (step >= dist) car.step = (car.step + 1) % car.path.length
   }
 }

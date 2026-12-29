@@ -1,13 +1,14 @@
 import * as T from 'three'
-import {Events} from './race.js'
-import {raceView,mapRace} from './event-view.js'
+import { Events } from './race.js'
+import { raceView, mapRace } from './event-view.js'
 import { maple } from './textures.js'
 import { puddles } from './puddles.js'
 import { buildCity } from './city.js'
-import {chase} from './camera.js'
-import {repair} from './drive.js'
-import { factoryCar, sedan } from './car.js'
+import { chase } from './camera.js'
+
+import { factoryCar, trafficPool } from './car.js'
 import {
+  repair,
   drive,
   spawn,
   roadsX,
@@ -27,7 +28,7 @@ const speedometer = $('#speed span'),
   shift = $('#shift'),
   meter = $('.rpm div'),
   area = $('#district span')
-function drawMap(player, world, traffic,events) {
+function drawMap(player, world, traffic, events) {
   map.fillStyle = '#0a1119'
   map.fillRect(0, 0, 384, 384)
   map.save()
@@ -44,7 +45,7 @@ function drawMap(player, world, traffic,events) {
   for (const n of roadsZ) map.fillRect(-576, n - width(n) / 2, 1152, width(n))
   map.fillStyle = '#ff834a'
   for (const car of traffic) map.fillRect(car.x - 2, car.z - 2, 5, 5)
-  mapRace(map,events,player)
+  mapRace(map, events, player)
   map.restore()
   map.beginPath()
   map.moveTo(192, 168)
@@ -103,30 +104,29 @@ export async function createGame() {
   const sun = new T.DirectionalLight(0xffdfbe, 2.1)
   sun.position.set(-42, 65, -40)
   sun.castShadow = true
-  sun.shadow.mapSize.set(1536, 1536)
+  sun.shadow.mapSize.set(1280, 1280)
   Object.assign(sun.shadow.camera, { left: -57, right: 57, top: 57, bottom: -57, near: 1, far: 190 })
   sun.shadow.normalBias = 0.035
   sun.shadow.bias = -0.0002
   renderer.shadowMap.type = T.PCFShadowMap
-  scene.add(sun, sun.target, new T.HemisphereLight(0xdce9ff, 0xa68f7e, 1.65))
-  const { world, chunks, groundMap, forest } = buildCity(scene, trees, sky)
+  const ambient = new T.HemisphereLight(0xdce9ff, 0xa68f7e, 1.65)
+  scene.add(sun, sun.target, ambient)
+  const { world, chunks, groundMap, forest, signals, streetLight } = buildCity(scene, trees, sky)
   const water = puddles(groundMap)
   scene.add(water)
   const player = spawn(),
-    followCam=chase(),
+    followCam = chase(),
     traffic = makeTraffic()
-  const models = [0x8e3231, 0x263244, 0xabc4ce, 0xbd9861, 0x354b51].map(sedan)
-  for (const [i, t] of traffic.entries()) {
-    t.model = models[i % models.length].clone()
-    scene.add(t.model)
-  }
-  let car=factoryCar(player.spec)
+  const displayTraffic = trafficPool(scene)
+  let trafficTime = 0,
+    trafficStep = 0
+  let car = factoryCar(player.spec)
   scene.add(car.root)
-  const events=new Events(),race=raceView(scene,events,player,followCam)
-  $("#fix").onclick=()=>repair(player)
+  const events = new Events(),
+    race = raceView(scene, events, player, followCam)
+  $('#fix').onclick = () => repair(player)
   const leaves = fallingLeaves(scene)
   let time = 0,
-
     quality = 1,
     range = 300,
     elapsed = 0,
@@ -137,13 +137,24 @@ export async function createGame() {
     renderer.setPixelRatio(Math.min(devicePixelRatio, [0.72, 1, 1.6][quality]))
     renderer.setSize(innerWidth, innerHeight)
   }
-  function configure(q) {
+  function configure(q, lighting = 'night') {
+    const night = lighting === 'night'
+    scene.backgroundIntensity = night ? 0.115 : 1
+    scene.environmentIntensity = night ? 0.7 : 1.08
+    scene.fog.color.setHex(night ? 0x344268 : 0x9ca5b1)
+    ambient.color.setHex(night ? 0xacbeff : 0xdce9ff)
+    ambient.intensity = night ? 0.86 : 1.65
+    sun.intensity = night ? 1.06 : 2.1
+    sun.color.setHex(night ? 0x9abaff : 0xffdfbe)
+    forest.color.setHex(night ? 0xc0ad9c : 0xffffff)
+    streetLight(night)
+
     quality = q
-    range = [190, 300, 430][q]
+    range = [160, 235, 335][q]
     water.visible = q === 2
     for (const mesh of chunks) if (mesh.material === forest) mesh.castShadow = q === 2
     renderer.shadowMap.enabled = q > 0
-    scene.fog.density = [0.009, 0.0064, 0.0049][q]
+    scene.fog.density = [0.011, 0.0075, 0.0058][q]
     camera.far = range + 25
     resize()
   }
@@ -151,13 +162,13 @@ export async function createGame() {
   document.body.append(renderer.domElement)
 
   function follow(dt) {
-    followCam.update(camera,player,world,dt)
-    const {x,z}=player
+    followCam.update(camera, player, world, dt)
+    const { x, z } = player
     sun.target.position.set(Math.round(x), 0, Math.round(z))
     sun.position.copy(sun.target.position).add(new T.Vector3(-42, 65, -40))
     for (const m of chunks) {
       const sphere = m.boundingSphere
-      const visibleRange = m.userData.detail ? 55 : range
+      const visibleRange = Math.min(range, m.userData.range ?? range)
       m.visible = sphere.center.distanceToSquared(camera.position) < (visibleRange + sphere.radius) ** 2
     }
   }
@@ -168,19 +179,21 @@ export async function createGame() {
     const step = 1 / 120
     let impact = 0
     while (elapsed >= step) {
-      if(!events.active)moveTraffic(traffic,player,step)
-      if(!events.active||events.phase==='running')drive(player,input,step,world,events.active?[]:traffic)
-      else player.impact=0
-      events.advance(player,step)
+      if (!events.active && ++trafficStep === 4) {
+        trafficTime += step * 4
+        moveTraffic(traffic, player, step * 4, trafficTime)
+        trafficStep = 0
+      }
+      if (!events.active || events.phase === 'running')
+        drive(player, input, step, world, events.active ? [] : traffic)
+      else player.impact = 0
+      events.advance(player, step)
       impact = Math.max(impact, player.impact)
       elapsed -= step
     }
     race.update()
-    for (const t of traffic) {
-      t.model.visible = !events.active && Math.abs(t.x - player.x) < range && Math.abs(t.z - player.z) < range
-      t.model.position.set(t.x, 0, t.z)
-      t.model.rotation.y = -t.yaw
-    }
+    signals(trafficTime)
+    displayTraffic(traffic, player, events.active ? 0 : Math.min(220, range), trafficStep * step)
     car.update(player, dt)
     const onRoad =
       roadsX.some((n) => Math.abs(n - player.x) < width(n) / 2) ||
@@ -190,17 +203,23 @@ export async function createGame() {
     leaves(player, time)
     renderer.render(scene, camera)
     const kmh = Math.round(player.kmh)
-    const gear = player.v < -0.2 ? 'R' : kmh < 1 ? 'N' : Math.min(6, 1 + Math.floor(kmh / 36))
-    const rpm = kmh < 1 ? 0.09 : typeof gear === 'number' ? 0.28 + (kmh % 36) / 51 : kmh / 48
+    const band = player.spec.top / 6
+    const gear = player.v < -0.2 ? 'R' : kmh < 1 ? 'N' : Math.min(6, 1 + Math.floor(kmh / band))
+    const rpm =
+      kmh < 1
+        ? 0.09
+        : typeof gear === 'number'
+          ? Math.min(1, 0.28 + 0.72 * (kmh / band - gear + 1))
+          : kmh / 48
     hudTime -= dt
     if (hudTime <= 0) {
       speedometer.textContent = String(kmh).padStart(3, '0')
       shift.textContent = gear
       meter.style.width = rpm * 100 + '%'
-      $('#fix').hidden=player.damage<.005
-      $('#fix').textContent='Повреждения '+Math.round(player.damage*100)+'%  ·  F  Ремонт'
+      $('#fix').hidden = player.damage < 0.005
+      $('#fix').textContent = 'Повреждения ' + Math.round(player.damage * 100) + '%  ·  F  Ремонт'
       area.textContent = district(player.x, player.z)
-      drawMap(player, world,events.active?[]:traffic,events)
+      drawMap(player, world, events.active ? [] : traffic, events)
       hudTime = 0.045
     }
     return { rpm, impact, slip: Math.abs(player.side) }
@@ -208,24 +227,26 @@ export async function createGame() {
   return {
     configure,
     tick,
-    drag:followCam.drag,
-    accept:race.accept,
-    dismiss:race.dismiss,
-    changeView:followCam.change,
-    repair(){repair(player)},
+    drag: followCam.drag,
+    accept: race.accept,
+    dismiss: race.dismiss,
+    changeView: followCam.change,
+    repair() {
+      repair(player)
+    },
     reset() {
-      if(events.phase==='countdown'||events.phase==='results')return
-      resetToRoad(player,events.active?[]:traffic)
+      if (events.phase === 'countdown' || events.phase === 'results') return
+      resetToRoad(player, events.active ? [] : traffic)
       followCam.reset(player.yaw)
     },
-    restart(spec=player.spec) {
+    restart(spec = player.spec) {
       scene.remove(car.root)
-      car=factoryCar(spec)
+      car = factoryCar(spec)
       scene.add(car.root)
-      Object.assign(player,spawn(spec))
+      Object.assign(player, spawn(spec))
       followCam.reset(0)
       events.clear(11)
-      time = elapsed = hudTime = 0
+      time = elapsed = hudTime = trafficTime = trafficStep = 0
       const fresh = makeTraffic()
       traffic.forEach((car, i) => Object.assign(car, fresh[i]))
     },
