@@ -1,3 +1,4 @@
+import {outskirts} from './outskirts.js'
 import * as T from 'three'
 import { roadsX, roadsZ, width, green, Obstacles, randomSeed } from './drive.js'
 import { asphalt, facade, haze, sign, maple } from './textures.js'
@@ -106,7 +107,7 @@ export function buildCity(scene, trees, sky) {
   for (const material of [routeSign, schedule, ...signs]) material.userData.shared = true
   const groundMap = asphalt()
   const road = new T.Mesh(
-    new T.PlaneGeometry(1250, 1250),
+    new T.PlaneGeometry(1152, 1152),
     new T.MeshPhongMaterial({
       map: groundMap,
       bumpMap: groundMap,
@@ -241,7 +242,7 @@ export function buildCity(scene, trees, sky) {
         lamp(...coord(side * (half + 1.25), a + ((j + 0.5) * len) / count), axis, side)
       }
       for (let v = a + 7; v < b - 4; v += 10 + rand() * 4) {
-        if (Math.abs(v - mid) > 6) tree(...coord(side * (half + 3 + rand() * 1.8), v))
+        if (Math.abs(v - mid) > 6 && !(n===0&&!axis&&v>45&&v<61)) tree(...coord(side * (half + 3 + rand() * 1.8), v))
       }
       // Benches, bus shelters and route boards sit between the tree rows.
       if (half > 8 && side > 0) {
@@ -339,6 +340,11 @@ export function buildCity(scene, trees, sky) {
   for (const n of roadsZ) for (let i = 0; i < 8; i++) street(1, n, roadsX[i], roadsX[i + 1])
 
   function house(x, z, w, d, floors, palette, front) {
+    if(floors<6){
+       for(const sx of [-1,1])for(const sz of [-1,1])
+         pole(cream,x+sx*w*.497,2,z+sz*d*.497,.75,4,.75)
+       for(let j=1;j<floors;j++)detail(cream,x,j*3.3+.38,z,w+.33,.12,d+.33)
+    }
     const h = floors * 3.3,
       wall = palette[Math.floor(rand() * palette.length)]
     add(block, walls, wall, x, h / 2 + 0.24, z, w, h, d)
@@ -517,24 +523,6 @@ export function buildCity(scene, trees, sky) {
         }
       }
     }
-  for (const s of [-1, 1]) {
-    for (const axis of [0, 1]) {
-      const x = axis ? 584 * s : 0,
-        z = axis ? 0 : 584 * s,
-        w = axis ? 0.48 : 1170,
-        d = axis ? 1170 : 0.48
-      box(0x888684, x, 0.47, z, w, 0.94, d)
-      world.add(x, z, w, d, true)
-      for (let t = -585; t < 585; t += 7) tree(axis ? s * 591 : t, axis ? t : s * 591, 16 + rand() * 12)
-    }
-  }
-  // Distant housing beyond the ring road gives the city a skyline at its edges.
-  for (let n = -640; n <= 640; n += 44) {
-    for (const dir of [-1, 1]) {
-      const h = 13 + rand() * 33
-      add(block, walls, 0xa9a4a3, n, h / 2, dir * 654, 37, h, 23)
-      add(block, walls, 0x899aa1, dir * 654, h / 2, n, 25, h, 38)
-    }
-  }
+  outskirts({world,add,box,pole,detail,block,lit,bright,roof,dome,walls,forest,species,lamp})
   return { world, chunks: finish(), groundMap, forest, signals, streetLight }
 }

@@ -8,7 +8,7 @@ export function elevation(x,z){
   const valley=smooth((Math.abs(x-river(z))-103)/210)
   const hills=21+14*Math.sin(x*.006+z*.003)+10*Math.cos(z*.009-x*.002)+6*Math.sin(x*.012)*Math.cos(z*.013)
   if(!edge||!valley)return 0; const flat=Math.min(...lots.map(l=>Math.hypot(x-l.x,z-l.z)))
-  return edge*valley*hills*smooth((flat-98)/170)
+  return .62*edge*valley*hills*smooth((flat-98)/170)
 }
 
 export const circles=[[-864,0],[1140,0]]
@@ -101,4 +101,11 @@ export function outerDistrict(x,z){
  if(z<-600)return 'Северные высоты'
  if(x<-580)return z>360?'Малиновка':'Красный тракт'
  return 'Южные холмы'
+}
+
+export function alignSlope(model,{x,z,yaw}){
+ const s=Math.sin(yaw),c=Math.cos(yaw)
+ const grade=(a,b)=>Math.atan((elevation(x+a,z+b)-elevation(x-a,z-b))*.5)
+ model.rotation.set(grade(s,-c),-yaw,grade(c,s),'YXZ')
+ model.position.y=elevation(x,z)
 }

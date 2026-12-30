@@ -1,0 +1,92 @@
+import * as T from 'three'
+import {roads, lots, circles, river, elevation, inCore} from './roads.js'
+import {paint} from './textures.js'
+import {randomSeed} from './drive.js'
+
+// Keep the historic centre's detailed street mesh. Outside it, bake road surfaces
+// into the local height field, so the tyres and the pavement follow the same grade.
+const size=192
+const paths=roads.map(({path,w})=>{
+ const line=new Path2D()
+ path.forEach(([x,z])=>line.lineTo(x,z))
+ return {line,w}
+})
+function surface(x,z){
+ const map=paint(768,768,(c,n)=>{
+   c.scale(n/size,n/size)
+   c.translate(-x,-z)
+   c.fillStyle='#77713f'
+   c.fillRect(x,z,size,size)
+   const rand=randomSeed(x*32+z)
+   for(let i=0;i<1400;i++){
+      c.fillStyle=i%2?'#32240913':'#ffb63114'
+      c.beginPath()
+      c.arc(x+rand()*size,z+rand()*size,rand()*6,0,Math.PI*2)
+      c.fill()
+   }
+   c.lineCap=c.lineJoin='round'
+   for(const [color,extra] of [['#927c5a',4],['#cdc2a3',.6],['#515056',0]]){
+      c.strokeStyle=color
+      for(const {line,w} of paths){c.lineWidth=w+extra;c.stroke(line)}
+   }
+   c.setLineDash([4,5])
+   c.lineWidth=.25;c.strokeStyle='#e7dcb6'
+   for(const {line,w} of paths)if(w>8)c.stroke(line)
+   for(const l of lots){
+     c.fillStyle='#565558'
+     c.fillRect(l.x-l.w/2,l.z-l.d/2,l.w,l.d)
+     c.fillStyle='#dddac7'
+     for(let i=-l.w*.39;i<l.w*.39;i+=3.4)for(const d of [-1,1]){
+       if(Math.abs(i)>11)c.fillRect(l.x+i,l.z+d*16,.22,5.7)
+     }
+   }
+   for(const [a,b] of circles){
+     c.fillStyle='#625e31'; c.beginPath();c.arc(a,b,20,0,2*Math.PI);c.fill()
+   }
+ })
+ map.wrapS=map.wrapT=T.ClampToEdgeWrapping
+ return map
+}
+function tile(x,z,grain){
+ const g=new T.PlaneGeometry(size,size,48,48).rotateX(-Math.PI/2)
+ const p=g.attributes.position
+ for(let i=0;i<p.count;i++){
+    const a=x+size/2+p.getX(i),b=z+size/2+p.getZ(i)
+    p.setY(i,Math.abs(a-river(b))<59?-5:elevation(a,b))
+ }
+ g.computeVertexNormals()
+ const mat=new T.MeshPhongMaterial({map:surface(x,z),bumpMap:grain,bumpScale:.044,shininess:14,specular:0x303030})
+ mat.onBeforeCompile=shader=>{
+   shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+    diffuseColor.rgb *= .78 + texture2D(bumpMap,vMapUv * 13.).rgb * 2.45;`)
+ }
+ const mesh=new T.Mesh(g,mat)
+ mesh.receiveShadow=true
+ mesh.position.set(x+size/2,0,z+size/2)
+ return mesh
+}
+export function terrain(scene,grain,sky){
+ const water=new T.Mesh(new T.PlaneGeometry(260,4000),new T.MeshPhongMaterial({color:0x3e5960,envMap:sky,reflectivity:.28,combine:T.MixOperation,bumpMap:grain,bumpScale:.24}))
+ water.rotation.x=-Math.PI/2
+ water.position.set(833,-1.7,0)
+ scene.add(water)
+ const loaded=new Map()
+ let lastX,lastZ,lastRange
+ return (p,range,night)=>{
+   water.material.reflectivity=night?.065:.28
+   if(lastRange===range&&Math.hypot(p.x-lastX,p.z-lastZ)<22)return
+   lastX=p.x;lastZ=p.z;lastRange=range
+   const near=(x,z)=>Math.hypot(Math.max(0,Math.abs(x-p.x)-96),Math.max(0,Math.abs(z-p.z)-96))
+   for(const [key,m] of loaded)if(near(m.position.x,m.position.z)>range+144){
+      scene.remove(m);m.geometry.dispose();m.material.map.dispose();m.material.dispose();loaded.delete(key)
+   }
+   for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){
+     const x=(Math.floor(p.x/size)+i)*size,z=(Math.floor(p.z/size)+j)*size
+     const key=x*10000+z
+     if(inCore(x+96,z+96)||loaded.has(key)||near(x+96,z+96)>range+45)continue
+     const mesh=tile(x,z,grain)
+     loaded.set(key,mesh)
+     scene.add(mesh)
+   }
+ }
+}

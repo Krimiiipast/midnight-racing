@@ -261,14 +261,15 @@ window.addEventListener('keydown', (e) => {
     if (code === 'Escape' && paused && !e.repeat) $('#play').click()
   }
 })
-window.addEventListener('pointermove', (e) => {
-  if (
-    mode === 'drive' &&
-    e.target === document.querySelector('body>canvas') &&
-    (e.pointerType === 'mouse' || e.buttons)
-  )
-    game.drag(e.movementX, e.movementY)
+window.addEventListener('pointerdown',e=>{
+  if(mode==='drive'&&e.button===0&&e.target.matches('body>canvas'))e.target.setPointerCapture(e.pointerId)
 })
+window.addEventListener('pointermove',e=>{
+ if(mode==='drive'&&e.buttons&1&&e.target.matches('body>canvas')&&e.target.hasPointerCapture(e.pointerId))game.drag(e.movementX,e.movementY)
+})
+window.addEventListener('wheel',e=>{
+ if(mode==='drive'){e.preventDefault();game.zoom(e.deltaY*(e.deltaMode===1?16:1))}
+},{passive:false})
 window.addEventListener('keyup', (e) => keys.delete(e.code))
 window.addEventListener('blur', () => {
   keys.clear()

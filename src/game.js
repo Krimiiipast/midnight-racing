@@ -1,3 +1,5 @@
+import {terrain} from './terrain.js'
+import {elevation,alignSlope,inCore} from './roads.js'
 import * as T from 'three'
 import { Events } from './race.js'
 import { raceView, mapRace } from './event-view.js'
@@ -73,11 +75,12 @@ function fallingLeaves(scene) {
   scene.add(leaves)
   const wrap = (v) => v - Math.floor(v / 54) * 54 - 27
   return (p, time) => {
+    const ground=elevation(p.x,p.z)
     states.forEach(([x, y, z], i) => {
       dummy.scale.setScalar(0.14)
       dummy.position.set(
         p.x + wrap(x - p.x + time),
-        13 - ((y + time * (0.8 + (i % 4) * 0.32)) % 13),
+        ground+13 - ((y + time * (0.8 + (i % 4) * 0.32)) % 13),
         p.z + wrap(z - p.z + time * 0.34),
       )
       dummy.rotation.set(i + time * 3, i * 2 + time, i * 0.7 + time)
@@ -112,6 +115,7 @@ export async function createGame() {
   const ambient = new T.HemisphereLight(0xdce9ff, 0xa68f7e, 1.65)
   scene.add(sun, sun.target, ambient)
   const { world, chunks, groundMap, forest, signals, streetLight } = buildCity(scene, trees, sky)
+  const stream=terrain(scene,groundMap,sky)
   const water = puddles(groundMap)
   scene.add(water)
   const player = spawn(),
@@ -164,8 +168,9 @@ export async function createGame() {
   function follow(dt) {
     followCam.update(camera, player, world, dt)
     const { x, z } = player
-    sun.target.position.set(Math.round(x), 0, Math.round(z))
+    sun.target.position.set(Math.round(x), elevation(x,z), Math.round(z))
     sun.position.copy(sun.target.position).add(new T.Vector3(-42, 65, -40))
+    stream(player,range,ambient.intensity<1)
     for (const m of chunks) {
       const sphere = m.boundingSphere
       const visibleRange = Math.min(range, m.userData.range ?? range)
@@ -198,7 +203,9 @@ export async function createGame() {
     const onRoad =
       roadsX.some((n) => Math.abs(n - player.x) < width(n) / 2) ||
       roadsZ.some((n) => Math.abs(n - player.z) < width(n) / 2)
-    car.root.position.y = damp(car.root.position.y, onRoad ? 0 : 0.126, 20, dt)
+    const previous=car.root.position.y
+    alignSlope(car.root,player)
+    if(inCore(player.x,player.z))car.root.position.y=damp(Math.min(.13,previous),onRoad?0:.126,20,dt)
     follow(dt)
     leaves(player, time)
     renderer.render(scene, camera)
@@ -227,7 +234,7 @@ export async function createGame() {
   return {
     configure,
     tick,
-    drag: followCam.drag,
+    player,events,zoom:followCam.zoom,drag: followCam.drag,
     accept: race.accept,
     dismiss: race.dismiss,
     changeView: followCam.change,
