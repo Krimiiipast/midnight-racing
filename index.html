@@ -85,18 +85,29 @@
           </select></label
         >
         <label>Громкость<input type="range" min="0" max="100" value="45" id="volume" /></label>
+        <label>Двигатель<input type="range" id="engine" value="75" /></label>
+        <label>Окружение<input type="range" id="ambient" value="60" /></label>
+        <label>Эффекты<input type="range" id="effects" value="75" /></label>
+        <label
+          >Соперники<select id="difficulty">
+            <option value="0">Новички</option>
+            <option value="1" selected>Обычные</option>
+            <option value="2">Профи</option>
+          </select></label
+        >
         <h3>Управление</h3>
         <div class="line">Движение <strong>WASD / Стрелки</strong></div>
         <div class="line">Ручной тормоз <strong>Пробел</strong></div>
         <div class="line">Вернуться на дорогу <strong>R</strong></div>
         <div class="line">Ремонт <strong>F</strong></div>
-        <div class="line">Камера / Пауза <strong>Мышь, C / Esc</strong></div>
-        <div class="line">Заезд / Пропуск <strong>E / X</strong></div>
+        <div class="line">Камера / Пауза <strong>ЛКМ, колесо, C / Esc</strong></div>
+        <div class="line">Событие, сервис / Отмена <strong>E / X</strong></div>
+        <div class="line">Карта / Нитро <strong>M / Shift</strong></div>
         <nav><button id="back" class="selected">Назад</button></nav>
       </section>
       <footer>
         <div class="help"><kbd>↑</kbd><kbd>↓</kbd> Выбор <kbd>Enter ↵</kbd> Подтвердить</div>
-        <div class="version">v0.2 <b></b></div>
+        <div class="version">v0.3 <b></b></div>
       </footer>
     </main>
     <div id="garage" hidden>
@@ -110,9 +121,11 @@
           <button id="next" aria-label="Следующий автомобиль">›</button>
         </div>
         <div id="specs"></div>
+        <div id="lock"></div>
+        <div id="parts" hidden></div>
         <button id="choose">Выбрать и выехать　»</button>
       </div>
-      <div class="gesture">Тяните для поворота　·　Колесо или щипок для масштаба</div>
+      <div class="gesture">Удерживайте ЛКМ для поворота　·　Колесо или щипок для масштаба</div>
     </div>
     <aside id="hud" hidden>
       <div id="district">
@@ -125,7 +138,7 @@
         <button id="join"></button><button id="skip" aria-label="Пропустить">×</button>
       </div>
       <div id="raceInfo" hidden>
-        <div>Позиция<strong id="position"></strong></div>
+        <div><span id="goal">Позиция</span><strong id="position"></strong></div>
         <div>Время<strong id="timer"></strong></div>
         <div>Точки<strong id="progress"></strong></div>
         <button id="quit" aria-label="Покинуть заезд" title="Покинуть заезд (X)">×</button>
@@ -137,22 +150,43 @@
         <h2 id="rank"></h2>
         <div id="resultTime"></div>
         <p id="opponents"></p>
+        <p id="reward"></p>
         <button id="continue">Свободная езда　↵</button>
       </div>
       <button id="fix" hidden></button>
-      <canvas id="map" width="384" height="384"></canvas>
+      <div id="waypoint"></div>
+      <div id="notice" hidden></div>
+      <canvas id="map" title="Карта · M" width="384" height="384"></canvas>
       <div id="speed">
         <div><small id="shift">N</small><span>000</span></div>
         <div class="rpm"><div></div></div>
         км/ч
+        <button id="nitro" data-key="ShiftLeft" hidden><span id="charge"></span>N₂O · SHIFT</button>
       </div>
-      <div id="hint">WASD / Стрелки · Пробел — ручник · Мышь / C — камера · R — на дорогу · Esc — пауза</div>
+      <div id="hint">WASD · ЛКМ — камера · M — карта · E — событие · Esc — пауза</div>
       <div id="touch">
         <button data-key="ArrowLeft">‹</button><button data-key="ArrowRight">›</button>
         <button data-key="Space">Ручник</button><button data-key="ArrowDown">↓</button
         ><button data-key="ArrowUp">↑</button>
       </div>
     </aside>
+    <div id="atlas" hidden>
+      <div class="mapbar">
+        <strong>СМОЛЕНСК　/　03</strong><span id="statistics"></span><button id="closeMap">Закрыть　×</button>
+      </div>
+      <div class="paper">
+        <canvas id="chart"></canvas>
+        <div class="mapbuttons">
+          <button id="plus">+</button><button id="minus">−</button><button id="locate">Я</button
+          ><button id="whole">Вся карта</button>
+        </div>
+      </div>
+      <div id="mapInfo"></div>
+      <div class="legend">
+        <span>⚑ Гонка</span><span>! Миссия</span><span>С · Сервис</span><span>◆ Место</span
+        ><span>× Закрыто</span><span>✓ Пройдено</span>
+      </div>
+    </div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

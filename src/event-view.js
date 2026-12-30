@@ -1,9 +1,11 @@
+import { earned, condition } from './profile.js'
+import { alignSlope, elevation, workshops } from './roads.js'
 import * as T from 'three'
 import { clock } from './race.js'
 import { sedan } from './car.js'
 
 const $ = (s) => document.querySelector(s)
-export function raceView(scene, events, player, followCam) {
+export function raceView(scene, events, player, followCam, onShop) {
   const gate = new T.Group()
   const color = new T.MeshBasicMaterial({
     color: 0xd2ff28,
@@ -23,20 +25,40 @@ export function raceView(scene, events, player, followCam) {
   stripe.position.y = 0.068
   gate.add(beam, stripe)
   scene.add(gate)
-  const bots = [sedan(0xf89120, 1), sedan(0x5a4be0, 2)]
+  const bots = [sedan(0xf89120, 1), sedan(0x5a4be0, 3)]
   scene.add(...bots)
+  const rings = new Map()
+  function marker(spot, color) {
+    if (!rings.has(spot)) {
+      const ring = new T.Mesh(
+        new T.TorusGeometry(5, 0.16, 5, 48),
+        new T.MeshBasicMaterial({ transparent: true, opacity: 0.85 }),
+      )
+      ring.rotation.x = Math.PI / 2
+      ring.position.set(spot.x, elevation(spot.x, spot.z) + 0.24, spot.z)
+      scene.add(ring)
+      rings.set(spot, ring)
+    }
+    const ring = rings.get(spot)
+    ring.visible = true
+    ring.material.color.setHex(color)
+  }
   const accept = () => {
+    if (events.phase === 'shop') {
+      onShop?.()
+      return
+    }
     if (events.phase === 'offer') {
-      events.start(player)
+      if (!events.start(player)) return
       followCam.reset(player.yaw)
     } else if (events.phase === 'results') {
-      events.clear()
+      events.dismiss()
       player.v = player.side = player.kmh = player.accel = 0
     }
   }
   const dismiss = () => {
     if (events.phase === 'results') accept()
-    else if (events.phase !== 'free') events.clear()
+    else if (events.phase !== 'free') events.dismiss()
   }
   $('#join').onclick = $('#continue').onclick = accept
   $('#skip').onclick = $('#quit').onclick = dismiss
@@ -44,7 +66,19 @@ export function raceView(scene, events, player, followCam) {
     const { phase, target, course, rivals, time, next } = events
     const offer = phase === 'offer',
       racing = phase === 'running' || phase === 'countdown'
-    $('#offer').hidden = !offer
+    for (const ring of rings.values()) ring.visible = false
+    if (!events.active) {
+      for (const s of workshops) marker(s, 0x52edce)
+      for (const s of events.available)
+        marker(s, !earned(events.profile, s.unlock) ? 0x858796 : s.race ? 0xff9635 : 0xca94ff)
+    }
+    $('#offer').hidden = !offer && phase !== 'shop'
+    $('#notice').hidden = events.noticeTime <= 0 || events.active
+    $('#notice').textContent = events.notice
+    if (phase === 'shop') {
+      $('#join').disabled = false
+      $('#join').textContent = 'Нажмите E, чтобы войти в мастерскую'
+    }
     $('#raceInfo').hidden = !racing
     $('#count').hidden = phase !== 'countdown'
     $('#results').hidden = phase !== 'results'
@@ -54,62 +88,59 @@ export function raceView(scene, events, player, followCam) {
       car.visible = !!r && r.finish === null
       if (!car.visible) return
       car.position.set(r.x, 0, r.z)
-      car.rotation.y = -r.yaw
+      alignSlope(car, r)
     })
     if (gate.visible) {
-      gate.position.set(target.x, 0, target.z)
+      gate.position.set(target.x, elevation(target.x, target.z), target.z)
       const prev = course.points[Math.max(0, next - 1)]
       gate.rotation.y = -Math.atan2(prev.dx, -prev.dz)
       color.color.setHex(offer ? 0xff9635 : 0xd2ff28)
     }
     if (offer) {
-      $('#join').textContent = course.name + ' · ' + course.total + ' м   /   E — На старт'
+      const locked = !earned(events.profile, course.unlock)
+      $('#join').disabled = locked
+      $('#join').textContent =
+        course.name +
+        ' · ' +
+        course.kind +
+        '\n' +
+        (locked
+          ? condition(events.profile, course.unlock)
+          : course.race
+            ? 'Нажмите E, чтобы начать гонку'
+            : 'Нажмите E, чтобы начать · ' +
+              course.limit +
+              ' с' +
+              (course.id === 'slide' ? ' · 80 очков' : ''))
     } else if (racing) {
       const dx = target.x - player.x,
         dz = target.z - player.z
       $('#count').textContent = Math.ceil(-time)
-      $('#position').textContent = events.position(player) + ' / 3'
+      $('#goal').textContent = course.race ? 'Позиция' : course.id === 'slide' ? 'Очки' : 'Лимит'
+      $('#position').textContent = course.race
+        ? events.position(player) + ' / 3'
+        : course.id === 'slide'
+          ? Math.floor(events.score) + ' / 80'
+          : course.limit + ' с'
       $('#timer').textContent = clock(Math.max(0, time))
       $('#progress').textContent = next + ' / ' + (course.points.length - 1)
       $('#distance').textContent = Math.round(Math.hypot(dx, dz)) + ' м'
       $('#direction').style.transform = 'rotate(' + (Math.atan2(dx, -dz) - player.yaw) + 'rad)'
     } else if (phase === 'results') {
       $('#raceTitle').textContent = course.name
-      $('#rank').textContent = events.rank + ' место'
+      $('#rank').textContent = course.race ? events.rank + ' место' : events.won ? 'Успех' : 'Неудача'
       $('#resultTime').textContent = clock(time)
+      $('#reward').textContent = events.reward
+        ? 'Открыто · ' + events.reward
+        : events.won
+          ? 'Событие пройдено'
+          : course.id === 'slide'
+            ? 'Нужно 80 очков за 72 с · набрано ' + Math.floor(events.score)
+            : ''
       $('#opponents').textContent = rivals
         .map((r, i) => ['Янтарь', 'Индиго'][i] + '  ' + (r.finish === null ? 'на трассе' : clock(r.finish)))
         .join('   ·   ')
     }
   }
   return { update, accept, dismiss }
-}
-
-export function mapRace(map, events, player) {
-  if (!events.target) return
-  const { points } = events.course
-  // Clamp distant invitations and checkpoints to the rim of the rotating map.
-  const dx = events.target.x - player.x,
-    dz = events.target.z - player.z
-  const scale = Math.min(1, 151 / Math.max(1, Math.hypot(dx, dz)))
-  const x = player.x + dx * scale,
-    z = player.z + dz * scale
-  map.beginPath()
-  map.moveTo(player.x, player.z)
-  if (events.active) for (const p of points.slice(events.next)) map.lineTo(p.x, p.z)
-  else map.lineTo(x, z)
-  map.lineWidth = 5
-  map.strokeStyle = events.active ? '#d2ff28' : '#ffb048'
-  map.stroke()
-  for (const r of events.rivals) {
-    map.fillStyle = '#be80ff'
-    map.fillRect(r.x - 4, r.z - 4, 9, 9)
-  }
-  map.fillStyle = map.strokeStyle
-  map.beginPath()
-  map.arc(x, z, 11, 0, Math.PI * 2)
-  map.fill()
-  map.strokeStyle = '#131b23'
-  map.lineWidth = 3
-  map.stroke()
 }

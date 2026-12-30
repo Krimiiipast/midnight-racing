@@ -3,7 +3,6 @@ import { clamp, damp } from './drive.js'
 // Intersect the actual camera boom with the expanded footprint of each obstacle.
 export function boom(x, z, dx, dz, length, boxes) {
   for (const box of boxes) {
-    if (!box.building && box.w < 0.18 && box.d < 0.18) continue
     let enter = 0,
       exit = length
     for (const [delta, dir, radius] of [
@@ -31,44 +30,54 @@ export function chase() {
   let yaw = 0,
     offset = 0,
     pitch = 0,
-    idle = 0,
+    tilt = 0,
     view = 0,
-    distance = 6.35
+    distance = 6.35,
+    zoom = 1
   return {
     reset(angle) {
       yaw = angle
-      offset = pitch = idle = 0
+      offset = pitch = tilt = 0
+      zoom = 1
     },
     change() {
       view = (view + 1) % 3
       offset = pitch = 0
+      zoom = 1
     },
     drag(dx, dy) {
       offset -= dx * 0.009
-      pitch = clamp(pitch + dy * 0.013, -1.7, 4.5)
-      idle = 2.3
+      pitch = clamp(pitch + dy * 0.013, -2.8, 9)
     },
-    update(camera, p, world, dt) {
-      idle -= dt
-      if (idle < 0) {
-        // Recenter by the shortest arc even after several full orbits.
-        const arc = Math.atan2(Math.sin(offset), Math.cos(offset))
-        const winding = offset - arc
-        yaw -= winding
-        offset = damp(arc, 0, 3.8, dt)
-        pitch = damp(pitch, 0, 4, dt)
-      }
-      yaw = damp(yaw, p.yaw + offset, idle > 0 ? 16 : 8.5, dt)
+    zoom(delta) {
+      zoom = clamp(zoom * Math.exp(delta * 0.001), 0.5, 2.1)
+    },
+    update(camera, p, world, dt, cars = []) {
+      tilt = damp(tilt, pitch, 13, dt)
+      yaw = damp(yaw, p.yaw + offset, 13, dt)
       const dx = -Math.sin(yaw),
         dz = Math.cos(yaw)
-      const desired = [6.35, 8.65, 4.87][view] + Math.abs(p.v) * 0.019
-      const clear = boom(p.x, p.z, dx, dz, desired, world.near(p.x, p.z))
-      distance = Math.min(clear, damp(distance, clear, 6, dt))
-      const h = Math.max(1.05, [2.5, 3.98, 1.63][view] + pitch) + Math.max(0, 4.5 - distance) * 0.81
+      const desired = clamp(([6.35, 8.65, 4.87][view] + Math.abs(p.v) * 0.019) * zoom, 3.8, 17)
+      let clear = boom(p.x, p.z, dx, dz, desired, world.near(p.x, p.z))
+      if (tilt < 0.2)
+        for (const car of cars) {
+          if (Math.abs(car.x - p.x) > 20 || Math.abs(car.z - p.z) > 20 || car.finish != null) continue
+          const s = Math.abs(Math.sin(car.yaw)),
+            c = Math.abs(Math.cos(car.yaw))
+          clear = boom(p.x, p.z, dx, dz, clear, [{ x: car.x, z: car.z, w: 2 * s + c, d: 2 * c + s }])
+        }
+      distance = Math.min(clear, damp(distance, clear, 8, dt))
+      const ground = world.height ?? (() => 0)
+      const y = ground(p.x, p.z)
+      let h = y + Math.max(0.7, [2.5, 3.98, 1.63][view] + tilt) + Math.max(0, 4.3 - distance) * 0.95
+      for (let f = 0.15; f < 1.01; f += 0.05) {
+        const floor = ground(p.x + dx * distance * f, p.z + dz * distance * f) + 0.44
+        h = Math.max(h, y + 0.8 + (floor - y - 0.8) / f)
+      }
       camera.position.set(p.x + dx * distance, h, p.z + dz * distance)
-      const lead = 4.3 * clamp((distance - 2) / 2, 0, 1) * (1 - 0.92 * Math.min(1, Math.abs(offset) * 2))
-      camera.lookAt(p.x - dx * lead, lead > 0 ? 1.03 : 0.78, p.z - dz * lead)
-      camera.fov = damp(camera.fov, 58 + Math.abs(p.v) * 0.26, 4, dt)
+      const lead = 4.3 * clamp((distance - 3.8) / 2, 0, 1) * Math.pow(Math.max(0, Math.cos(offset)), 8)
+      camera.lookAt(p.x - dx * lead, y + 0.84 + lead * 0.042, p.z - dz * lead)
+      camera.fov = damp(camera.fov, 58 + Math.abs(p.v) * 0.23 + (p.boost ? 12 : 0), 5, dt)
       camera.updateProjectionMatrix()
     },
   }

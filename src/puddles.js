@@ -3,7 +3,7 @@ import { PlaneGeometry } from 'three'
 
 // A low-resolution mirrored pass, broken up with the grain of the asphalt.
 export function puddles(grain) {
-  const water = new Reflector(new PlaneGeometry(1250, 1250), {
+  const water = new Reflector(new PlaneGeometry(1152, 1152), {
     textureWidth: 640,
     textureHeight: 360,
     multisample: 0,

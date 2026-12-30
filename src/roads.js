@@ -1,0 +1,209 @@
+export const border = { x: 1700, z: 1460 }
+export const bridges = [-565, 0, 565]
+export const river = (z) => 833 + 41 * Math.sin(z * 0.004) + 20 * Math.sin(z * 0.009)
+export const inCore = (x, z) => Math.max(Math.abs(x), Math.abs(z)) <= 576
+const smooth = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x))
+export function elevation(x, z) {
+  const edge = smooth((Math.max(Math.abs(x), Math.abs(z)) - 580) / 260)
+  const valley = smooth((Math.abs(x - river(z)) - 103) / 210)
+  if (!edge || !valley) return 0
+  const hills =
+    21 +
+    14 * Math.sin(x * 0.006 + z * 0.003) +
+    10 * Math.cos(z * 0.009 - x * 0.002) +
+    6 * Math.sin(x * 0.012) * Math.cos(z * 0.013)
+  let flat = 268 * 268
+  for (const l of lots) flat = Math.min(flat, (x - l.x) ** 2 + (z - l.z) ** 2)
+  return 0.62 * edge * valley * hills * smooth((Math.sqrt(flat) - 98) / 170)
+}
+
+export const circles = [
+  [-864, 0],
+  [1140, 0],
+]
+export const workshops = [
+  { x: 4, z: 53, name: 'Центральный бокс', site: [18, 53] },
+  { x: 1140, z: 190, name: 'Гараж за рекой', site: [1162, 190] },
+  { x: -1009, z: 733, name: 'Западный сервис', site: [-998, 733] },
+]
+export const lots = [
+  { x: -1060, z: -435, w: 151, d: 116, name: 'ТЦ «Орбита»' },
+  { x: 1300, z: -565, w: 159, d: 126, name: 'ТЦ «Пассаж»' },
+  { x: -1020, z: 760, w: 83, d: 90, name: 'Западный сервис' },
+  { x: 1140, z: 190, w: 88, d: 92, name: 'Гараж за рекой' },
+  { x: 275, z: 968, w: 161, d: 122, name: 'Южный парк' },
+]
+export const secrets = [
+  { x: -1450, z: -925, name: 'Каменный маяк' },
+  { x: 1420, z: 1050, name: 'Забытая обсерватория' },
+  { x: -653, z: 1195, name: 'Лесная часовня' },
+  { x: 695, z: -835, name: 'Причал' },
+]
+export const places = [
+  ...secrets,
+  ...lots.filter((l) => l.w > 100),
+  { x: 36, z: -49, name: 'Собор' },
+  { x: -340, z: 60, name: 'Крепость' },
+  { x: 697, z: 315, name: 'Набережная' },
+]
+
+// Roads are expressed in world metres. Round over bends without moving the endpoints.
+function curve(nodes) {
+  const path = [nodes[0]]
+  for (let i = 1; i < nodes.length - 1; i++) {
+    const [x, z] = nodes[i]
+    function towards([a, b]) {
+      const f = Math.min(0.32, 38 / Math.hypot(a - x, b - z))
+      return [x + (a - x) * f, z + (b - z) * f]
+    }
+    const a = towards(nodes[i - 1]),
+      b = towards(nodes[i + 1])
+    for (let n = 0; n <= 6; n++) {
+      const u = n / 6,
+        v = 1 - u
+      path.push([v * v * a[0] + 2 * u * v * x + u * u * b[0], v * v * a[1] + 2 * u * v * z + u * u * b[1]])
+    }
+  }
+  path.push(nodes.at(-1))
+  return path
+}
+export const roads = []
+function road(w, ...points) {
+  roads.push({ w, path: curve(points) })
+}
+for (const z of bridges) road(17, [565, z], [1050, z], [1510, z])
+road(
+  12,
+  [695, -835],
+  [695, -565],
+  [695, -260],
+  [695, 0],
+  [695, 315],
+  [695, 565],
+  [578, 795],
+  [275, 968],
+  [0, 950],
+  [-220, 1065],
+  [-550, 1020],
+  [-840, 925],
+  [-1020, 760],
+)
+road(
+  13,
+  [1000, -920],
+  [1000, -565],
+  [1000, -255],
+  [1000, 0],
+  [1010, 296],
+  [1000, 565],
+  [1090, 830],
+  [1350, 926],
+  [1560, 755],
+  [1510, 565],
+  [1550, 315],
+  [1510, 0],
+  [1550, -270],
+  [1510, -565],
+  [1450, -795],
+  [1170, -940],
+  [1000, -920],
+)
+road(12, [1140, -565], [1140, 0], [1140, 190], [1260, 403], [1300, 565], [1250, 890])
+road(10, [1000, -264], [1190, -330], [1300, -300], [1430, -260], [1540, -290])
+road(9, [1300, -565], [1300, -300], [1390, -113], [1420, 0])
+road(8, [1350, 926], [1420, 1050])
+road(9, [1015, 285], [1215, 326], [1450, 300], [1540, 306])
+road(14, [-565, 0], [-864, 0], [-1122, 27], [-1300, -53], [-1510, -200])
+road(
+  15,
+  [-565, -565],
+  [-865, -565],
+  [-1060, -435],
+  [-1370, -480],
+  [-1510, -200],
+  [-1480, 100],
+  [-1350, 325],
+  [-1270, 540],
+  [-1020, 760],
+  [-790, 731],
+  [-565, 565],
+)
+road(11, [-565, 267], [-864, 267], [-1122, 350], [-1350, 325])
+road(12, [-865, -565], [-864, 0], [-864, 267], [-913, 482], [-1020, 760])
+road(11, [-565, -303], [-860, -303], [-1060, -435], [-1122, 27], [-1122, 350], [-1020, 760])
+road(7, [-1122, 350], [-1234, 177], [-1370, 214])
+road(8, [-1370, -480], [-1390, -716], [-1450, -925])
+road(
+  13,
+  [-865, -565],
+  [-930, -793],
+  [-760, -985],
+  [-565, -1130],
+  [-275, -1065],
+  [0, -1125],
+  [320, -1006],
+  [576, -1150],
+  [695, -835],
+)
+road(12, [-275, -565], [-302, -734], [-540, -828], [-760, -985])
+road(10, [0, -565], [48, -740], [0, -1125])
+road(9, [412, -565], [412, -821], [320, -1006])
+road(7, [-302, -734], [-70, -802], [48, -740], [415, -810])
+road(8, [0, -1125], [-114, -1280], [-362, -1290])
+road(12, [0, 565], [8, 780], [0, 950])
+road(
+  12,
+  [290, 565],
+  [342, 730],
+  [320, 944],
+  [275, 968],
+  [185, 1170],
+  [-150, 1270],
+  [-405, 1180],
+  [-550, 1020],
+)
+road(10, [-275, 565], [-204, 793], [-220, 1065])
+road(8, [-550, 1020], [-690, 1117], [-653, 1195])
+road(9, [-565, 565], [-465, 786], [-550, 1020])
+road(7, [12, 779], [-210, 797], [-465, 786])
+for (const [x, z] of circles) {
+  roads.push({
+    w: 13,
+    path: Array.from({ length: 49 }, (_, i) => [
+      x + 27 * Math.cos((i * Math.PI) / 24),
+      z + 27 * Math.sin((i * Math.PI) / 24),
+    ]),
+  })
+}
+export const segments = roads.flatMap(({ w, path }) =>
+  path.slice(1).map(([b, d], i) => {
+    const [a, c] = path[i]
+    return { a, b, c, d, w, length: Math.hypot(b - a, d - c) }
+  }),
+)
+export function closest(x, z, list = segments) {
+  let best = { dist: Infinity }
+  for (const { a, b, c, d, w, length } of list) {
+    const f = Math.min(1, Math.max(0, ((x - a) * (b - a) + (z - c) * (d - c)) / (length * length)))
+    const px = a + f * (b - a),
+      pz = c + f * (d - c),
+      dist = Math.hypot(px - x, pz - z)
+    if (dist < best.dist) best = { x: px, z: pz, dist, w, yaw: Math.atan2(b - a, c - d) }
+  }
+  return best
+}
+export function outerDistrict(x, z) {
+  if (Math.abs(x - river(z)) < 145) return 'Днепровская набережная'
+  if (x > 980) return z < 0 ? 'Заречный' : 'Сосновый бор'
+  if (z < -600) return 'Северные высоты'
+  if (x < -580) return z > 360 ? 'Малиновка' : 'Красный тракт'
+  return 'Южные холмы'
+}
+
+export function alignSlope(model, { x, z, yaw }) {
+  const s = Math.sin(yaw),
+    c = Math.cos(yaw)
+  const grade = (a, b) => Math.atan((elevation(x + a, z + b) - elevation(x - a, z - b)) * 0.5)
+  model.rotation.set(grade(s, -c), -yaw, grade(c, s), 'YXZ')
+  model.position.y = elevation(x, z)
+}

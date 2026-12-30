@@ -1,3 +1,4 @@
+import { career, buildFor, parts, earned, condition, save } from './profile.js'
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
@@ -23,7 +24,10 @@ export function showroom(onChoose) {
   const controls = new OrbitControls(camera, canvas)
   controls.target.set(0, 0.72, 0)
   controls.minDistance = 3.35
-  controls.maxDistance = 13.5
+  controls.maxDistance = 10.3
+  controls.mouseButtons.MIDDLE = controls.mouseButtons.RIGHT = null
+  controls.enableDamping = true
+  controls.dampingFactor = 0.16
   controls.minPolarAngle = 0.22
   controls.maxPolarAngle = Math.PI / 2 - 0.025
   controls.enablePan = false
@@ -87,7 +91,10 @@ export function showroom(onChoose) {
     scheduled = true
     requestAnimationFrame(() => {
       scheduled = false
-      if (!$('#garage').hidden) renderer.render(scene, camera)
+      if (!$('#garage').hidden) {
+        controls.update()
+        renderer.render(scene, camera)
+      }
     })
   }
   function resize() {
@@ -102,15 +109,68 @@ export function showroom(onChoose) {
   }
   controls.addEventListener('change', render)
   window.addEventListener('resize', resize)
+  let workshop, draft, fix
+  function editor() {
+    const panel = $('#parts')
+    panel.replaceChildren()
+    for (const [key, [title, ...list]] of Object.entries(parts)) {
+      const label = document.createElement('label')
+      label.textContent = title
+      const select = document.createElement('select')
+      select.id = 'custom-' + key
+      list.forEach(([name, lock], i) => {
+        const locked = !earned(career, lock)
+        const option = new Option(name + (locked ? ' — ' + condition(career, lock) : ''), String(i))
+        option.disabled = locked
+        select.add(option)
+      })
+      select.value = draft[key]
+      select.onchange = () => {
+        const i = Number(select.value)
+        if (!earned(career, list[i][1])) return
+        draft[key] = i
+        model.customize(draft)
+        render()
+      }
+      label.append(select)
+      panel.append(label)
+    }
+    const repair = document.createElement('button')
+    repair.id = 'repair'
+    repair.textContent = 'Ремонт · урон ' + Math.round(workshop.player.damage * 100) + '%'
+    repair.disabled = !workshop.player.damage
+    repair.onclick = () => {
+      fix = true
+      repair.disabled = true
+      repair.textContent = 'Ремонт при сохранении'
+      model.update(spawn(fleet[index]), 1)
+      render()
+    }
+    panel.append(repair)
+  }
   function show(n) {
     index = (n + fleet.length) % fleet.length
     const car = fleet[index]
     if (model) scene.remove(model.root)
     model = factoryCar(car)
-    model.update(spawn(car), 1)
+    draft = buildFor(career, car.id)
+    model.customize(draft)
+    model.update(workshop ? { ...workshop.player, boost: false, steer: 0, v: 0, accel: 0 } : spawn(car), 1)
+    model.root.rotation.set(0, 0, 0)
+    const locked = !earned(career, car.unlock)
+    $('#lock').textContent = locked ? condition(career, car.unlock) : ''
+    $('#choose').disabled = locked
+    $('#choose').textContent = workshop
+      ? 'Сохранить и выехать　»'
+      : locked
+        ? 'Закрыто'
+        : 'Выбрать и выехать　»'
+    $('#previous').hidden = $('#next').hidden = $('#specs').hidden = !!workshop
+    $('#parts').hidden = !workshop
+    if (workshop) editor()
     model.root.position.set(0, 0, 0)
     scene.add(model.root)
-    $('#serial').textContent = '0' + (index + 1) + ' / 0' + fleet.length
+    $('#serial').textContent = workshop ? 'Сервис' : '0' + (index + 1) + ' / 0' + fleet.length
     $('#modelName').textContent = car.name
     $('#className').textContent = car.type
     $('#specs').replaceChildren()
@@ -135,8 +195,19 @@ export function showroom(onChoose) {
   }
   $('#previous').onclick = () => show(index - 1)
   $('#next').onclick = () => show(index + 1)
-  $('#choose').onclick = () => onChoose(fleet[index].id)
-  return (id) => {
+  $('#choose').onclick = () => {
+    const car = fleet[index]
+    if (!earned(career, car.unlock)) return
+    if (workshop) {
+      career.builds[car.id] = draft
+      save()
+      workshop.close(fix)
+    } else onChoose(car.id)
+  }
+  return (id, service) => {
+    workshop = service
+    fix = false
+    $('#catalog').scrollTop = 0
     $('#garage').hidden = false
     camera.position.set(5.05, 2.56, -6.11)
     controls.update()

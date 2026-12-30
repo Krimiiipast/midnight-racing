@@ -1,6 +1,10 @@
+import { terrain } from './terrain.js'
+import { elevation, alignSlope, inCore } from './roads.js'
 import * as T from 'three'
 import { Events } from './race.js'
-import { raceView, mapRace } from './event-view.js'
+import { atlas } from './atlas.js'
+import { career, buildFor, save } from './profile.js'
+import { raceView } from './event-view.js'
 import { maple } from './textures.js'
 import { puddles } from './puddles.js'
 import { buildCity } from './city.js'
@@ -23,43 +27,11 @@ import {
 } from './drive.js'
 
 const $ = (s) => document.querySelector(s)
-const map = $('#map').getContext('2d')
+
 const speedometer = $('#speed span'),
   shift = $('#shift'),
   meter = $('.rpm div'),
   area = $('#district span')
-function drawMap(player, world, traffic, events) {
-  map.fillStyle = '#0a1119'
-  map.fillRect(0, 0, 384, 384)
-  map.save()
-  map.translate(192, 192)
-  map.rotate(-player.yaw)
-  map.scale(1.13, 1.13)
-  map.translate(-player.x, -player.z)
-  map.fillStyle = '#303c45'
-  for (const { x, z, w, d } of world.buildings) {
-    if (Math.abs(x - player.x) < 245 && Math.abs(z - player.z) < 245) map.fillRect(x - w, z - d, w * 2, d * 2)
-  }
-  map.fillStyle = '#92a0a5'
-  for (const n of roadsX) map.fillRect(n - width(n) / 2, -576, width(n), 1152)
-  for (const n of roadsZ) map.fillRect(-576, n - width(n) / 2, 1152, width(n))
-  map.fillStyle = '#ff834a'
-  for (const car of traffic) map.fillRect(car.x - 2, car.z - 2, 5, 5)
-  mapRace(map, events, player)
-  map.restore()
-  map.beginPath()
-  map.moveTo(192, 168)
-  map.lineTo(209, 213)
-  map.lineTo(192, 205)
-  map.lineTo(175, 213)
-  map.closePath()
-  map.lineWidth = 5
-  map.strokeStyle = '#121519'
-  map.stroke()
-  map.fillStyle = '#d2ff28'
-  map.fill()
-}
-
 function fallingLeaves(scene) {
   const n = 320,
     rand = randomSeed(978),
@@ -73,11 +45,12 @@ function fallingLeaves(scene) {
   scene.add(leaves)
   const wrap = (v) => v - Math.floor(v / 54) * 54 - 27
   return (p, time) => {
+    const ground = elevation(p.x, p.z)
     states.forEach(([x, y, z], i) => {
       dummy.scale.setScalar(0.14)
       dummy.position.set(
         p.x + wrap(x - p.x + time),
-        13 - ((y + time * (0.8 + (i % 4) * 0.32)) % 13),
+        ground + 13 - ((y + time * (0.8 + (i % 4) * 0.32)) % 13),
         p.z + wrap(z - p.z + time * 0.34),
       )
       dummy.rotation.set(i + time * 3, i * 2 + time, i * 0.7 + time)
@@ -88,7 +61,7 @@ function fallingLeaves(scene) {
   }
 }
 
-export async function createGame() {
+export async function createGame(onShop) {
   const loader = new T.TextureLoader()
   const [trees, sky] = await Promise.all(
     ['trees', 'sky'].map((name) => loader.loadAsync('./' + name + '.webp')),
@@ -111,7 +84,11 @@ export async function createGame() {
   renderer.shadowMap.type = T.PCFShadowMap
   const ambient = new T.HemisphereLight(0xdce9ff, 0xa68f7e, 1.65)
   scene.add(sun, sun.target, ambient)
+  // Track the sun shadow only as fast as needed for vehicles at street level.
+  renderer.shadowMap.autoUpdate = false
+  let shadowAge = Infinity
   const { world, chunks, groundMap, forest, signals, streetLight } = buildCity(scene, trees, sky)
+  const stream = terrain(scene, groundMap, sky)
   const water = puddles(groundMap)
   scene.add(water)
   const player = spawn(),
@@ -122,8 +99,9 @@ export async function createGame() {
     trafficStep = 0
   let car = factoryCar(player.spec)
   scene.add(car.root)
-  const events = new Events(),
-    race = raceView(scene, events, player, followCam)
+  const events = new Events(Math.random, career, save),
+    chart = atlas(world, player, events),
+    race = raceView(scene, events, player, followCam, onShop)
   $('#fix').onclick = () => repair(player)
   const leaves = fallingLeaves(scene)
   let time = 0,
@@ -137,7 +115,8 @@ export async function createGame() {
     renderer.setPixelRatio(Math.min(devicePixelRatio, [0.72, 1, 1.6][quality]))
     renderer.setSize(innerWidth, innerHeight)
   }
-  function configure(q, lighting = 'night') {
+  function configure(q, lighting = 'night', difficulty = 1) {
+    events.difficulty = difficulty
     const night = lighting === 'night'
     scene.backgroundIntensity = night ? 0.115 : 1
     scene.environmentIntensity = night ? 0.7 : 1.08
@@ -154,6 +133,13 @@ export async function createGame() {
     water.visible = q === 2
     for (const mesh of chunks) if (mesh.material === forest) mesh.castShadow = q === 2
     renderer.shadowMap.enabled = q > 0
+    shadowAge = Infinity
+    const resolution = q === 2 ? 1280 : 1024
+    if (sun.shadow.mapSize.x !== resolution) {
+      sun.shadow.mapSize.set(resolution, resolution)
+      sun.shadow.map?.dispose()
+      sun.shadow.map = null
+    }
     scene.fog.density = [0.011, 0.0075, 0.0058][q]
     camera.far = range + 25
     resize()
@@ -161,15 +147,25 @@ export async function createGame() {
   window.addEventListener('resize', resize)
   document.body.append(renderer.domElement)
 
+  // The scene graph only contains nearby batches. Static cells never need
+  // a world-matrix update, including when reattached after a long drive.
+  const lastEye = new T.Vector3(Infinity, Infinity, Infinity)
+  let lastRange
   function follow(dt) {
-    followCam.update(camera, player, world, dt)
+    followCam.update(camera, player, world, dt, events.active ? events.rivals : traffic)
     const { x, z } = player
-    sun.target.position.set(Math.round(x), 0, Math.round(z))
+    sun.target.position.set(Math.round(x), elevation(x, z), Math.round(z))
     sun.position.copy(sun.target.position).add(new T.Vector3(-42, 65, -40))
+    stream(player, range, ambient.intensity < 1)
+    if (range === lastRange && lastEye.distanceToSquared(camera.position) < 36) return
+    lastRange = range
+    lastEye.copy(camera.position)
     for (const m of chunks) {
       const sphere = m.boundingSphere
       const visibleRange = Math.min(range, m.userData.range ?? range)
-      m.visible = sphere.center.distanceToSquared(camera.position) < (visibleRange + sphere.radius) ** 2
+      const near = sphere.center.distanceToSquared(camera.position) < (visibleRange + sphere.radius + 4) ** 2
+      if (near && !m.parent) scene.add(m)
+      if (!near && m.parent) scene.remove(m)
     }
   }
 
@@ -185,22 +181,37 @@ export async function createGame() {
         trafficStep = 0
       }
       if (!events.active || events.phase === 'running')
-        drive(player, input, step, world, events.active ? [] : traffic)
+        drive(
+          player,
+          input,
+          step,
+          world,
+          events.active ? events.rivals.filter((r) => r.finish === null) : traffic,
+        )
       else player.impact = 0
       events.advance(player, step)
       impact = Math.max(impact, player.impact)
       elapsed -= step
     }
+    if (events.phase === 'results') player.boost = false
     race.update()
     signals(trafficTime)
-    displayTraffic(traffic, player, events.active ? 0 : Math.min(220, range), trafficStep * step)
+    displayTraffic(traffic, player, events.active ? 0 : [126, 174, 220][quality], trafficStep * step)
     car.update(player, dt)
     const onRoad =
       roadsX.some((n) => Math.abs(n - player.x) < width(n) / 2) ||
       roadsZ.some((n) => Math.abs(n - player.z) < width(n) / 2)
-    car.root.position.y = damp(car.root.position.y, onRoad ? 0 : 0.126, 20, dt)
+    const previous = car.root.position.y
+    alignSlope(car.root, player)
+    if (inCore(player.x, player.z))
+      car.root.position.y = damp(Math.min(0.13, previous), onRoad ? 0 : 0.126, 20, dt)
     follow(dt)
     leaves(player, time)
+    shadowAge += dt
+    if (quality > 0 && (shadowAge >= 0.04 || player.kmh > 45 || player.impact > 0)) {
+      renderer.shadowMap.needsUpdate = true
+      shadowAge = 0
+    }
     renderer.render(scene, camera)
     const kmh = Math.round(player.kmh)
     const band = player.spec.top / 6
@@ -215,28 +226,42 @@ export async function createGame() {
     if (hudTime <= 0) {
       speedometer.textContent = String(kmh).padStart(3, '0')
       shift.textContent = gear
+      $('#nitro').hidden = !player.nitro
+      $('#charge').style.width = 100 * player.tank + '%'
       meter.style.width = rpm * 100 + '%'
       $('#fix').hidden = player.damage < 0.005
       $('#fix').textContent = 'Повреждения ' + Math.round(player.damage * 100) + '%  ·  F  Ремонт'
       area.textContent = district(player.x, player.z)
-      drawMap(player, world, events.active ? [] : traffic, events)
+      chart.small(events.active ? [] : traffic)
       hudTime = 0.045
     }
-    return { rpm, impact, slip: Math.abs(player.side) }
+    return { rpm, impact, player, traffic: events.active ? events.rivals : traffic }
   }
   return {
     configure,
     tick,
+    showMap: chart.fit,
+    player,
+    events,
+    zoom: followCam.zoom,
     drag: followCam.drag,
     accept: race.accept,
     dismiss: race.dismiss,
     changeView: followCam.change,
+    applyBuild(fix) {
+      if (fix) repair(player)
+      const build = buildFor(career, player.spec.id)
+      car.customize(build)
+      scene.add(car.root)
+      player.nitro = build.nitro
+      car.update(player, 0)
+    },
     repair() {
       repair(player)
     },
     reset() {
       if (events.phase === 'countdown' || events.phase === 'results') return
-      resetToRoad(player, events.active ? [] : traffic)
+      resetToRoad(player, events.active ? events.rivals.filter((r) => r.finish === null) : traffic)
       followCam.reset(player.yaw)
     },
     restart(spec = player.spec) {
@@ -245,7 +270,10 @@ export async function createGame() {
       scene.add(car.root)
       Object.assign(player, spawn(spec))
       followCam.reset(0)
-      events.clear(11)
+      this.applyBuild(false)
+      events.clear()
+      events.ignored = null
+      shadowAge = Infinity
       time = elapsed = hudTime = trafficTime = trafficStep = 0
       const fresh = makeTraffic()
       traffic.forEach((car, i) => Object.assign(car, fresh[i]))

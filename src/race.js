@@ -1,4 +1,4 @@
-import { roadsX, roadsZ, clamp, spawn, damp } from './drive.js'
+import { roadsX, roadsZ, clamp, spawn } from './drive.js'
 
 // Routes use intersections, never interpolated diagonals through buildings.
 const routes = [
@@ -71,8 +71,8 @@ const routes = [
     ],
   ],
 ]
-export const courses = routes.map(([name, indices]) => {
-  const points = indices.map(([a, b]) => ({ x: roadsX[a], z: roadsZ[b] }))
+function route(id, name, kind, coords, unlock, limit) {
+  const points = coords.map(([x, z]) => ({ x, z }))
   let total = 0
   for (const [i, p] of points.entries()) {
     p.at = total
@@ -83,77 +83,258 @@ export const courses = routes.map(([name, indices]) => {
     p.dx = (next.x - p.x) / p.length
     p.dz = (next.z - p.z) / p.length
   }
-  return { name, points, total }
-})
-export function clock(seconds) {
-  const ticks = Math.round(seconds * 100)
-  return Math.floor(ticks / 6000) + ':' + ((ticks % 6000) / 100).toFixed(2).padStart(5, '0')
+  return { id, name, kind, points, total, unlock, limit, race: !limit, x: points[0].x, z: points[0].z }
 }
-function rival(points, lane, pace) {
+const lap = [
+  [0, 267],
+  [290, 267],
+  [290, 425],
+  [0, 425],
+]
+export const courses = [
+  ...routes.map(([name, indices], i) =>
+    route(
+      'sprint' + i,
+      name,
+      'Спринт',
+      indices.map(([a, b]) => [roadsX[a], roadsZ[b]]),
+      i > 2 ? 'first' : null,
+    ),
+  ),
+  route('circuit', 'Два круга', 'Кольцо', [...lap, ...lap, lap[0]], 'first'),
+  route(
+    'bridges',
+    'Два берега',
+    'Спринт',
+    [
+      [565, -565],
+      [695, -565],
+      [850, -565],
+      [1000, -565],
+      [1000, -275],
+      [1000, 0],
+      [860, 0],
+      [695, 0],
+      [565, 0],
+    ],
+    'first',
+  ),
+  route(
+    'express',
+    'Экспресс',
+    'Доставка',
+    [
+      [0, 565],
+      [8, 780],
+      [0, 950],
+      [135, 959],
+      [275, 968],
+    ],
+    null,
+    41,
+  ),
+  route(
+    'slide',
+    'Боковой ход',
+    'Дрифт',
+    [
+      [-565, 267],
+      [-864, 267],
+      [-913, 482],
+      [-1010, 735],
+    ],
+    null,
+    72,
+  ),
+  route(
+    'timed',
+    'Северное время',
+    'На время',
+    [
+      [0, -565],
+      [43, -730],
+      [24, -939],
+      [0, -1108],
+      [-275, -1065],
+      [-542, -1122],
+    ],
+    null,
+    48,
+  ),
+  route(
+    'rescue',
+    'Ночная смена',
+    'Доставка',
+    [
+      [695, 0],
+      [695, 300],
+      [695, 565],
+      [578, 795],
+      [275, 968],
+    ],
+    'courier',
+    62,
+  ),
+]
+const surprise = [
+  route(
+    'blitz',
+    'На рассвете',
+    'Вызов',
+    [
+      [124, 0],
+      [124, 163],
+      [124, 267],
+      [124, 425],
+      [124, 565],
+    ],
+    null,
+    21,
+  ),
+  route(
+    'dash',
+    'Последний рейс',
+    'Вызов',
+    [
+      [-154, -132],
+      [-275, -132],
+      [-437, -132],
+      [-565, -132],
+    ],
+    null,
+    18,
+  ),
+]
+export function clock(seconds) {
+  const t = Math.round(seconds * 100)
+  return Math.floor(t / 6000) + ':' + ((t % 6000) / 100).toFixed(2).padStart(5, '0')
+}
+import { workshops, secrets } from './roads.js'
+import { award, earned, profile, parts } from './profile.js'
+import { fleet } from './fleet.js'
+
+function rival(p, lane, pace, accel) {
   return {
-    x: points[0].x - lane * points[0].dz,
-    z: points[0].z + lane * points[0].dx,
-    yaw: Math.atan2(points[0].dx, -points[0].dz),
+    x: p.x - p.dz * lane,
+    z: p.z + p.dx * lane,
+    yaw: Math.atan2(p.dx, -p.dz),
     lane,
+    home: lane,
     pace,
+    accel,
     v: 0,
     at: 0,
     segment: 0,
     finish: null,
   }
 }
-
-// Rivals plan braking from the remaining straight and blend lanes over a turn.
-function pilot(r, course, time, dt) {
+// Blend incoming and outgoing tangents across a 16 m quadratic bend.
+function pose(r, points) {
+  const i = r.segment,
+    p = points[i],
+    next = points[i + 1]
+  const u = r.at - p.at
+  let x = p.x + p.dx * u,
+    z = p.z + p.dz * u,
+    dx = p.dx,
+    dz = p.dz
+  const corner = u < 8 && i > 0 ? i : next.at - r.at < 8 && next.length ? i + 1 : 0
+  if (corner) {
+    const b = points[corner],
+      a = points[corner - 1],
+      s = (r.at - b.at + 8) / 16,
+      t = 1 - s
+    x = b.x + 8 * (s * s * b.dx - t * t * a.dx)
+    z = b.z + 8 * (s * s * b.dz - t * t * a.dz)
+    dx = t * a.dx + s * b.dx
+    dz = t * a.dz + s * b.dz
+  }
+  r.x = x - dz * r.lane
+  r.z = z + dx * r.lane
+  r.yaw = Math.atan2(dx, -dz)
+}
+function pilot(r, course, time, dt, others) {
   if (r.finish !== null) return
   const p = course.points[r.segment],
     next = course.points[r.segment + 1]
   const turn = next.length && (p.dx !== next.dx || p.dz !== next.dz)
-  const remaining = next.at - r.at
-  const limit = turn ? Math.min(r.pace, Math.sqrt(100 + 17 * remaining)) : r.pace
-  r.v = clamp(limit, r.v - 10 * dt, r.v + dt * r.pace * 0.153)
+  let limit = turn ? Math.min(r.pace, Math.sqrt(70 + 16 * (next.at - r.at))) : r.pace
+  r.passTime = (r.passTime ?? 0) - dt
+  let lane = r.passTime > 0 ? r.pass : r.home,
+    gap = Infinity
+  for (const other of others) {
+    if (other === r || other.finish != null) continue
+    const x = other.x - r.x,
+      z = other.z - r.z,
+      a = x * p.dx + z * p.dz,
+      side = z * p.dx - x * p.dz
+    if (a > -6 && a < 30 && Math.abs(side) < 2.45) {
+      if (r.passTime <= 0) {
+        r.pass = r.lane + side > 0 ? -3.55 : 3.55
+        r.passTime = 1.65
+      }
+      lane = r.pass
+      if (a > 0 && Math.abs(side) < 2) gap = Math.min(gap, a)
+    }
+  }
+  if (gap < 22) limit = Math.min(limit, Math.sqrt(Math.max(0, 20 * (gap - 4.9))))
+  if (
+    others.some(
+      (o) =>
+        o !== r &&
+        Math.hypot(o.x - r.x, o.z - r.z) < 8 &&
+        Math.abs((o.z - r.z) * p.dx - (o.x - r.x) * p.dz + r.lane - lane) < 2.15,
+    )
+  )
+    lane = r.lane
+  r.lane = clamp(lane, r.lane - 3.9 * dt, r.lane + 3.9 * dt)
+  r.v = clamp(limit, r.v - 14 * dt, r.v + dt * r.accel)
   r.at = Math.min(course.total, r.at + r.v * dt)
-  const u = r.at - p.at
-  const before = course.points[r.segment - 1] ?? p
-  const f = clamp(u / 9, 0, 1)
-  const dx = before.dx + (p.dx - before.dx) * f,
-    dz = before.dz + (p.dz - before.dz) * f
-  r.x = p.x + p.dx * u - r.lane * dz
-  r.z = p.z + p.dz * u + r.lane * dx
-  const angle = Math.atan2(p.dx, -p.dz) - r.yaw
-  r.yaw += damp(0, Math.atan2(Math.sin(angle), Math.cos(angle)), 11, dt)
+  pose(r, course.points)
   if (r.at >= next.at) {
     r.segment++
     if (r.at >= course.total) r.finish = time
   }
 }
-
+const near = (p, l, r = 13) => Math.hypot(p.x - l.x, p.z - l.z) < r
 export class Events {
-  constructor(random = Math.random) {
+  constructor(random = Math.random, progress = profile(), persist = () => {}) {
     this.random = random
-    this.last = -1
-    this.clear(11)
+    this.profile = progress
+    this.persist = persist
+    this.difficulty = 1
+    this.bonus = null
+    this.wait = 24
+    this.last = null
+    this.clear()
   }
-  clear(delay = 38 + this.random() * 42) {
+  get available() {
+    return this.bonus ? [...courses, this.bonus] : courses
+  }
+  clear() {
     this.phase = 'free'
-    this.wait = delay
-    this.course = null
+    this.course = this.shop = null
     this.rivals = []
-    this.time = 0
-    this.next = 0
+    this.time = this.next = this.score = 0
+    this.reward = ''
+    this.notice = ''
+    this.noticeTime = 0
+  }
+  dismiss() {
+    this.ignored = this.shop ?? this.course
+    this.clear()
   }
   get active() {
-    return ['countdown', 'running', 'results'].includes(this.phase)
+    return this.phase === 'countdown' || this.phase === 'running' || this.phase === 'results'
   }
   get target() {
     return this.course?.points[this.next]
   }
   start(player) {
-    if (this.phase !== 'offer') return
-    const { points } = this.course,
-      p = points[0]
-    // Keep wear when moving onto the starting grid.
-    const { damage, front, rear, sideDamage } = player
+    if (this.phase !== 'offer' || !near(player, this.course) || !earned(this.profile, this.course.unlock))
+      return false
+    const p = this.course.points[0]
+    const { damage, front, rear, sideDamage, nitro, tank, recharge } = player
     Object.assign(player, spawn(player.spec), {
       x: p.x,
       z: p.z,
@@ -162,42 +343,85 @@ export class Events {
       front,
       rear,
       sideDamage,
+      nitro,
+      tank,
+      recharge,
     })
     this.next = 1
-    this.rivals = [rival(points, -3.3, 30 + this.random() * 4), rival(points, 3.3, 25 + this.random() * 4)]
+    const scale = [0.78, 1, 1.3][this.difficulty]
+    this.rivals = this.course.race
+      ? [
+          rival(p, -3.3, (32 + this.random() * 2) * scale, 4.7 * scale),
+          rival(p, 3.3, 28 * scale, 5.1 * scale),
+        ]
+      : []
+    this.score = 0
     this.time = -3
     this.phase = 'countdown'
+    return true
   }
   position(player) {
     const from = this.course.points[this.next - 1]
     const at = from.at + clamp((player.x - from.x) * from.dx + (player.z - from.z) * from.dz, 0, from.length)
     return 1 + this.rivals.filter((r) => r.finish !== null || r.at > at).length
   }
+  grant(id, category) {
+    const keys = award(this.profile, id, category)
+    this.persist(this.profile)
+    return [
+      ...fleet.filter((c) => keys.includes(c.unlock)).map((c) => c.name),
+      ...Object.values(parts).flatMap(([title, ...list]) =>
+        list.filter(([, lock]) => keys.includes(lock)).map(([label]) => title + ' · ' + label),
+      ),
+    ].join(' / ')
+  }
+  explore(player, dt) {
+    this.noticeTime -= dt
+    this.wait -= dt
+    if (this.wait <= 0) {
+      if (this.bonus) {
+        this.bonus = null
+        this.wait = 48 + this.random() * 45
+      } else {
+        const pool = surprise.filter((c) => c !== this.last)
+        this.bonus = this.last = pool[Math.floor(this.random() * pool.length)]
+        this.wait = 100
+        this.notice = 'Новый вызов на карте · ' + this.bonus.name
+        this.noticeTime = 5
+      }
+    }
+    for (const spot of secrets)
+      if (!this.profile.found.includes(spot.name) && near(player, spot, 21)) {
+        const reward = this.grant(spot.name, 'found')
+        this.notice = spot.name + ' · ' + this.profile.found.length + '/4 ' + reward
+        this.noticeTime = 6
+      }
+    if (this.ignored && !near(player, this.ignored, 16)) this.ignored = null
+    this.shop = workshops.find((s) => s !== this.ignored && near(player, s))
+    this.course = this.available.find((c) => c !== this.ignored && near(player, c))
+    this.phase = this.shop ? 'shop' : this.course ? 'offer' : 'free'
+  }
   advance(player, dt) {
     if (this.phase === 'results') return
-    if (!this.active) {
-      this.wait -= dt
-      if (this.wait > 0) return
-      if (this.phase === 'offer') {
-        this.clear()
-        return
-      }
-      const choices = courses.filter((_, i) => i !== this.last)
-      this.course = choices[Math.floor(this.random() * choices.length)]
-      this.last = courses.indexOf(this.course)
-      this.phase = 'offer'
-      this.wait = 32
-      return
-    }
+    if (!this.active) return this.explore(player, dt)
     this.time += dt
     if (this.time < 0) return
     this.phase = 'running'
-    for (const r of this.rivals) pilot(r, this.course, this.time, dt)
-    if (Math.hypot(this.target.x - player.x, this.target.z - player.z) < 10) {
-      if (this.next === this.course.points.length - 1) {
-        this.rank = this.position(player)
-        this.phase = 'results'
-      } else this.next++
+    const c = this.course
+    for (const r of this.rivals) pilot(r, c, this.time, dt, [player, ...this.rivals])
+    if (c.id === 'slide' && Math.abs(player.v) > 6 && Math.abs(player.side) > 2)
+      this.score += Math.abs(player.side) * dt * 10
+    const expired = c.limit && this.time > c.limit
+    if (!expired) {
+      if (!near(player, this.target, c.race ? 10 : 17)) return
+      if (this.next < c.points.length - 1) {
+        this.next++
+        return
+      }
     }
+    this.rank = this.position(player)
+    this.won = !expired && this.rank === 1 && (c.id !== 'slide' || this.score >= 80)
+    this.reward = this.won ? this.grant(c.id, c.race ? 'wins' : 'done') : ''
+    this.phase = 'results'
   }
 }
