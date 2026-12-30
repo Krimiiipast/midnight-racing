@@ -5,7 +5,7 @@ import {
   bridges,
   river,
   circles,
-  stations,washes,workshops,
+  ponds,stations,washes,workshops,
   lots,
   secrets,
   elevation,
@@ -67,11 +67,13 @@ export function outskirts({
   fence(0, -1460, 3400, 1)
   fence(1700, -230, 1, 2460)
   fence(2145, 1000, 890, 1)
-  fence(2590, 2860, 1, 3720)
-  fence(1695, 4720, 1790, 1)
+  fence(2590,2750,1,3500)
+  fence(3695,4500,2210,1)
+  fence(4800,6425,1,3850)
+  fence(2800,8350,4000,1)
   fence(-435, 1460, 2530, 1)
   for (const s of [-1, 1]) {
-    for (let z = -1460; z < 4730; z += 4) {
+    for (let z = -1460; z < border.south; z += 4) {
       if (z > 1460 && s < 0) continue
       if (bridges.some((v) => Math.abs(v - z) < 10)) continue
       const x = river(z) + s * 64
@@ -79,6 +81,14 @@ export function outskirts({
       box(steel, x, 0.96, z, 0.17, 0.14, 4.3, Math.atan((river(z + 2) - river(z - 2)) / 4))
       pole(steel, x, 0.43, z, 0.17, 1, 0.17)
       world.add(x, z, 2, 4.2)
+    }
+  }
+  for(const l of ponds){
+    pole(0x756944,l.x,.024,l.z,l.w,.06,l.d)
+    pole(0x3c7589,l.x,.065,l.z,l.w-4,.03,l.d-5)
+    for(let i=0;i<30;i++){
+      const a=i*Math.PI/15
+      world.add(l.x+.47*l.w*Math.sin(a),l.z+.47*l.d*Math.cos(a),11,11)
     }
   }
   for (const z of bridges) {
@@ -221,7 +231,7 @@ export function outskirts({
   for (const l of lots) {
     for (let j = 0; j < 6; j++) park(l.x - 15 - j * 3.4, l.z - 13.2)
   }
-  for(const l of [...stations,...lots.filter(l=>[2290,3790].includes(l.z))]){
+  for(const l of [...stations,...lots.filter(l=>[2290,3790,7280,4225].includes(l.z))]){
     const x = l.x + 28,
       z = l.z
     solid(0xa6a7a5, x, 2.1, z, 13, 4.2, 25)
@@ -229,7 +239,7 @@ export function outskirts({
     for (let dz = -10; dz <= 10; dz += 4) detail(white, x - 6.7, 2, z + dz, 0.26, 3.8, 0.18)
     const fuel=l.kind==='fuel'
     label(
-      fuel ? 'АЗС   95   92' : 'ПРОДУКТЫ',
+      fuel ? 'АЗС   95   92' : z===7280?'РЫНОК':'ПРОДУКТЫ',
       fuel ? '#10508b' : '#276f41',
       x - 6.8,
       4.6,
@@ -247,6 +257,19 @@ export function outskirts({
       }
     }
   }
+  for(const [x,z,title] of [[1210,4171,'ЦЫБУЛЬНИКИ'],[2150,4580,'ПОЧИНОК ↓'],[3464,7113,'ПОЧИНОК'],[4270,7109,'АВТОДРОМ'],[2634,5640,'Р-120']]){
+    const y=elevation(x,z)
+    pole(steel,x,y+1.65,z,.2,3.3,.2)
+    label(title,'#155881',x,y+3.1,z,7,Math.PI)
+  }
+  for(const [x,z] of [[1300,4220],[3750,7280],[3610,7510],[3749,7630],[2650,5860]]){
+   const y=elevation(x,z)
+   box(steel,x,y+2.85,z,3,.2,6)
+   box(0x386483,x-1.4,y+1.35,z,.12,3,6)
+   detail(white,x,y+.55,z,1,.22,4)
+   label('А  ·  7','#165493',x+1.5,y+2.6,z,3,Math.PI/2)
+  }
+  for(let z=7410;z<7740;z+=26)for(const x of [3629,3751])if(closest(x,z).dist>8)lamp(x,z,1,1)
   function roadside(z) {
     const i = highway.findIndex(([a, b]) => b > z)
     const [a, b] = highway[i - 1],
@@ -318,9 +341,9 @@ export function outskirts({
         bins.get(key).push(seg)
       }
   }
-  for (let a = -1840; a < 2730; a += 21)
-    for (let b = -1550; b < 4840; b += 21) {
-      if ((a < 660 && b > 1580) || (a > 1850 && b < 850)) continue
+  for (let a = -1840; a < border.east+120; a += 21)
+    for (let b = -1550; b < border.south+120; b += 21) {
+      if ((a>2700&&b<4390)||(a < 660 && b > 1580) || (a > 1850 && b < 850)) continue
       const x = a + rand() * 6,
         z = b + rand() * 6
       if (
@@ -328,7 +351,7 @@ export function outskirts({
         inCore(x, z) ||
         Math.max(Math.abs(x), Math.abs(z)) < 588 ||
         Math.abs(x - river(z)) < 70 ||
-        lots.some((l) => Math.abs(x - l.x) < l.w / 2 + 7 && Math.abs(z - l.z) < l.d / 2 + 7) ||
+        ponds.some(l=>Math.abs(x-l.x)<l.w*.5&&Math.abs(z-l.z)<l.d*.5)||lots.some((l) => Math.abs(x - l.x) < l.w / 2 + 7 && Math.abs(z - l.z) < l.d / 2 + 7) ||
         secrets.some((l) => Math.hypot(x - l.x, z - l.z) < 29) ||
         circles.some(([u, v]) => Math.hypot(x - u, z - v) < 38)
       )
@@ -337,11 +360,18 @@ export function outskirts({
       const clear = r.dist - (r.w ?? 0) / 2
       if (clear < 5) continue
       const y = elevation(x, z)
-      const village = z > 3740 || (z > 2000 && z < 2550 && x > 1850)
+      if(z>4840&&clear>90&&rand()<.57)continue
+      const town=z>6850&&x>3130&&x<4030&&z<7840
+      const village = (z > 3740&&z<4450)||town||Math.hypot(x-1910,z-5840)<132 || (z > 2000 && z < 2550 && x > 1850)
       const boulevard = z > 646 && z < 1670 && x > 310
-      if (boulevard && clear > 16 && clear < 43 && rand() < (1670 - z) / 1150) {
-        const h = 10 + Math.floor(rand() * 6) * 3
+      if ((town||boulevard) && clear > 16 && clear < 51 && rand() < (town?.75:(1670-z)/1150)) {
+        const h = (town?7:10) + Math.floor(rand() * (town?3:6)) * 3
         add(block, walls, 0xd4bea5, x, y + h / 2 - 2, z, 15, h + 4, 15)
+        if(town){
+         box(brick,x,y+1,z,15.4,2,15.4)
+         neon(0xffcb70,x,y+2.6,z,3,.18,16)
+         for(const k of [-1,1])detail(steel,x,y+1.35,z+k*7.8,1.9,2.7,.3)
+        }
         box(steel, x, y + h, z, 16, 0.66, 16)
         for (let j = 3; j < h; j += 3.2) detail(white, x, y + j, z, 15.4, 0.17, 15.4)
         world.add(x, z, 15, 15, true)
@@ -357,6 +387,11 @@ export function outskirts({
         world.add(x, z, 12, 9, true)
         add(gable, siding, color, x, y + 4.41, z, 12, 3.53, 10.48)
         const roofColor = [0xb35144, 0x597876, 0x725947, 0x55647b][Math.floor(rand() * 4)]
+        if(village&&clear>19){
+          for(let k=0;k<4;k++)detail(k%2?0x775331:0x69763a,x-7+k*.59,y+.1,z,.46,.25,7)
+          solid(0x935e44,x+7.9,y+1,z,3,2.2,5)
+          box(steel,x+7.9,y+2.2,z,3.3,.24,5.5)
+        }
         if (rand() < 0.38) park(x, z + 7.6)
         for (let i = -8; i <= 8; i += 2) {
           const fy = elevation(x + i, z - 8)

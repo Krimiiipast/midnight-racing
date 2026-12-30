@@ -35,11 +35,11 @@ function base(world) {
   c.lineJoin = c.lineCap = 'round'
   path(
     c,
-    Array.from({ length: 315 }, (_, i) => [river(i * 20 - 1500), i * 20 - 1500]),
+    Array.from({ length: 510 }, (_, i) => [river(i * 20 - 1500), i * 20 - 1500]),
     123,
     '#184c68',
   )
-  for (const { path: line, w } of roads) path(c, line, w, '#8f9ea3')
+  for (const { path: line, w } of roads) path(c, line, w, w<=8?'#dca360':'#8f9ea3')
   c.fillStyle = '#66767f'
   for (const l of lots) c.fillRect(l.x - l.w / 2, l.z - l.d / 2, l.w, l.d)
   for (const [x, z] of circles) {
@@ -285,10 +285,10 @@ export function atlas(world, p, events) {
       .find((m) => distance(m, a) * zoom < 14)
   }
   function fit() {
-    cx = 445
-    cz = 1630
+    cx = 1550
+    cz = 3445
     zone = null
-    zoom = Math.min(canvas.clientWidth / 4450, canvas.clientHeight / 6390)
+    zoom = Math.min(canvas.clientWidth / 6700, canvas.clientHeight / 10000)
     hover = null
     full()
   }

@@ -128,7 +128,7 @@ function tile(x, z, grain, res) {
 }
 export function terrain(scene, grain, sky) {
   const water = new T.Mesh(
-    new T.PlaneGeometry(260, 7200),
+    new T.PlaneGeometry(260, 10600),
     new T.MeshPhongMaterial({
       color: 0x3e5960,
       envMap: sky,
@@ -139,7 +139,7 @@ export function terrain(scene, grain, sky) {
     }),
   )
   water.rotation.x = -Math.PI / 2
-  water.position.set(833, -1.7, 1500)
+  water.position.set(833, -1.7, 3450)
   scene.add(water)
   const loaded = new Map()
   let lastX, lastZ, lastRange

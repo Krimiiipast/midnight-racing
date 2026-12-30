@@ -512,7 +512,39 @@ export function buildCity(scene, trees, sky) {
         detail(0x77734b, x + dir * 11, 0.129, z - dir * 12, 10, 0.07, 12)
         for (let n = -2; n <= 2; n++) detail(0xc0b48d, x + n * 2.65, 0.12, z + dir * 6.28, 0.092, 0.008, 4.57)
       }
-      const high = i >= 5 || j >= 6 || j < 2
+      if(w>92&&d>88&&i!==6){
+        const a=x-12,b=z+11
+        if((i+j)%3===0){
+          for(let n=0;n<3;n++){
+            const cx=a-4+n*4
+            box(0x988571,cx,1.52,b,3.98,2.9,6)
+            detail(0x31535a,cx,1.37,b-3.04,3.48,2.51,.1)
+            world.add(cx,b,4,6)
+          }
+        }else{
+          detail(0x997456,a,.16,b,11,.05,9)
+          for(const k of [-1,1]){
+            pole(0xe4b038,a+k*2,1.54,b,.16,3,.16)
+            for(const l of [-1,1])detail(iron,a+k+l*.28,1.87,b,.05,2,.05)
+            detail(0x43bfd4,a+k,.83,b,1,.1,.56)
+          }
+          box(0xe44c23,a,3,b,4.4,.16,.22)
+          detail(0xea714a,a+3.7,1,b,.8,.2,4.1,0,.39)
+          world.add(a,b,8,2)
+        }
+        for(const k of [-1,1]){
+          detail(0x967150,x+10,.65,z+9+k*3,3,.16,.58)
+          detail(iron,x+10,.39,z+9+k*3,2,.51,.21)
+          detail(0x3b6758,x+13, .77,z-11+k,1.33,1.35,1.6)
+          detail(0x233d34,x+13,1.48,z-11+k,1.48,.13,1.8)
+        }
+        lamp(x+7,z+5,1,1)
+        if(i%2){
+          box(0xbcab96,left+15,4.8,z,12,1.95,15.2)
+          for(const k of [-1,1])box(0xa1866c,left+15,3.3,z+k*5,12,2.25,4)
+        }
+      }
+      const high = i >=  5 || j >= 6 || j < 2
       const floors = () => (high ? 6 + Math.floor(rand() * 6) : 3 + Math.floor(rand() * 3))
       const palette = high ? modern : old
       for (const side of [-1, 1]) {
@@ -533,5 +565,9 @@ export function buildCity(scene, trees, sky) {
       }
     }
   outskirts({ world, add, box, pole, detail, block, lit, bright, roof, dome, walls, forest, species, lamp })
+  for(const [i,l] of world.alleys.entries())if(i%3!==0){
+    const x=l.x+2.6,z=l.z-6.42
+    world.parked.push({x,z,id:i,yaw:0,v:0});world.add(x,z,2,4.55)
+  }
   return { world, chunks: finish(), groundMap, forest, signals, streetLight }
 }
