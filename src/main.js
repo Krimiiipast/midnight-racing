@@ -333,7 +333,7 @@ $('#play').onclick = async () => {
   }
   $('#choices').hidden = true
   $('#status').hidden = false
-  $('#status').textContent = 'Загрузка города…'
+  $('#status').textContent = 'CARBON　/　Загрузка города…'
   try {
     if (window.AudioContext) {
       audio ??= sound()

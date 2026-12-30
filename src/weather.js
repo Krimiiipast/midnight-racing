@@ -23,46 +23,41 @@ export function atmosphere(scene, ambient, sun, forest, streetLight) {
   }
   const sky = new T.Color(),
     light = new T.Color()
-  let previous
-  function illuminate(day, weather) {
-    if (previous === day) return
-    previous = day
-    const warm = 1 - Math.abs(2 * day - 1),
-      clear = weather === 'clear',
-      wet = weather === 'rain'
-    scene.backgroundIntensity = 0.115 + day * (wet ? 0.58 : clear ? 1.26 : 1)
-    scene.environmentIntensity = 0.7 + day * 0.48
-    scene.fog.color
-      .setHex(0x344268)
-      .lerp(sky.setHex(clear ? 0xb7d4ee : 0xa7b0be), day)
-      .lerp(light.setHex(0xc89175), warm * 0.34)
-    ambient.color.setHex(0xacbeff).lerp(sky.setHex(0xdce9ff), day)
-    ambient.intensity = 0.86 + day * 0.98
-    sun.intensity = 1.06 + day * (wet ? 0.39 : clear ? 2.45 : 1.49)
-    sun.color
-      .setHex(0x9abaff)
-      .lerp(sky.setHex(0xffefd7), day)
-      .lerp(light.setHex(0xffb063), warm * 0.83)
-    forest.color.setHex(0xc0ad9c).lerp(sky.setHex(0xffffff), day)
-    streetLight(day < 0.42, wet)
+  let wet=0,cloud=.6,mist=0,day=0,quality=1,first=true
+  function illuminate(){
+    const warm=1-Math.abs(2*day-1)
+    scene.backgroundIntensity=.142+day*(1.3-cloud*.5-wet*.3)
+    scene.environmentIntensity=.78+day*.48+wet*.13
+    scene.fog.color.setHex(0x324868).lerp(sky.setHex(0xb7d4ee).lerp(light.setHex(0x98a0ac),cloud),day).lerp(light.setHex(0xf89759),warm*.39)
+    scene.fog.density=[.011,.0075,.0058][quality]*(.82+.25*cloud+.28*wet+mist)
+    ambient.color.setHex(0xb0c8ff).lerp(sky.setHex(0xdce9ff),day)
+    ambient.intensity=.93+day*(1.03-cloud*.16)
+    sun.intensity=1.09+day*2.39-cloud*.43-wet*.21
+    sun.color.setHex(0x9abaff).lerp(sky.setHex(0xffefd7),day).lerp(light.setHex(0xff9958),warm*.81)
+    forest.color.setHex(0xb8aa98).lerp(sky.setHex(0xffffff),day)
+    streetLight(day<.49,wet)
   }
   return {
-    configure(q, lighting, weather) {
-      previous = null
-      if (lighting !== 'cycle') illuminate({ night: 0, dusk: 0.56, day: 1 }[lighting] ?? 0, weather)
-      scene.fog.density = [0.011, 0.0075, 0.0058][q] * ({ fog: 2.05, rain: 1.32, clear: 0.85 }[weather] ?? 1)
-      rain.visible = weather === 'rain'
-      geometry.setDrawRange(0, [350, 980, 1800][q])
-    },
-    update(camera, dt, time, lighting, weather) {
-      if (lighting === 'cycle') illuminate((1 - Math.cos((time * Math.PI) / 240)) / 2, weather)
-      if (!rain.visible) return
+    configure(q){quality=q},
+    update(camera,dt,time,lighting,weather,drops=1){
+      const target=conditions(time,lighting,weather)
+      const alpha=first?1:1-Math.exp(-dt*.77)
+      first=false
+      wet+=(target.wet-wet)*alpha
+      cloud+=(target.cloud-cloud)*alpha
+      mist+=(target.mist-mist)*alpha
+      day+=(target.day-day)*alpha
+      illuminate()
+      rain.visible=wet>.035&&drops>0
+      rain.material.opacity=.16+.18*wet
+      geometry.setDrawRange(0,2*Math.round(wet*(drops===2?900:[175,490,900][quality])))
+      if (!rain.visible) return wet
       rain.position.copy(camera.position)
       for (let i = 1; i < geometry.drawRange.count * 3; i += 6) {
         points[i] = ((((points[i] + 8 - (15 + (i % 7)) * dt) % 18) + 18) % 18) - 8
         points[i + 3] = points[i] - 0.55
       }
-      pos.needsUpdate = true
+      pos.needsUpdate = true;return wet
     },
   }
 }
@@ -87,4 +82,15 @@ export function spray(scene){
   }
   pos.needsUpdate=true
  }
+}
+
+const patterns={clear:[0,0,0],broken:[.36,0,0],cloud:[.6,0,0],overcast:[1,0,.1],drizzle:[.83,.48,.19],rain:[1,1,.28],fog:[.72,0,1.15]}
+const cycle=['cloud','drizzle','rain','overcast','fog','clear','broken']
+export function conditions(t,lighting,weather){
+ const day=lighting==='cycle'?(1-Math.cos(t*Math.PI/240))/2:({night:0,dawn:.36,morning:.78,day:1,evening:.67,sunset:.46,dusk:.56}[lighting]??0)
+ const index=Math.floor(t/48)%cycle.length
+ const key=weather==='auto'?cycle[index]:weather
+ let [cloud,wet,mist]=patterns[key]??patterns.cloud
+ if(key==='broken')cloud+=.2*Math.sin(t*.25)
+ return {day,cloud,wet,mist}
 }

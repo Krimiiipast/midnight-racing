@@ -143,7 +143,12 @@ export function terrain(scene, grain, sky) {
   scene.add(water)
   const loaded = new Map()
   let lastX, lastZ, lastRange
-  return (p, range, night) => {
+  return (p,range,night,wet) => {
+   for(const tile of loaded.values()){
+    tile.material.shininess=14+wet*25
+    tile.material.color.setScalar(1-wet*.21)
+    tile.material.specular.setScalar(.032+wet*.17)
+   }
     water.material.reflectivity = night ? 0.065 : 0.28
     if (lastRange === range && Math.hypot(p.x - lastX, p.z - lastZ) < 22) return
     lastX = p.x

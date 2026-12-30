@@ -1,3 +1,4 @@
+import {municipal} from './transit.js'
 import {rearView} from './mirror.js'
 import { atmosphere,spray } from './weather.js'
 import { zoneAt, streets } from './navigation.js'
@@ -96,7 +97,8 @@ export async function createGame(onShop) {
   scene.add(water)
   const player = spawn(),
     followCam = chase(),
-    traffic = makeTraffic()
+    allTraffic=makeTraffic().concat(municipal())
+  let traffic=allTraffic
   const displayTraffic = trafficPool(scene)
   let trafficTime = 0,
     trafficStep = 0,
@@ -140,6 +142,8 @@ export async function createGame(onShop) {
   const skyEffects = atmosphere(scene, ambient, sun, forest, streetLight)
   function configure(q, light = 'night', difficulty = 1, sky = 'cloud',settings={}) {
  config=settings;mirror(config.mirror)
+    displayTraffic(allTraffic,player,0,0)
+    traffic=allTraffic.filter(t=>t.type||t.id%10<[4,8,10][config.density??1])
     events.difficulty = difficulty
     events.quality = q
     lighting = light
@@ -176,7 +180,7 @@ export async function createGame(onShop) {
     const { x, z } = player
     sun.target.position.set(Math.round(x), elevation(x, z), Math.round(z))
     sun.position.copy(sun.target.position).add(new T.Vector3(-42, 65, -40))
-    stream(player, range, ambient.intensity < 1)
+    stream(player,range,ambient.intensity<1.24,player.wet)
     if (range === lastRange && lastEye.distanceToSquared(camera.position) < 36) return
     lastRange = range
     lastEye.copy(camera.position)
@@ -190,7 +194,8 @@ export async function createGame(onShop) {
   }
 
   function tick(dt, input) {
-    player.wet=weather==="rain"?1:0
+    const raceConditions=events.active?events.course:null
+    player.wet=skyEffects.update(camera,dt,time,raceConditions?.lighting??lighting,raceConditions?.weather??weather,config.drops)
     time += dt
     if (events.phase !== 'results') career.stats.seconds += dt
     autosave += dt
@@ -250,9 +255,9 @@ export async function createGame(onShop) {
     if (inCore(player.x, player.z))
       car.root.position.y = damp(Math.min(0.13, previous), onRoad ? 0 : 0.126, 20, dt)
     water.visible =
-      (config.reflection===2||config.reflection!==0&&quality === 2) && weather !== 'clear' && Math.max(Math.abs(player.x), Math.abs(player.z)) < 686
+      (config.reflection===2||config.reflection!==0&&quality === 2) && player.wet>.12 && Math.max(Math.abs(player.x), Math.abs(player.z)) < 686
     follow(dt)
-    skyEffects.update(camera, dt, time, lighting, weather)
+
     leaves(player, time)
     dust(player,time,car.root.position.y)
     shadowAge += dt
@@ -307,7 +312,7 @@ export async function createGame(onShop) {
       impact,
       player,
       police: events.phase === 'running' && events.course.police,
-      rain: weather === 'rain',
+      rain: player.wet,
       rural: !inCore(player.x, player.z),
       traffic: events.active ? events.rivals : traffic,
     }
@@ -364,8 +369,8 @@ export async function createGame(onShop) {
       shadowAge = Infinity
       chart.target(null)
       time = elapsed = hudTime = trafficTime = trafficFrame = trafficStep = 0
-      const fresh = makeTraffic()
-      traffic.forEach((car, i) => Object.assign(car, fresh[i]))
+      const fresh = makeTraffic().concat(municipal())
+      allTraffic.forEach((car, i) => Object.assign(car, fresh[i]))
     },
   }
 }

@@ -674,12 +674,16 @@ export function sedan(color, variant = 0, far = false) {
     [2.12, 3.44, 0.28],
     [1.27, 2.19, 0.15],
     [1.73, 3.17, 0.37],
-    [1.32, 2.32, -0.07],
+    [1.32, 2.32, -0.07],[1.92,3.61,.12],[1.49,2.44,-.06],
   ][variant]
   const depth = variant === 1 ? 3.92 : 4.35
   box(car, body, 0, 0.59, 0, 1.86, 0.79, depth, far ? 0 : 0.145)
   box(car, glass, 0, (height + 0.78) / 2, offset, 1.68, height - 0.78, roofLength, far ? 0 : 0.195)
   box(car, body, 0, height, offset, 1.52, 0.083, roofLength - 0.32)
+  if(variant===6||variant===7){
+   box(car,variant===6?black:rim,0,.44,0,1.94,.13,depth+.07)
+   for(const k of [-1,1])box(car,body,.82*k,1.29,-1.03,.095,.69,.095)
+  }
   if (variant === 4) for (const x of [-0.6, 0.6]) box(car, black, x, height + 0.08, 0.39, 0.066, 0.071, 2.7)
   if (variant === 5) box(car, body, 0, 1.11, 1.91, 1.7, 0.11, 0.29)
   if (variant === 2) box(car, body, 0, 1.39, 0.97, 1.77, 1.32, 2.14)
@@ -716,6 +720,39 @@ export function patrol() {
     )
   return model
 }
+function coach(type,far){
+ const group=new T.Group()
+ const [length,color,number]={
+   truck:[6.5,0xc34023,''],bus:[8.4,0xe29d29,'7'],minibus:[5.7,0xf2eed9,'14'],tram:[11.2,0xce402f,'3'],trolley:[9.6,0x208ab9,'1']
+ }[type]
+ const skin=metal(color,.21,.47),shell=metal(0xece6d6,.18,.38)
+ const h=type==='minibus'?2.51:3.29,half=length/2
+ box(group,skin,0,.81,0,2.38,1.08,length,far?0:.15)
+ box(group,glass,0,(h+1.05)/2,0,2.31,h-1.42,length-.07,far?0:.19)
+ box(group,shell,0,h-.23,0,2.39,.4,length-.1,far?0:.12)
+ if(type==='truck')box(group,shell,0,2.03,1.11,2.48,2.75,length-2.03)
+ for(const k of [-1,1]){
+  box(group,red,k*.82,.8,half,.41,.26,.06)
+  box(group,bulb,k*.8,.79,-half,.54,.19,.06)
+  box(group,skin,k*1.17,1.32,0,.062,.28,length-.17)
+  if(!far)for(let z=-half+.25;z<half;z+=1.36)box(group,shell,k*1.16,(h+1)/2,z,.06,h-1.41,.11)
+  for(const z of [-half+1.38,half-1.38]){
+    part(group,new T.CylinderGeometry(.43,.43,.22,14),rubber,k*1.08,.43,z).rotation.z=Math.PI/2
+    if(!far)part(group,new T.CylinderGeometry(.25,.25,.24,14),rim,k*1.09,.43,z).rotation.z=Math.PI/2
+  }
+  if(type==='tram'||type==='trolley')box(group,black,k*.28,4.59,1.2,.063,3.54,.063).rotation.x=.737
+ }
+ if(number){
+  const sign=new T.MeshBasicMaterial({map:paint(128,64,c=>{
+    c.fillStyle='#141922';c.fillRect(0,0,128,64)
+    c.fillStyle='#ffba4c';c.font='bold 54px sans-serif';c.textAlign='center';c.fillText(number,64,52)
+  })})
+  box(group,sign,0,h-.49,-half,.91,.46,.085)
+ }
+ weld(group)
+ return group
+}
+
 export function trafficPool(scene) {
   const palette = [
     0x93321f, 0xe3cc97, 0xb7c4c6, 0x32527a, 0x739788, 0xf4a711, 0x414759, 0x985732, 0x242931, 0xd23934,
@@ -726,7 +763,7 @@ export function trafficPool(scene) {
   function acquire(key) {
     if (!cache.has(key)) {
       const color = palette[key % palette.length]
-      cache.set(key, { free: [], model: sedan(color, key % 6, key >= palette.length) })
+      cache.set(key, { free: [], model:typeof key==="string"?coach(key.split("/")[0],key.endsWith("/1")):sedan(color, key % 8, key >= palette.length) })
     }
     const group = cache.get(key)
     const car = group.free.pop() ?? group.model.clone()
@@ -736,7 +773,7 @@ export function trafficPool(scene) {
   return (cars, p, range, lead) => {
     for (const car of cars) {
       const dist = Math.hypot(car.x - p.x, car.z - p.z)
-      const key = dist >= range ? -1 : (car.id % palette.length) + (dist > 52 ? palette.length : 0)
+      const key = dist >= range ? -1 : car.type?car.type+'/'+Number(dist>64): (car.id % palette.length) + (dist > 52 ? palette.length : 0)
       if (key !== car.lod) {
         if (car.model) {
           scene.remove(car.model)

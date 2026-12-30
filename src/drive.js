@@ -103,8 +103,10 @@ function collide(p, world, traffic) {
       } else resolve(p, 0, z >= 0 ? 1 : -1, box.d - Math.abs(z) + 0.96)
     }
     for (const car of traffic) {
-      if (Math.abs(p.x - car.x) > 6 || Math.abs(p.z - car.z) > 6) continue
-      for (const end of [-1.1, 0, 1.1]) {
+      if (Math.abs(p.x - car.x) > 10 || Math.abs(p.z - car.z) > 10) continue
+      const half=(car.length??4.1)*.5-.95
+      const end=clamp((p.x+s*offset-car.x)*Math.sin(car.yaw)-(p.z-c*offset-car.z)*Math.cos(car.yaw),-half,half)
+      {
         const x = p.x + s * offset - car.x - end * Math.sin(car.yaw)
         const z = p.z - c * offset - car.z + end * Math.cos(car.yaw)
         const d = Math.hypot(x, z)
@@ -352,6 +354,7 @@ export function makeTraffic() {
   const route = lane(spine).concat(lane([...spine].reverse()))
   flow(route, 8, 18)
   cars.forEach((car, id) => {
+    if(id%19===9){car.type="truck";car.length=6.5}
     car.id = id
     car.v = car.speed
   })
@@ -404,6 +407,7 @@ export function moveTraffic(cars, player, stepTime, time = 0, frame = 0) {
     if (frame % 3 && (Math.abs(player.x - car.x) > 245 || Math.abs(player.z - car.z) > 245)) continue
     const dt = car.pending
     car.pending = 0
+    if(car.wait>0){car.wait-=dt;car.v=0;continue}
     const [x, z] = car.path[car.step],
       dx = x - car.x,
       dz = z - car.z
@@ -415,6 +419,8 @@ export function moveTraffic(cars, player, stepTime, time = 0, frame = 0) {
     const ux = dx / dist,
       uz = dz / dist
     let limit = allowedSpeed(car, ux, uz, time)
+    const stop=car.path[car.step][2]
+    if(stop)limit=Math.min(limit,Math.sqrt(dist*8)+.3)
     function yieldTo(other) {
       if (other === car) return
       const a = other.x - car.x,
@@ -422,7 +428,7 @@ export function moveTraffic(cars, player, stepTime, time = 0, frame = 0) {
       const ahead = a * ux + b * uz,
         lateral = Math.abs(a * uz - b * ux)
       if (ahead <= 0 || ahead > 23 || lateral > 2.35) return
-      const gap = ahead - 5.3
+      const gap = ahead - 1.2 - ((car.length??4.1)+(other.length??4.1))/2
       limit = Math.min(limit, Math.sqrt(Math.max(0, gap * 10)))
     }
     yieldTo(player)
@@ -439,6 +445,9 @@ export function moveTraffic(cars, player, stepTime, time = 0, frame = 0) {
     const step = Math.min(dist, car.v * dt)
     car.x += ux * step
     car.z += uz * step
-    if (step >= dist) car.step = (car.step + 1) % car.path.length
+    if (step >= dist) {
+       car.step = (car.step + 1) % car.path.length
+       if(stop){car.wait=4;car.v=0}
+    }
   }
 }

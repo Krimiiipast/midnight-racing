@@ -1,3 +1,4 @@
+import {lineScenery} from './transit.js'
 import * as T from 'three'
 import {
   highway,
@@ -50,6 +51,7 @@ export function outskirts({
     white = 0xeedbc1,
     brick = 0xad5443
   const neon = (...args) => add(block, bright, ...args)
+  lineScenery({box,detail,label,neon})
   function solid(color, x, y, z, w, h, d) {
     box(color, x, y, z, w, h, d)
     world.add(x, z, w, d, true)

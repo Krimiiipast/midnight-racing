@@ -96,7 +96,7 @@ export function sound() {
     ramp(intake.gain, (sport ? 0.091 : 0.028) * (rev + 0.3 * gas))
     ramp(city, rural ? 0.018 : 0.13, 0.7)
     ramp(wind, rural ? 0.11 + 0.025 * Math.sin(now * 0.92) : 0.02, 0.7)
-    ramp(rainfall, rain ? 0.072 : 0, 0.35)
+    ramp(rainfall, Number(rain||0)*.09, 0.35)
     ramp(motor.node.frequency, hz, 0.041)
     ramp(pulse.node.frequency, hz * (p.spec.power > 300 ? 2.01 : 1.51))
     ramp(exhaust.node.frequency, hz * 0.502)
@@ -138,7 +138,7 @@ export function sound() {
       const { a, x, z, d } = nearby[i]
       const radial = ((p.v * s - a.v * Math.sin(a.yaw)) * x + (a.v * Math.cos(a.yaw) - p.v * c) * z) / d
       ramp(pan, clamp((x * c + z * s) / d, -1, 1))
-      ramp(node.frequency, (66 + a.v * 3.5) * clamp(340 / (340 - radial), 0.73, 1.36))
+      ramp(node.frequency, (({tram:195,trolley:244,bus:42,minibus:63,truck:38}[a.type]??66) + a.v * (a.type==='trolley'?12:3.5)) * clamp(340 / (340 - radial), 0.73, 1.36))
       ramp(gain, 0.24 / (1 + (d / 10) ** 2))
     })
   }
