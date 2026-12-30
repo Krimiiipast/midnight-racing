@@ -268,6 +268,7 @@ $('#play').onclick = async () => {
       $('#weather').value,
     )
     if (!paused) {
+      if(findCar(selectedId).local)await (await import('./car.js')).prepareCar(findCar(selectedId))
       game.restart(findCar(selectedId))
       audio?.start()
     }

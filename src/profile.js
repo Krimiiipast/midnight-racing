@@ -1,4 +1,4 @@
-import { fleet } from './fleet.js'
+import { catalog,fleet } from './fleet.js'
 const key = 'mr-career-v4'
 export const series = [
   ['Городской кубок', ['sprint0', 'sprint1', 'sprint2'], 5500],
@@ -11,6 +11,7 @@ export const level = (p) => 1 + Math.floor(p.rep / 300)
 export const money = (n) => new Intl.NumberFormat('ru-RU').format(n) + ' ₽'
 export const starters = ['coupe', 'sedan', 'hatch']
 export const carPrices = {
+  ...Object.fromEntries(catalog.filter(c=>c.local).map(c=>[c.id,c.price])),
   sport: 3700,
   tourer: 4200,
   mini: 3500,
@@ -61,7 +62,7 @@ export function profile(data = {}) {
   for (const name of ['seconds', 'meters', 'wins', 'races', 'duels', 'income', 'record'])
     stats[name] = value(data.stats?.[name])
   const builds = {}
-  for (const car of fleet) {
+  for (const car of catalog) {
     const raw = data.builds?.[car.id]
     if (raw && typeof raw === 'object')
       builds[car.id] = Object.fromEntries(
@@ -75,19 +76,19 @@ export function profile(data = {}) {
     cash: Math.floor(value(data.cash, 1800)),
     rep: Math.floor(value(data.rep)),
     stats,
-    owned: [...new Set([...starters, ...list('owned').filter((id) => fleet.some((c) => c.id === id))])],
+    owned: [...new Set([...starters, ...list('owned').filter((id) => catalog.some((c) => c.id === id))])],
     purchases: list('purchases'),
     claimed: list('claimed'),
     discoveries: list('discoveries'),
     tokens: list('tokens'),
     visited: list('visited'),
-    damage: Object.fromEntries(fleet.map((c) => [c.id, Math.min(1, value(data.damage?.[c.id]))])),
+    damage: Object.fromEntries(catalog.map((c) => [c.id, Math.min(1, value(data.damage?.[c.id]))])),
     wins: list('wins'),
     found: list('found'),
     done: list('done'),
     achievements: list('achievements'),
     builds,
-    selected: fleet.some((c) => c.id === data.selected) ? data.selected : 'coupe',
+    selected: catalog.some((c) => c.id === data.selected) ? data.selected : 'coupe',
   }
 }
 export const earned = (p, id) => !id || challenges[id][2](p) >= challenges[id][1]

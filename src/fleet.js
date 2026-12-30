@@ -224,3 +224,16 @@ export function sprint(spec) {
   }
   return t.toFixed(1)
 }
+
+// Extra cars are registered only when their local GLB is installed.
+export const extras=[
+ ['nsx','Honda NSX 1990','Спорткар',0xb71425,1370,274,270,6.42,11.8,11.7,2.38,4.43,1.17,'first',5600],
+ ['mustang','Ford Mustang 1965','Маслкар',0x21507d,1430,271,211,5.46,9.98,7.88,1.96,4.61,1.43,'rival',6800],
+ ['supra','Toyota Supra A80','Японское купе',0xec7d26,1510,330,274,6.98,11.32,9.66,2.22,4.51,1.23,'series',9100],
+ ['alfa155','Alfa Romeo 155 V6 TI','Туринг',0xd91825,1060,420,290,8.35,13.4,12.85,2.67,4.45,1.35,'veteran',14200],
+ ['giulia','Alfa Romeo Giulia GTAm','Спортседан',0x396454,1580,540,307,8.92,13.52,12.2,2.31,4.67,1.41,'pro',16500]
+].map(([id,name,type,color,mass,power,top,launch,braking,grip,turn,length,height,unlock,price])=>({id,name,type,color,mass,power,top,launch,braking,grip,turn,length,height,unlock,price,local:true}))
+export const catalog=[...fleet,...extras]
+let installed=[]
+try{installed=JSON.parse(localStorage.getItem('carbon-models')||'[]')}catch{}
+for(const c of extras)if(globalThis.carbonPack?.[c.id]||Array.isArray(installed)&&installed.includes(c.id))fleet.push(c)

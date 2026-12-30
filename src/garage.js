@@ -20,7 +20,7 @@ import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { fleet, sprint } from './fleet.js'
-import { factoryCar } from './car.js'
+import { factoryCar,prepareCar } from './car.js'
 import { spawn } from './drive.js'
 import { paint } from './textures.js'
 
@@ -184,6 +184,7 @@ export function showroom(onChoose) {
     const sheet = document.createElement('div')
     panel.append(tabs, sheet)
     for (const [name, keys] of Object.entries(categories)) {
+      if(workshop.player.spec.local&&['Кузов','Колёса'].includes(name))continue
       const tab = document.createElement('button')
       tab.textContent = name
       tab.onclick = () => {
@@ -194,6 +195,7 @@ export function showroom(onChoose) {
     }
     for (const [key, [title, ...list]] of Object.entries(parts)) {
       const label = document.createElement('label')
+      if(workshop.player.spec.local&&['wing','front','rear','skirts','wheels'].includes(key))continue
       label.textContent = title
       label.dataset.key = key
       const select = document.createElement('select')
@@ -248,10 +250,17 @@ export function showroom(onChoose) {
     tabs.firstChild.click()
     updateQuote()
   }
-  function show(n) {
+  let revision=0
+  async function show(n) {
+    const request=++revision
     index = (n + fleet.length) % fleet.length
     const car = tuned(fleet[index], buildFor(career, fleet[index].id))
     if (model) scene.remove(model.root)
+    if(car.local){
+      $('#choose').disabled=true;$('#modelName').textContent='Загрузка…'
+      try{await prepareCar(car)}catch(e){if(request===revision)$('#modelName').textContent='Проверьте GLB';console.error(e);return}
+      if(request!==revision||$('#garage').hidden)return
+    }
     model = factoryCar(car)
     draft = buildFor(career, car.id)
     model.customize(draft)

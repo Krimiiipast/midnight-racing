@@ -51,14 +51,21 @@ function shell(parent, mat, stations, base) {
     idx = []
   const uv = []
   let count = 0
+  // Centripetal splines soften the shoulders while preserving the original silhouettes.
+  const contour=new T.CatmullRomCurve3(stations.map(([z,w,y])=>new T.Vector3(z,w,y)))
+  const shoulder=new T.CatmullRomCurve3(stations.map(([z,w,,h])=>new T.Vector3(z,w,h)))
+  stations=Array.from({length:3*(stations.length-1)+1},(_,i)=>{
+    const t=i/(3*(stations.length-1)),p=contour.getPoint(t)
+    return [p.x,p.y,p.z,shoulder.getPoint(t).z]
+  })
   stations.forEach(([z, w, y, edge], i) => {
     const row = [
       [0, y],
-      [0.68 * w, y - 0.012],
+      [0.41*w,y-.004],[0.68 * w, y - 0.012],[.8*w,y-.018],
       [0.89 * w, y - 0.036],
       [0.974 * w, edge + 0.042],
       [w, edge],
-      [w, base + 0.1],
+      [w*1.004,edge*.76+base*.24],[w*.984,edge*.36+base*.64],[w*.973, base + 0.1],
       [0.93 * w, base],
       [0, base],
     ]
@@ -104,6 +111,11 @@ function tire(style) {
   cylinder(0.253, 0.304, black, 0)
   cylinder(0.078, 0.34, rim, 0)
   for (const side of [-1, 1]) {
+    for(let i=0;i<5;i++){
+      const a=i*Math.PI*.4
+      part(wheel,new T.CylinderGeometry(.011,.011,.015,6),black,side*.174,.052*Math.cos(a),.052*Math.sin(a)).rotation.z=Math.PI/2
+    }
+    cylinder(.22,.012,metal(0x777a7b,.7,.42),side*.154)
     const spokes = [8, 5, 16][style]
     for (let i = 0; i < spokes; i++) {
       const a = (i * Math.PI * 2) / spokes
@@ -138,7 +150,16 @@ function lacquer() {
   }))
 }
 const models = new Map()
+const pending=new Map()
+export async function prepareCar(spec){
+ if(!spec.local||models.has(spec.id))return
+ if(!pending.has(spec.id)){
+   pending.set(spec.id,import('./imported-car.js').then(m=>m.importedCar(spec)).then(car=>models.set(spec.id,car)).finally(()=>pending.delete(spec.id)))
+ }
+ await pending.get(spec.id)
+}
 export function factoryCar(spec) {
+ if(spec.local&&!models.has(spec.id))throw Error('Модель ещё не загружена')
   if (!models.has(spec.id)) models.set(spec.id, buildCar(spec))
   return models.get(spec.id)
 }
@@ -163,7 +184,7 @@ export function buildCar(spec) {
     body = new T.Group()
   root.scale.set(pony ? 1.035 : phantom ? 1.057 : hatch ? 0.9 : sport ? 1 : 0.945, 1, spec.length / 4.6)
   root.add(body)
-  const paintwork = metal(spec.color, 0.47, 0.235)
+  const paintwork = new T.MeshPhysicalMaterial({color:spec.color,metalness:.56,roughness:.27,clearcoat:.76,clearcoatRoughness:.18})
   paintwork.map = lacquer()
   paintwork.roughnessMap = paintwork.map
   paintwork.envMapIntensity = 1.38
@@ -363,6 +384,15 @@ export function buildCar(spec) {
         ).rotation.x = Math.PI / 2
       b(rim, 0.58, 0.286, 2.31, 0.78, 0.073, 0.102, 0.016)
     }
+    strut(black,[.54,nose+.117,-2.05],[.6,belt-.018,-1.27],.012)
+    strut(rim,[.873,belt+.015,-1.246],[top+.032,high-.065,front],.015)
+    strut(black,[.99,belt-.116,-1.02],[.968,belt-.1,.02],.014)
+    strut(black,[.968,belt-.1,.02],[1.008,belt-.11,1.026],.014)
+    for(let j=0;j<7;j++)b(black,.12+j*.077,.217,2.322,.023,.093,.149,.007)
+    b(lamps,.24,belt-.069,2.32,.46,.017,.024)
+    b(black,.69,nose-.227,-2.315,.46,.032,.075,.009)
+    b(headlights,.759,.344,-2.342,.169,.026,.037,.008)
+    for(let j=0;j<3;j++)b(rim,.36+j*.09,belt-.015,-1.106,.037,.021,.34)
     if (estate) strut(rim, [0.61, high + 0.075, front], [0.61, high + 0.075, back], 0.057)
     if (mini) b(black, 0.31, nose + 0.142, -1.92, 0.17, 0.028, 0.34).rotation.x = -0.14
     if (arrow) for (let k = 0; k < 4; k++) b(black, 0.61, belt + 0.06, 1.49 + k * 0.12, 0.43, 0.028, 0.077)
