@@ -1048,3 +1048,6 @@ strong {
 #choose:disabled{color:#08121f}
 #modelName{font-size:clamp(16px,2.35vw,41px)}
 @media(min-aspect-ratio:1/1){#catalog{left:3.5%;width:30%}}
+#areaInfo{padding:.52em 2em;text-align:center;color:#ace4eb;background:#142332}
+.legend a{font-size:.77em;color:#9badbe}
+@media(max-height:520px){.mapbar,.legend,#mapInfo,#areaInfo{padding:.32em;font-size:11px}}

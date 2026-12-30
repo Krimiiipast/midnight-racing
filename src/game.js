@@ -1,3 +1,4 @@
+import {zoneAt,streets} from './navigation.js'
 import { terrain } from './terrain.js'
 import { elevation, alignSlope, inCore } from './roads.js'
 import * as T from 'three'
@@ -250,7 +251,10 @@ export async function createGame(onShop) {
       $('#wallet').textContent=money(career.cash)+'　·　Ур. '+level(career)+'　'+career.rep%300+'/300 REP'
       $('#fix').hidden = player.damage < 0.005||events.active
       $('#fix').textContent = 'Повреждения ' + Math.round(player.damage * 100) + '%  ·  F  Ремонт '+money(repairCost(career,player.spec.id))
-      area.textContent = district(player.x, player.z)
+      const districtName=zoneAt(player)
+      if(!career.visited.includes(districtName)){career.visited.push(districtName);save()}
+      const avenue=streets.find(([,x,z,a])=>Math.abs((player.x-x)*Math.sin(a)-(player.z-z)*Math.cos(a))<10&&Math.hypot(player.x-x,player.z-z)<202)
+      area.textContent=avenue?avenue[0]:districtName
       chart.small(events.active ? [] : traffic)
       hudTime = 0.045
     }
@@ -259,7 +263,7 @@ export async function createGame(onShop) {
   return {
     configure,
     tick,
-    showMap: chart.fit,
+    showMap: chart.fit, waypoint:chart.target,
     player,
     events,
     zoom: followCam.zoom,

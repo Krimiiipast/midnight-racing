@@ -1,3 +1,4 @@
+import {directions,zoneAt,zones,streets,distance,inMap} from './navigation.js'
 import { roads, places, workshops, river, circles, lots, border } from './roads.js'
 import { roadsX, roadsZ, width, clamp } from './drive.js'
 import { earned, condition } from './profile.js'
@@ -17,20 +18,23 @@ function path(c, points, w, color) {
 }
 function base(world) {
   const canvas = document.createElement('canvas')
-  canvas.width = border.x * 2
-  canvas.height = border.z * 2
+  canvas.width = (border.x+border.east)/2
+  canvas.height = (border.z+border.south)/2
   const c = canvas.getContext('2d')
-  c.translate(border.x, border.z)
+  c.scale(.5,.5);c.translate(border.x, border.z)
   c.fillStyle = '#192c30'
-  c.fillRect(-border.x, -border.z, canvas.width, canvas.height)
+  for(const [i,[name,x,z,a,b]] of zones.entries()){
+    c.fillStyle=['#192e33','#1f323b','#24343b','#203136'][i%4]
+    c.fillRect(x,z,a-x,b-z)
+  }
   c.fillStyle = '#111c29'
-  c.fillRect(-576, -576, 1152, 1152)
+  c.fillStyle='#06132245'; c.fillRect(-576, -576, 1152, 1152)
   c.fillStyle = '#344349'
   for (const { x, z, w, d } of world.buildings) c.fillRect(x - w, z - d, w * 2, d * 2)
   c.lineJoin = c.lineCap = 'round'
   path(
     c,
-    Array.from({ length: 151 }, (_, i) => [river(i * 20 - 1500), i * 20 - 1500]),
+    Array.from({ length: 315 }, (_, i) => [river(i * 20 - 1500), i * 20 - 1500]),
     123,
     '#184c68',
   )
@@ -95,7 +99,29 @@ export function atlas(world, p, events) {
     cz = 0,
     drag,
     mark,
-    hover
+    hover,zone,route,previous
+  function navigate(){
+    if(!mark){route=null;return}
+    if(!route||route.to!==mark||distance(previous,p)>10){
+      route=directions(p,mark)
+      if(route)route.to=mark
+      previous={x:p.x,z:p.z}
+    }
+  }
+  function areaText(){
+    const area=zone??zoneAt(p)
+    const all=events.available.filter(e=>zoneAt(e)===area)
+    const open=all.filter(e=>earned(profile,e.unlock))
+    const finished=all.filter(e=>profile.done.includes(e.id)).length
+    const tasks=all.length+1,done=finished+Number(profile.visited.includes(area))
+    return area+' · '+Math.round(done/tasks*100)+'%  /  Гонки '+open.filter(e=>e.race).length+'　Задания '+open.filter(e=>!e.race).length+'　Пройдено '+finished+'/'+all.length
+  }
+  function caption(c,x,z,text,angle,color,size){
+   c.save();c.translate(x,z);c.rotate(angle)
+   c.textAlign='center';c.font='bold '+size/zoom+'px sans-serif'
+   c.strokeStyle='#09131f';c.lineWidth=3/zoom;c.strokeText(text,0,0)
+   c.fillStyle=color;c.fillText(text,0,0);c.restore()
+  }
   function markers() {
     return [
       ...places.map((l) => ({ ...l, color: '#a6c4df', icon: profile.found.includes(l.name) ? '✓' : '◆' })),
@@ -120,19 +146,22 @@ export function atlas(world, p, events) {
     if (c === mini) {
       const x = Math.floor(p.x) - 272,
         z = Math.floor(p.z) - 272
-      c.drawImage(background, x + border.x, z + border.z, 544, 544, x, z, 544, 544)
-    } else c.drawImage(background, -border.x, -border.z)
-    if (mark) {
-      c.setLineDash([6 / scale, 5 / scale])
-      path(
-        c,
-        [
-          [p.x, p.z],
-          [mark.x, mark.z],
-        ],
-        2 / scale,
-        pink,
-      )
+      c.drawImage(background,(x+border.x)/2,(z+border.z)/2,272,272,x,z,544,544)
+    }else{
+      c.drawImage(background,-border.x,-border.z,background.width*2,background.height*2)
+      for(const [name,x,z,a,b] of zones){
+        if(zone===name){c.fillStyle='#87dbff22';c.fillRect(x,z,a-x,b-z)}
+        c.strokeStyle='#8fd5ea66';c.lineWidth=.85/zoom
+        c.setLineDash([6/zoom,5/zoom]);c.strokeRect(x,z,a-x,b-z);c.setLineDash([])
+        if(zoom>.32||(a-x)*zoom>98||name==='Пригорское')caption(c,(x+a)/2,z+(b-z)*.32,name.toUpperCase(),0,'#a4ced2',zoom>.24?13:10)
+      }
+      for(const [name,x,z,a] of streets)if(zoom>.46||z>1450)caption(c,x,z,name,a,'#f1e2bd',11)
+    }
+    navigate()
+    if(route&&!events.active){
+      path(c,route.path,(c===mini?8:4)/scale,pink)
+      c.setLineDash([4/scale,4/scale])
+      path(c,[route.path.at(-1),[mark.x,mark.z]],2/scale,pink)
       c.setLineDash([])
     }
     if (events.active) {
@@ -159,7 +188,7 @@ export function atlas(world, p, events) {
     if (!events.active)
       for (const m of markers())
         if (Math.hypot(m.x - p.x, m.z - p.z) < 180) dot(c, m.x, m.z, 19, m.color, m.icon, p.yaw)
-    for (const t of [mark, events.active && events.target])
+    for (const t of [!events.active&&mark, events.active && events.target])
       if (t) {
         const x = t.x - p.x,
           z = t.z - p.z,
@@ -169,7 +198,7 @@ export function atlas(world, p, events) {
     c.restore()
     arrow(c, 192, 192, 0, 21)
     if (mark && Math.hypot(p.x - mark.x, p.z - mark.z) < 12) mark = null
-    $('#waypoint').textContent = mark ? '◆ ' + Math.round(Math.hypot(mark.x - p.x, mark.z - p.z)) + ' м' : ''
+    $('#waypoint').textContent = mark&&!events.active&&route ? 'GPS　' + Math.round(route.length) + ' м' : ''
   }
   function full() {
     const w = (canvas.width = canvas.clientWidth),
@@ -192,10 +221,11 @@ export function atlas(world, p, events) {
     }
     if (mark) dot(c, mark.x, mark.z, 11 / zoom, pink, '◆')
     arrow(c, p.x, p.z, p.yaw, 12 / zoom)
+    $('#areaInfo').textContent=areaText()
     $('#mapInfo').textContent =
       hover?.name ??
       (mark
-        ? 'До отметки ' + Math.round(Math.hypot(mark.x - p.x, mark.z - p.z)) + ' м'
+        ? 'До отметки ' + Math.round(route?.length??0) + ' м'
         : 'ЛКМ · поставить метку　 ПКМ · убрать　 Колесо · масштаб')
     $('#statistics').textContent =
       'Побед ' +
@@ -207,8 +237,8 @@ export function atlas(world, p, events) {
       '/4'
   }
   function fit() {
-    cx = cz = 0
-    zoom = Math.min(canvas.clientWidth / 3500, canvas.clientHeight / 3020)
+    cx = 445;cz=1630;zone=null
+    zoom = Math.min(canvas.clientWidth / 4450, canvas.clientHeight / 6390)
     hover = null
     full()
   }
@@ -217,7 +247,7 @@ export function atlas(world, p, events) {
   }
   function scale(k, e) {
     const a = e && local(e)
-    zoom = clamp(zoom * k, 0.07, 3)
+    zoom = clamp(zoom * k, 0.035, 3)
     if (a) {
       const b = local(e)
       cx += a.x - b.x
@@ -245,14 +275,15 @@ export function atlas(world, p, events) {
   }
   canvas.onpointermove = (e) => {
     if (drag) {
-      cx = clamp(drag.cx - (e.clientX - drag.x) / zoom, -border.x, border.x)
-      cz = clamp(drag.cz - (e.clientY - drag.y) / zoom, -border.z, border.z)
+      cx = clamp(drag.cx - (e.clientX - drag.x) / zoom, -border.x, border.east)
+      cz = clamp(drag.cz - (e.clientY - drag.y) / zoom, -border.z, border.south)
       hover = null
       full()
     } else {
       const a = local(e)
       const hit = markers().find((m) => Math.hypot(a.x - m.x, a.z - m.z) * zoom < 14)
-      if (hit?.name !== hover?.name) {
+      if (hit?.name !== hover?.name||zone!==zoneAt(a)) {
+        zone=zoneAt(a)
         hover = hit
         full()
       }
@@ -262,7 +293,7 @@ export function atlas(world, p, events) {
     if (drag && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) {
       const a = local(e)
       hover = markers().find((m) => Math.hypot(a.x - m.x, a.z - m.z) * zoom < 13)
-      if (Math.abs(a.x) <= border.x && Math.abs(a.z) <= border.z) mark = hover ?? a
+      if (inMap(a.x,a.z)) mark = hover ?? a
       full()
     }
     drag = null
@@ -277,5 +308,5 @@ export function atlas(world, p, events) {
   window.addEventListener('resize', () => {
     if (!$('#atlas').hidden) full()
   })
-  return { small, fit }
+  return { small,fit, target(spot){mark=spot;route=null} }
 }
