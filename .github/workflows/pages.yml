@@ -61,6 +61,19 @@ jobs:
           npm run build
           mv dist ../dist/v0.4
           test -s ../dist/v0.4/index.html
+      - name: Check out the published 0.5 release
+        uses: actions/checkout@v6
+        with:
+          ref: 08cd5e72d55ace4ddb28271e69b79a865268ddef
+          path: release-05
+          persist-credentials: false
+      - name: Keep version 0.5 available under /v0.5/
+        working-directory: release-05
+        run: |
+          npm ci
+          npm run build
+          mv dist ../dist/v0.5
+          test -s ../dist/v0.5/index.html
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
