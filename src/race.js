@@ -418,7 +418,7 @@ export function clock(seconds) {
   const t = Math.round(seconds * 100)
   return Math.floor(t / 6000) + ':' + ((t % 6000) / 100).toFixed(2).padStart(5, '0')
 }
-import { workshops, secrets, badges, barn } from './roads.js'
+import { services, secrets, badges, barn } from './roads.js'
 import { award, earned, profile, parts, pay, money } from './profile.js'
 import { fleet } from './fleet.js'
 
@@ -693,7 +693,7 @@ export class Events {
         this.noticeTime = 6
       }
     if (this.ignored && !near(player, this.ignored, 16)) this.ignored = null
-    this.shop = workshops.find((s) => s !== this.ignored && near(player, s))
+    this.shop = services.find((s) => s !== this.ignored && near(player, s))
     this.course = this.available.find((c) => c !== this.ignored && near(player, c))
     this.phase = this.shop ? 'shop' : this.course ? 'offer' : 'free'
   }

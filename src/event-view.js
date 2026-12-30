@@ -1,5 +1,5 @@
 import { earned, condition, prize, money, profile, buildFor } from './profile.js'
-import { alignSlope, elevation, workshops, badges, barn } from './roads.js'
+import { alignSlope, elevation, services, badges, barn } from './roads.js'
 import * as T from 'three'
 import { clock, entrants } from './race.js'
 import { fleet } from './fleet.js'
@@ -65,7 +65,7 @@ export function raceView(scene, events, player, followCam, onShop) {
   }
   const accept = () => {
     if (events.phase === 'shop') {
-      onShop?.()
+      onShop?.(events.shop)
       return
     }
     if (events.phase === 'offer') {
@@ -88,7 +88,7 @@ export function raceView(scene, events, player, followCam, onShop) {
       racing = phase === 'running' || phase === 'countdown'
     for (const ring of rings.values()) ring.visible = false
     if (!events.active) {
-      for (const s of workshops) marker(s, 0x52edce)
+      for (const s of services) marker(s, 0x52edce)
       for (const s of events.available)
         marker(s, !earned(events.profile, s.unlock) ? 0x858796 : s.race ? 0xff9635 : 0xca94ff)
     }
@@ -97,7 +97,7 @@ export function raceView(scene, events, player, followCam, onShop) {
     $('#notice').textContent = events.notice
     if (phase === 'shop') {
       $('#join').disabled = false
-      $('#join').textContent = 'Нажмите E, чтобы войти в мастерскую'
+      $('#join').textContent = 'E　·　'+events.shop.name
     }
     $('#raceInfo').hidden = !racing
     $('#count').hidden = phase !== 'countdown'

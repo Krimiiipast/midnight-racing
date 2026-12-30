@@ -1,5 +1,5 @@
 import { directions, zoneAt, zones, streets, distance, inMap } from './navigation.js'
-import { roads, places, workshops, river, circles, lots, border } from './roads.js'
+import { roads, places, services, river, circles, lots, border } from './roads.js'
 import { roadsX, roadsZ, width, clamp } from './drive.js'
 import { earned, condition } from './profile.js'
 
@@ -152,7 +152,7 @@ export function atlas(world, p, events) {
   function markers() {
     return [
       ...places.map((l) => ({ ...l, color: '#a6c4df', icon: profile.found.includes(l.name) ? '✓' : '◆' })),
-      ...workshops.map((l) => ({ ...l, color: cyan, icon: 'С' })),
+      ...services.map((l) => ({ ...l, color:l.kind==='fuel'?amber:cyan, icon: l.kind==='fuel'?'А':l.kind==='wash'?'М':'С' })),
       ...events.available.map((c) => {
         const locked = !earned(profile, c.unlock)
         const done = profile.done.includes(c.id)

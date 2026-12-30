@@ -28,6 +28,13 @@ export const workshops = [
   { x: 1140, z: 190, name: 'Гараж за рекой', site: [1162, 190] },
   { x: -1009, z: 733, name: 'Западный сервис', site: [-998, 733] },
 ]
+export const stations=[
+ {x:192,z:215,name:'АЗС · Крупской'},
+ {x:1510,z:2790,name:'АЗС · Рославльское шоссе'},
+ {x:1140,z:190-38,name:'АЗС · Заречье'}
+].map(s=>({...s,kind:'fuel'}))
+export const washes=[[1510,2790],[192,215],[2000,4110]].map(([x,z])=>({x:x-25,z:z+20,kind:'wash',name:'Автомойка'}))
+export const services=[...workshops,...stations,...washes]
 export const lots = [
   { x: 2000, z: 4110, w: 95, d: 84, name: 'Пригорское' },
   { x: 1510, z: 2790, w: 90, d: 76, name: 'АЗС · Рославльское шоссе' },

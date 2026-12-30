@@ -5,7 +5,7 @@ import {
   bridges,
   river,
   circles,
-  workshops,
+  stations,washes,workshops,
   lots,
   secrets,
   elevation,
@@ -118,11 +118,33 @@ export function outskirts({
   for (const {
     site: [x, z],
   } of workshops) {
-    if (x !== 18) solid(steel, x + 8, 3, z, 16, 6, 23)
-    solid(0x252b37, x, 2.4, z, 1.2, 4.8, 11)
-    for (let k = 0; k < 11; k++) detail(0x71777a, x - 0.62, 0.28 + k * 0.34, z, 0.15, 0.29, 7.8)
-    for (const s of [-1, 1]) neon(0x54f6d2, x - 0.8, 2, z + s * 4.2, 0.23, 4, 0.22)
-    label('СЕРВИС', '#08755f', x - 0.75, 4.85, z, 9, -Math.PI / 2)
+    const floor=.14
+    solid(steel,x+13,3,z,.7,6,16)
+    box(steel,x+6,5.75,z,14,.62,16)
+    box(0x454e56,x+6,floor,z,14,.06,16)
+    for(const k of [-1,1]){
+      solid(0x313442,x+6,2.7,z+k*7.7,14,5.4,.62)
+      neon(0x54f6d2,x-.8,2.45,z+k*7.5,.18,4.9,.26)
+      neon(0xfaf8da,x+6,5.34,z+k*3,10,.12,.32)
+      for(let j=1;j<=4;j++)neon(0xf4c475,x+j*2.7,3.54,z+k*7.7,2.18,1.63,.69)
+    }
+    solid(steel,x+1,2.8,z,.5,5.6,.6)
+    for(let k=0;k<12;k++)detail(0x7d8893,x-.67,.38+k*.4,z-3.8,.12,.36,7.3)
+    for(let i=0;i<5;i++)detail(brick,x+10,.38+i*.26,z+6.6,3,.23,1)
+    for(const k of [-1,1])box(0x3371b7,x+7,1.77,z+3.7+k*1.6,.51,3.3,.51)
+    solid(0xd14122,x+7,1.43,z+3.7,4.45,.75,1.94)
+    box(0x21384a,x+7,2,z+3.7,2.35,.61,1.8)
+    for(const k of [-1,1])for(const j of [-1,1])detail(0x15181c,x+7+k*1.54,1.2,z+3.7+j*.95,.68,.67,.23)
+    label('СЕРВИС', '#08755f', x - 1.1, 5.38, z, 9, -Math.PI / 2)
+  }
+  for(const {x,z} of washes){
+    box(steel,x,4.3,z,7,.35,12)
+    for(const k of [-1,1]){
+      solid(0x2883a3,x+3.3*k,2,z,.33,4,12)
+      neon(0x65ffff,x+k*3,3.9,z,.14,.12,12)
+      pole(0x175999,x+k*2.12,1.85,z,1.24,3.6,1.24)
+    }
+    for(const side of [-6,6])label('МОЙКА','#15699e',x,4.34,z+side,6.6)
   }
   for (const l of lots.filter((l) => l.w > 100)) {
     const x = l.x + (l.z === 968 ? -20 : 0),
@@ -198,13 +220,14 @@ export function outskirts({
   }
   for (const l of lots) {
     for (let j = 0; j < 6; j++) park(l.x - 15 - j * 3.4, l.z - 13.2)
-    if (![2790, 2290, 3790].includes(l.z)) continue
+  }
+  for(const l of [...stations,...lots.filter(l=>[2290,3790].includes(l.z))]){
     const x = l.x + 28,
       z = l.z
     solid(0xa6a7a5, x, 2.1, z, 13, 4.2, 25)
     box(steel, x - 6.55, 2, z, 0.2, 3.8, 24)
     for (let dz = -10; dz <= 10; dz += 4) detail(white, x - 6.7, 2, z + dz, 0.26, 3.8, 0.18)
-    const fuel = z === 2790
+    const fuel=l.kind==='fuel'
     label(
       fuel ? 'АЗС   95   92' : 'ПРОДУКТЫ',
       fuel ? '#10508b' : '#276f41',

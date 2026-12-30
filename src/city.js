@@ -485,6 +485,11 @@ export function buildCity(scene, trees, sky) {
         box(0xb0a99b, x + side * (w / 2 - 0.15), 0.065, z, 0.3, 0.13, d)
         box(0xb0a99b, x, 0.065, z + side * (d / 2 - 0.15), w, 0.13, 0.3)
       }
+      if(i===5&&j===5){
+        box(0x454954,x,.1,z,w-6,.03,d-6)
+        for(let k=0;k<8;k++)detail(cream,x-45+k*3,.12,z-19,.1,.02,6)
+        continue
+      }
       const center = i === 4 && j === 3
       if (center || i === 1 || ((i * 3 + j) % 9 === 4 && j !== 4)) {
         box(0x777337, x, 0.1, z, w - 13, 0.045, d - 13)
@@ -513,6 +518,7 @@ export function buildCity(scene, trees, sky) {
       for (const side of [-1, 1]) {
         const bx = x + side * (w / 2 - 16)
         for (const k of [-1, 1]) {
+          if(i===4&&j===4&&side===-1&&k===-1)continue
           house(bx, z + k * d * 0.25, 16, d * 0.5 - 15, floors(), palette, side)
         }
         if (w > 93) house(x, z + side * (d / 2 - 15), w - 61, 14, floors(), palette, 0)

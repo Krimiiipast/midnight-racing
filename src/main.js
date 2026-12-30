@@ -197,6 +197,39 @@ $('#owned').onclick=()=>openGarage(false,true)
 $('#mapPause').onclick=()=>{mode='drive';menu.hidden=true;toggleMap()}
 $('#controls').onclick=()=>{$('#settings').click();$('#bindings').scrollIntoView()}
 $('#cars').onclick = () => openGarage(false)
+function service(shop){
+ if(!shop.kind)return openGarage(true)
+ if(mode!=='drive')return
+ cancelAnimationFrame(animation)
+ keys.clear();hud.hidden=true;paused=true
+ const close=()=>{menu.hidden=$('#panel').hidden=true;resume()}
+ const body=panel(shop.name,close)
+ preferences()
+ const wash=shop.kind==='wash',id=game.player.spec.id
+ const amount=wash?career.dirt[id]:1-career.fuel[id]
+ const price=wash?90:Math.ceil(amount*640)
+ body.innerHTML='<p></p><button id="payService"></button>'
+ body.firstChild.textContent=findCar(id).name+'　·　'+(wash?'Грязь '+Math.round(amount*100)+'%':'Бак '+Math.round((1-amount)*100)+'%')+'　·　'+career.cash+' ₽'
+ const pay=$('#payService')
+ pay.disabled=amount<=0||price>career.cash
+ pay.textContent=amount<=0?(wash?'Машина чистая':'Полный бак'):(wash?'Вымыть':'Заправить')+' · '+price+' ₽'
+ pay.onclick=()=>{
+  career.cash-=price
+  if(wash){game.player.washing=1.6;career.dirt[id]=0}
+  else career.fuel[id]=1
+  save();close()
+ }
+ if(!wash){
+  const b=document.createElement('button')
+  b.textContent='Сменить автомобиль'
+  b.onclick=()=>{$('#panel').hidden=true;mode='menu';openGarage(false,true)}
+  body.append(b)
+ }
+}
+$('#switchCar').onclick=()=>{
+ game.applyBuild(false)
+ paused=true;mode='menu';openGarage(false,true)
+}
 async function openGarage(workshop,ownedOnly=false) {
   if (workshop) {
     if (mode !== 'drive') return
@@ -222,6 +255,7 @@ async function openGarage(workshop,ownedOnly=false) {
       })
     }
     menu.hidden = true
+    $('#switchCar').hidden=!workshop
     garage(selectedId, workshop ? { player: game.player, close: closeWorkshop } : null,ownedOnly)
     mode = workshop ? 'workshop' : 'garage'
   } catch (error) {
@@ -307,7 +341,7 @@ $('#play').onclick = async () => {
     }
     if (!game) {
       const { createGame } = await import('./game.js')
-      game = await createGame(() => openGarage(true))
+      game = await createGame(service)
     }
     game.configure(
       Number(quality.value),

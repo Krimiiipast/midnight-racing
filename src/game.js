@@ -221,7 +221,14 @@ export async function createGame(onShop) {
         career.stats.record = Math.max(career.stats.record, player.kmh)
         const id=player.spec.id
         career.damage[id] = player.damage
-        career.dirt[id]=player.dirt
+        if(player.washing>0){
+          player.dirt*=Math.max(0,1-step/player.washing)
+          player.washing-=step
+        }else career.dirt[id]=player.dirt
+        if(config.consumption&&!events.active){
+          career.fuel[id]=Math.max(0,career.fuel[id]-player.travel/115000)
+          if(!career.fuel[id])player.v=Math.min(player.v,11)
+        }
         if(player.impact>2.5)career.panels[id]=[player.front,player.rear,player.sideDamage]
         if (player.impact > 2.5) save()
       }
@@ -274,7 +281,7 @@ export async function createGame(onShop) {
       $('#charge').style.width = 100 * player.tank + '%'
       meter.style.width = rpm * 100 + '%'
       $('#wallet').textContent =
-        money(career.cash) + '　·　Ур. ' + level(career) + '　' + (career.rep % 300) + '/300 REP'
+        money(career.cash) + '　·　Ур. ' + level(career) + '　' + (career.rep % 300) + '/300 REP'+(config.consumption?' · ⛽ '+Math.round(100*career.fuel[player.spec.id])+'%':'')
       $('#fix').hidden = player.damage < 0.005 || events.active
       $('#fix').textContent =
         'Повреждения ' +
@@ -319,7 +326,7 @@ export async function createGame(onShop) {
     changeView: followCam.change,
     applyBuild(fix) {
       if (fix) repair(player)
-      player.dirt=career.dirt[player.spec.id]
+      player.washing=0;player.dirt=career.dirt[player.spec.id]
       ;[player.front,player.rear,player.sideDamage]=career.panels[player.spec.id]
       const build = buildFor(career, player.spec.id)
       player.spec = tuned(findCar(player.spec.id), build)
