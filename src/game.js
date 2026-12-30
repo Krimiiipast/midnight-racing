@@ -3,13 +3,14 @@ import { elevation, alignSlope, inCore } from './roads.js'
 import * as T from 'three'
 import { Events } from './race.js'
 import { atlas } from './atlas.js'
-import { career, buildFor, save } from './profile.js'
+import { career, buildFor, save, tuned, level,money,repairCost } from './profile.js'
 import { raceView } from './event-view.js'
 import { maple } from './textures.js'
 import { puddles } from './puddles.js'
 import { buildCity } from './city.js'
 import { chase } from './camera.js'
 
+import {findCar} from './fleet.js'
 import { factoryCar, trafficPool } from './car.js'
 import {
   repair,
@@ -102,7 +103,14 @@ export async function createGame(onShop) {
   const events = new Events(Math.random, career, save),
     chart = atlas(world, player, events),
     race = raceView(scene, events, player, followCam, onShop)
-  $('#fix').onclick = () => repair(player)
+  const quickRepair=()=>{
+   const price=repairCost(career,player.spec.id)
+   if(!price||events.active||price>career.cash)return
+   if(!confirm('Отремонтировать машину за '+money(price)+'?'))return
+   career.cash-=price;career.damage[player.spec.id]=0;repair(player);save()
+  }
+  $('#fix').onclick=quickRepair
+  let autosave=0
   const leaves = fallingLeaves(scene)
   let time = 0,
     quality = 1,
@@ -171,6 +179,9 @@ export async function createGame(onShop) {
 
   function tick(dt, input) {
     time += dt
+    career.stats.seconds+=dt
+    autosave+=dt
+    if(autosave>=10){save();autosave=0}
     elapsed += dt
     const step = 1 / 120
     let impact = 0
@@ -189,6 +200,12 @@ export async function createGame(onShop) {
           events.active ? events.rivals.filter((r) => r.finish === null) : traffic,
         )
       else player.impact = 0
+      if(!events.active||events.phase==='running'){
+        career.stats.meters+=player.travel??0
+        career.stats.record=Math.max(career.stats.record,player.kmh)
+        career.damage[player.spec.id]=player.damage
+        if(player.impact>2.5)save()
+      }
       events.advance(player, step)
       impact = Math.max(impact, player.impact)
       elapsed -= step
@@ -229,8 +246,9 @@ export async function createGame(onShop) {
       $('#nitro').hidden = !player.nitro
       $('#charge').style.width = 100 * player.tank + '%'
       meter.style.width = rpm * 100 + '%'
-      $('#fix').hidden = player.damage < 0.005
-      $('#fix').textContent = 'Повреждения ' + Math.round(player.damage * 100) + '%  ·  F  Ремонт'
+      $('#wallet').textContent=money(career.cash)+'　·　Ур. '+level(career)+'　'+career.rep%300+'/300 REP'
+      $('#fix').hidden = player.damage < 0.005||events.active
+      $('#fix').textContent = 'Повреждения ' + Math.round(player.damage * 100) + '%  ·  F  Ремонт '+money(repairCost(career,player.spec.id))
       area.textContent = district(player.x, player.z)
       chart.small(events.active ? [] : traffic)
       hudTime = 0.045
@@ -251,14 +269,13 @@ export async function createGame(onShop) {
     applyBuild(fix) {
       if (fix) repair(player)
       const build = buildFor(career, player.spec.id)
+      player.spec=tuned(findCar(player.spec.id),build)
       car.customize(build)
       scene.add(car.root)
       player.nitro = build.nitro
       car.update(player, 0)
     },
-    repair() {
-      repair(player)
-    },
+    repair:quickRepair,
     reset() {
       if (events.phase === 'countdown' || events.phase === 'results') return
       resetToRoad(player, events.active ? events.rivals.filter((r) => r.finish === null) : traffic)
@@ -269,6 +286,7 @@ export async function createGame(onShop) {
       car = factoryCar(spec)
       scene.add(car.root)
       Object.assign(player, spawn(spec))
+      player.damage=player.front=career.damage[spec.id]??0
       followCam.reset(0)
       this.applyBuild(false)
       events.clear()

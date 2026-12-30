@@ -169,7 +169,8 @@ export function drive(p, input, dt, world, traffic = []) {
   }
   // Sample resolved displacement, including lateral slide. Recovery never contributes.
   const dy = world.height ? world.height(p.x, p.z) - world.height(x, z) : 0
-  const measured = (3.6 * Math.hypot(p.x - x, p.z - z, dy)) / dt
+  p.travel=Math.hypot(p.x-x,p.z-z,dy)
+  const measured=3.6*p.travel/dt
   p.kmh = damp(p.kmh, measured, 15, dt)
   if (measured < 0.1 && p.kmh < 0.5) p.kmh = 0
 }

@@ -210,7 +210,7 @@ export function clock(seconds) {
   return Math.floor(t / 6000) + ':' + ((t % 6000) / 100).toFixed(2).padStart(5, '0')
 }
 import { workshops, secrets } from './roads.js'
-import { award, earned, profile, parts } from './profile.js'
+import { award, earned, profile, parts, pay, money } from './profile.js'
 import { fleet } from './fleet.js'
 
 function rival(p, lane, pace, accel) {
@@ -365,8 +365,14 @@ export class Events {
     const at = from.at + clamp((player.x - from.x) * from.dx + (player.z - from.z) * from.dz, 0, from.length)
     return 1 + this.rivals.filter((r) => r.finish !== null || r.at > at).length
   }
-  grant(id, category) {
-    const keys = award(this.profile, id, category)
+  grant(id, category, event=null) {
+    const p=this.profile, before=p.cash
+    const keys = category?award(p, id, category):[]
+    if(!event){p.cash+=450;p.stats.income+=450;p.rep+=35}
+    const result=pay(p,event,this.difficulty,event?(this.won?1:event.race?this.rank:0):0)
+    keys.push(...result.keys)
+    this.payout=money(p.cash-before)+' · +'+(result.rep+(event?0:35))+' REP'
+    if(result.bonuses.length)this.payout+=' · '+result.bonuses.join(' / ')
     this.persist(this.profile)
     return [
       ...fleet.filter((c) => keys.includes(c.unlock)).map((c) => c.name),
@@ -393,7 +399,7 @@ export class Events {
     for (const spot of secrets)
       if (!this.profile.found.includes(spot.name) && near(player, spot, 21)) {
         const reward = this.grant(spot.name, 'found')
-        this.notice = spot.name + ' · ' + this.profile.found.length + '/4 ' + reward
+        this.notice = spot.name + ' · ' + this.profile.found.length + '/4 · '+this.payout+' '+reward
         this.noticeTime = 6
       }
     if (this.ignored && !near(player, this.ignored, 16)) this.ignored = null
@@ -421,7 +427,7 @@ export class Events {
     }
     this.rank = this.position(player)
     this.won = !expired && this.rank === 1 && (c.id !== 'slide' || this.score >= 80)
-    this.reward = this.won ? this.grant(c.id, c.race ? 'wins' : 'done') : ''
+    this.reward = this.grant(c.id,this.won?(c.race?'wins':'done'):null,c)
     this.phase = 'results'
   }
 }

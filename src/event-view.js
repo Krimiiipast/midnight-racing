@@ -129,7 +129,7 @@ export function raceView(scene, events, player, followCam, onShop) {
     } else if (phase === 'results') {
       $('#raceTitle').textContent = course.name
       $('#rank').textContent = course.race ? events.rank + ' место' : events.won ? 'Успех' : 'Неудача'
-      $('#resultTime').textContent = clock(time)
+      $('#resultTime').textContent = clock(time);$('#payout').textContent=events.payout
       $('#reward').textContent = events.reward
         ? 'Открыто · ' + events.reward
         : events.won

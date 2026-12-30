@@ -36,7 +36,7 @@ try {
   }
 } catch {}
 const initial = findCar(career.selected ?? selectedId)
-selectedId = earned(career, initial.unlock) ? initial.id : 'coupe'
+selectedId = career.owned.includes(initial.id)&&earned(career, initial.unlock) ? initial.id : 'coupe'
 function preferences() {
   $('#audio use').setAttribute('href', muted || !Number(volume.value) ? '#mute' : '#sound')
   $('#audio').setAttribute('aria-pressed', String(!muted))
@@ -88,7 +88,9 @@ function select(n) {
   buttons.forEach((b, i) => b.classList.toggle('selected', i === n))
 }
 buttons.forEach((b, i) => (b.onpointerenter = () => select(i)))
+window.addEventListener('pagehide',()=>save())
 function showMenu(pause) {
+  save()
   cancelAnimationFrame(animation)
   mode = 'menu'
   paused = pause

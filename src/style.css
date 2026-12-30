@@ -1036,3 +1036,5 @@ strong {
 #hud:has(#waypoint:not(:empty)) #hint {
   display: none;
 }
+#wallet{position:absolute;top:calc(4% + 3.2em);left:3%;padding:.4em .8em;color:var(--accent);font-size:.86em;letter-spacing:.04em;background:#0a101cd6}
+#payout{color:#61f3dc;margin:.65em auto}
