@@ -84,6 +84,9 @@ export async function createGame(onShop) {
   renderer.shadowMap.type = T.PCFShadowMap
   const ambient = new T.HemisphereLight(0xdce9ff, 0xa68f7e, 1.65)
   scene.add(sun, sun.target, ambient)
+  // Track the sun shadow only as fast as needed for vehicles at street level.
+  renderer.shadowMap.autoUpdate = false
+  let shadowAge = Infinity
   const { world, chunks, groundMap, forest, signals, streetLight } = buildCity(scene, trees, sky)
   const stream = terrain(scene, groundMap, sky)
   const water = puddles(groundMap)
@@ -130,6 +133,13 @@ export async function createGame(onShop) {
     water.visible = q === 2
     for (const mesh of chunks) if (mesh.material === forest) mesh.castShadow = q === 2
     renderer.shadowMap.enabled = q > 0
+    shadowAge = Infinity
+    const resolution = q === 2 ? 1280 : 1024
+    if (sun.shadow.mapSize.x !== resolution) {
+      sun.shadow.mapSize.set(resolution, resolution)
+      sun.shadow.map?.dispose()
+      sun.shadow.map = null
+    }
     scene.fog.density = [0.011, 0.0075, 0.0058][q]
     camera.far = range + 25
     resize()
@@ -137,16 +147,25 @@ export async function createGame(onShop) {
   window.addEventListener('resize', resize)
   document.body.append(renderer.domElement)
 
+  // The scene graph only contains nearby batches. Static cells never need
+  // a world-matrix update, including when reattached after a long drive.
+  const lastEye = new T.Vector3(Infinity, Infinity, Infinity)
+  let lastRange
   function follow(dt) {
     followCam.update(camera, player, world, dt, events.active ? events.rivals : traffic)
     const { x, z } = player
     sun.target.position.set(Math.round(x), elevation(x, z), Math.round(z))
     sun.position.copy(sun.target.position).add(new T.Vector3(-42, 65, -40))
     stream(player, range, ambient.intensity < 1)
+    if (range === lastRange && lastEye.distanceToSquared(camera.position) < 36) return
+    lastRange = range
+    lastEye.copy(camera.position)
     for (const m of chunks) {
       const sphere = m.boundingSphere
       const visibleRange = Math.min(range, m.userData.range ?? range)
-      m.visible = sphere.center.distanceToSquared(camera.position) < (visibleRange + sphere.radius) ** 2
+      const near = sphere.center.distanceToSquared(camera.position) < (visibleRange + sphere.radius + 4) ** 2
+      if (near && !m.parent) scene.add(m)
+      if (!near && m.parent) scene.remove(m)
     }
   }
 
@@ -177,7 +196,7 @@ export async function createGame(onShop) {
     if (events.phase === 'results') player.boost = false
     race.update()
     signals(trafficTime)
-    displayTraffic(traffic, player, events.active ? 0 : Math.min(220, range), trafficStep * step)
+    displayTraffic(traffic, player, events.active ? 0 : [126, 174, 220][quality], trafficStep * step)
     car.update(player, dt)
     const onRoad =
       roadsX.some((n) => Math.abs(n - player.x) < width(n) / 2) ||
@@ -188,6 +207,11 @@ export async function createGame(onShop) {
       car.root.position.y = damp(Math.min(0.13, previous), onRoad ? 0 : 0.126, 20, dt)
     follow(dt)
     leaves(player, time)
+    shadowAge += dt
+    if (quality > 0 && (shadowAge >= 0.04 || player.kmh > 45 || player.impact > 0)) {
+      renderer.shadowMap.needsUpdate = true
+      shadowAge = 0
+    }
     renderer.render(scene, camera)
     const kmh = Math.round(player.kmh)
     const band = player.spec.top / 6
@@ -249,6 +273,7 @@ export async function createGame(onShop) {
       this.applyBuild(false)
       events.clear()
       events.ignored = null
+      shadowAge = Infinity
       time = elapsed = hudTime = trafficTime = trafficStep = 0
       const fresh = makeTraffic()
       traffic.forEach((car, i) => Object.assign(car, fresh[i]))

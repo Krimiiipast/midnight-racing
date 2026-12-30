@@ -30,7 +30,7 @@ const iron = 0x32353a
 const cream = 0xf0dda9
 
 // Static scenery shares draw calls. Chunk bounds also cull distant instances.
-function batches(scene) {
+function batches() {
   const groups = new Map(),
     dummy = new T.Object3D()
   function add(shape, material, color, x, y, z, w, h, d, ry = 0, rx = 0, rz = 0) {
@@ -64,7 +64,7 @@ function batches(scene) {
       else if (material === details || shape === post || material === bright) mesh.userData.range = 125
       else if (material === markings) mesh.userData.range = 155
       mesh.computeBoundingSphere()
-      scene.add(mesh)
+      mesh.matrixAutoUpdate = mesh.matrixWorldAutoUpdate = false
       chunks.push(mesh)
     }
     groups.clear()
@@ -76,7 +76,7 @@ function batches(scene) {
 export function buildCity(scene, trees, sky) {
   const world = new Obstacles(),
     rand = randomSeed(504)
-  const { add, finish } = batches(scene)
+  const { add, finish } = batches()
   world.alleys = []
   const box = (...args) => add(block, lit, ...args)
   const pole = (...args) => add(post, lit, ...args)

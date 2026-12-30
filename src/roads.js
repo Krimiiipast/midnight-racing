@@ -6,14 +6,15 @@ const smooth = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x))
 export function elevation(x, z) {
   const edge = smooth((Math.max(Math.abs(x), Math.abs(z)) - 580) / 260)
   const valley = smooth((Math.abs(x - river(z)) - 103) / 210)
+  if (!edge || !valley) return 0
   const hills =
     21 +
     14 * Math.sin(x * 0.006 + z * 0.003) +
     10 * Math.cos(z * 0.009 - x * 0.002) +
     6 * Math.sin(x * 0.012) * Math.cos(z * 0.013)
-  if (!edge || !valley) return 0
-  const flat = Math.min(...lots.map((l) => Math.hypot(x - l.x, z - l.z)))
-  return 0.62 * edge * valley * hills * smooth((flat - 98) / 170)
+  let flat = 268 * 268
+  for (const l of lots) flat = Math.min(flat, (x - l.x) ** 2 + (z - l.z) ** 2)
+  return 0.62 * edge * valley * hills * smooth((Math.sqrt(flat) - 98) / 170)
 }
 
 export const circles = [
@@ -23,7 +24,7 @@ export const circles = [
 export const workshops = [
   { x: 4, z: 53, name: 'Центральный бокс', site: [18, 53] },
   { x: 1140, z: 190, name: 'Гараж за рекой', site: [1162, 190] },
-  { x: -1020, z: 760, name: 'Западный сервис', site: [-998, 733] },
+  { x: -1009, z: 733, name: 'Западный сервис', site: [-998, 733] },
 ]
 export const lots = [
   { x: -1060, z: -435, w: 151, d: 116, name: 'ТЦ «Орбита»' },

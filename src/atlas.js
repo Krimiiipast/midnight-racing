@@ -99,7 +99,7 @@ export function atlas(world, p, events) {
   function markers() {
     return [
       ...places.map((l) => ({ ...l, color: '#a6c4df', icon: profile.found.includes(l.name) ? '✓' : '◆' })),
-      ...workshops.map((l) => ({ ...l, color: cyan, icon: '⚒' })),
+      ...workshops.map((l) => ({ ...l, color: cyan, icon: 'С' })),
       ...events.available.map((c) => {
         const locked = !earned(profile, c.unlock)
         const done = profile.done.includes(c.id)
@@ -117,7 +117,11 @@ export function atlas(world, p, events) {
     ]
   }
   function draw(c, scale = zoom) {
-    c.drawImage(background, -border.x, -border.z)
+    if (c === mini) {
+      const x = Math.floor(p.x) - 272,
+        z = Math.floor(p.z) - 272
+      c.drawImage(background, x + border.x, z + border.z, 544, 544, x, z, 544, 544)
+    } else c.drawImage(background, -border.x, -border.z)
     if (mark) {
       c.setLineDash([6 / scale, 5 / scale])
       path(

@@ -21,7 +21,7 @@ function part(parent, geo, mat, x = 0, y = 0, z = 0) {
   return mesh
 }
 function box(parent, mat, x, y, z, w, h, d, r = 0) {
-  const mesh = part(parent, r ? new RoundedBoxGeometry(w, h, d, 2, r) : unit, mat, x, y, z)
+  const mesh = part(parent, r ? new RoundedBoxGeometry(w, h, d, 1, r) : unit, mat, x, y, z)
   if (!r) mesh.scale.set(w, h, d)
   return mesh
 }
@@ -583,7 +583,7 @@ export function trafficPool(scene) {
   return (cars, p, range, lead) => {
     for (const car of cars) {
       const dist = Math.hypot(car.x - p.x, car.z - p.z)
-      const key = dist >= range ? -1 : (car.id % palette.length) + (dist > 68 ? palette.length : 0)
+      const key = dist >= range ? -1 : (car.id % palette.length) + (dist > 52 ? palette.length : 0)
       if (key !== car.lod) {
         if (car.model) {
           scene.remove(car.model)
