@@ -1,4 +1,5 @@
-import {alignSlope} from './roads.js'
+import { parts } from './profile.js'
+import { alignSlope } from './roads.js'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -48,6 +49,7 @@ function weld(group) {
 function shell(parent, mat, stations, base) {
   const pos = [],
     idx = []
+  const uv = []
   let count = 0
   stations.forEach(([z, w, y, edge], i) => {
     const row = [
@@ -68,6 +70,7 @@ function shell(parent, mat, stations, base) {
     )
     count = row.length
     for (let j = 0; j < count; j++) {
+      uv.push(j / count, (z + 2.35) / 4.7)
       pos.push(row[j][0], row[j][1], z)
       const n = i * count + j,
         next = i * count + ((j + 1) % count)
@@ -80,7 +83,7 @@ function shell(parent, mat, stations, base) {
   }
   const geo = new T.BufferGeometry()
   geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
-  geo.setAttribute('uv', new T.Float32BufferAttribute(Array((pos.length / 3) * 2).fill(0), 2))
+  geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
   geo.setIndex(idx)
   geo.computeVertexNormals()
   part(parent, geo, mat)
@@ -91,7 +94,7 @@ function rod(group, mat, a, b, size) {
   const mesh = box(group, mat, ...a.map((v, i) => (v + b[i]) / 2), size, size, dir.length())
   mesh.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), dir.normalize())
 }
-function tire() {
+function tire(style) {
   const wheel = new T.Group()
   const cylinder = (r, h, mat, x) => {
     part(wheel, new T.CylinderGeometry(r, r, h, 32), mat, x).rotation.z = Math.PI / 2
@@ -101,8 +104,9 @@ function tire() {
   cylinder(0.253, 0.304, black, 0)
   cylinder(0.078, 0.34, rim, 0)
   for (const side of [-1, 1]) {
-    for (let i = 0; i < 10; i++) {
-      const a = (i * Math.PI) / 5
+    const spokes = [8, 5, 16][style]
+    for (let i = 0; i < spokes; i++) {
+      const a = (i * Math.PI * 2) / spokes
       box(
         wheel,
         rim,
@@ -111,8 +115,8 @@ function tire() {
         0.162 * Math.sin(a),
         0.027,
         0.192,
-        0.025,
-      ).rotation.x = a
+        [0.045, 0.081, 0.023][style],
+      ).rotation.x = a + (style === 2 ? 0.29 : 0)
     }
     for (const radius of [0.28, 0.34])
       part(wheel, new T.TorusGeometry(radius, 0.009, 5, 40), black, side * 0.141).rotation.y = Math.PI / 2
@@ -121,7 +125,18 @@ function tire() {
   return wheel
 }
 
-let wheelModel
+const wheelModels = []
+let paintMap
+function lacquer() {
+  return (paintMap ??= paint(512, 512, (c, n) => {
+    const data = c.createImageData(n, n)
+    for (let i = 0; i < data.data.length; i += 4) {
+      const shade = 230 + Math.random() * 23 + 3 * Math.sin(i * 0.009)
+      data.data.set([shade, shade, shade, 255], i)
+    }
+    c.putImageData(data, 0, 0)
+  }))
+}
 const models = new Map()
 export function factoryCar(spec) {
   if (!models.has(spec.id)) models.set(spec.id, buildCar(spec))
@@ -129,17 +144,25 @@ export function factoryCar(spec) {
 }
 
 function buildCar(spec) {
-  const hatch = spec.id === 'hatch',
-    sport = spec.id === 'sport',
-    sedan = spec.id === 'sedan'
+  const mini = spec.id === 'mini',
+    retro = spec.id === 'retro',
+    arrow = spec.id === 'arrow',
+    estate = spec.id === 'tourer'
+  const hatch = spec.id === 'hatch' || mini,
+    sport = spec.id === 'sport' || arrow,
+    sedan = spec.id === 'sedan' || estate
   const four = sedan || hatch,
     high = spec.height,
-    nose = sport ? 0.56 : 0.7
+    nose = arrow ? 0.48 : retro ? 0.81 : sport ? 0.56 : 0.7
   const root = new T.Group(),
     body = new T.Group()
   root.scale.set(hatch ? 0.9 : sport ? 1 : 0.945, 1, spec.length / 4.6)
   root.add(body)
   const paintwork = metal(spec.color, 0.47, 0.235)
+  paintwork.map = lacquer()
+  paintwork.roughnessMap = paintwork.map
+  paintwork.envMapIntensity = 1.38
+  const alloy = rim.clone()
   const lamps = new T.MeshBasicMaterial({ color: 0xff2717 })
   const headlights = bulb.clone()
   const fade = haze()
@@ -176,9 +199,23 @@ function buildCar(spec) {
     ],
     0.172,
   )
-  const front = four ? -0.69 : -0.47,
-    back = hatch ? 1.61 : sedan ? 0.79 : sport ? 0.39 : 0.57
-  const edge = hatch ? 2.16 : sport ? 1.83 : 1.55
+  const front = mini ? -0.93 : retro ? -0.26 : arrow ? -0.68 : four ? -0.69 : -0.47,
+    back = mini
+      ? 1.26
+      : estate
+        ? 1.39
+        : retro
+          ? 0.82
+          : arrow
+            ? 0.26
+            : hatch
+              ? 1.61
+              : sedan
+                ? 0.79
+                : sport
+                  ? 0.39
+                  : 0.57
+  const edge = estate ? 2.12 : retro ? 1.24 : hatch ? 2.16 : sport ? 1.83 : 1.55
   const top = sport ? 0.68 : 0.72
   shell(
     body,
@@ -212,7 +249,6 @@ function buildCar(spec) {
   })
   box(body, new T.MeshBasicMaterial({ map: plate }), 0, 0.437, 2.318, 0.615, 0.141, 0.02)
   const wheels = [],
-    wheel = (wheelModel ??= tire()),
     beams = []
   for (const side of [-1, 1]) {
     const b = (mat, x, y, z, ...dim) => box(body, mat, x * side, y, z, ...dim)
@@ -221,9 +257,7 @@ function buildCar(spec) {
     for (const z of [-1.47, 1.48]) {
       const group = new T.Group()
       group.position.set(side * 0.921, 0.367, z)
-      const tireMesh = wheel.clone()
-      tireMesh.scale.z = 4.6 / spec.length
-      group.add(tireMesh)
+      // Each rim variant shares its geometry across the four wheel hubs.
       root.add(group)
       wheels.push(group)
       part(body, new T.CylinderGeometry(0.405, 0.405, 0.053, 28), black, side * 1.013, 0.35, z).rotation.z =
@@ -237,6 +271,29 @@ function buildCar(spec) {
         z,
       ).rotation.y = (side * Math.PI) / 2
     }
+    for (const z of [-1.025, ...(four ? [0.04] : []), 1.01]) {
+      const x = Math.abs(z) < 0.1 ? 0.957 : z > 0 ? 1.009 : 0.992
+      strut(black, [x, 0.286, z], [x, belt - 0.158, z], 0.012)
+    }
+    strut(black, [0.986, 0.32, -1], [0.96, 0.307, 0], 0.014)
+    strut(black, [0.96, 0.307, 0], [1.01, 0.32, 1], 0.014)
+    b(glass, 1.025, belt + 0.025, -0.722, 0.17, 0.061, 0.023, 0.009)
+    b(rim, 0.687, nose - 0.16, -2.36, 0.355, 0.014, 0.028)
+    if (retro) {
+      for (const x of [0.55, 0.8])
+        part(
+          body,
+          new T.CylinderGeometry(0.104, 0.104, 0.062, 24),
+          headlights,
+          x * side,
+          nose - 0.072,
+          -2.37,
+        ).rotation.x = Math.PI / 2
+      b(rim, 0.58, 0.286, 2.31, 0.78, 0.073, 0.102, 0.016)
+    }
+    if (estate) strut(rim, [0.61, high + 0.075, front], [0.61, high + 0.075, back], 0.057)
+    if (mini) b(black, 0.31, nose + 0.142, -1.92, 0.17, 0.028, 0.34).rotation.x = -0.14
+    if (arrow) for (let k = 0; k < 4; k++) b(black, 0.61, belt + 0.06, 1.49 + k * 0.12, 0.43, 0.028, 0.077)
     b(black, 0.974, 0.185, 0, 0.06, 0.062, 2.19, 0.027)
     b(paintwork, 0.972, 0.254, 0, 0.061, 0.092, 2.15, 0.027)
     b(rim, 0.988, belt - 0.196, four ? -0.052 : 0.563, 0.035, 0.038, 0.221, 0.014)
@@ -256,7 +313,7 @@ function buildCar(spec) {
     b(headlights, 0.65, nose - 0.095, -2.319, 0.474, sport ? 0.063 : 0.096, 0.075, 0.033).rotation.y =
       -side * 0.16
     b(black, 0.73, 0.331, -2.28, 0.262, 0.111, 0.065, 0.026)
-    if (spec.id === 'coupe') {
+    if (spec.id === 'coupe' || retro) {
       for (const x of [0.54, 0.789]) {
         part(body, new T.CircleGeometry(0.098, 24), black, x * side, belt - 0.211, 2.32)
         part(body, new T.TorusGeometry(0.082, 0.022, 6, 24), lamps, x * side, belt - 0.211, 2.336)
@@ -293,6 +350,88 @@ function buildCar(spec) {
     beams.push(light)
   }
   weld(body)
+  const extras = []
+  for (const [key, side] of [
+    ['front', -1],
+    ['rear', 1],
+  ]) {
+    const bumper = accessory(key, 0)
+    box(bumper, paintwork, 0, 0.298, side * 2.28, 1.876, 0.107, 0.128, 0.045)
+    box(bumper, black, 0, 0.228, side * 2.277, 1.845, 0.052, 0.125, 0.02)
+    for (const s of [-1, 1]) {
+      box(bumper, paintwork, s * 0.911, 0.343, side * 2.221, 0.133, 0.205, 0.226, 0.06)
+      box(bumper, side === 1 ? red : bulb, s * 0.813, 0.308, side * 2.344, 0.155, 0.037, 0.014, 0.006)
+    }
+  }
+  function accessory(key, n) {
+    const group = new T.Group()
+    body.add(group)
+    extras.push({ group, key, n })
+    return group
+  }
+  for (const n of [1, 2]) {
+    const spoiler = accessory('wing', n),
+      skirt = accessory('skirts', n)
+    const chin = accessory('front', n),
+      diffuser = accessory('rear', n)
+    const mat = n === 2 ? black : paintwork
+    const base = hatch || estate ? high - 0.08 : belt
+    box(spoiler, mat, 0, base + (n === 1 ? 0.06 : 0.38), 2.13, 1.94, 0.085, n === 1 ? 0.18 : 0.32, 0.037)
+    box(chin, mat, 0, 0.165, -2.31, 1.96, 0.12, n === 1 ? 0.29 : 0.46, 0.039)
+    box(diffuser, mat, 0, 0.183, 2.28, 1.91, 0.132, 0.24, 0.048)
+    for (let i = -n; i <= n; i++)
+      box(diffuser, black, i * 0.23, 0.151, 2.34, 0.039, 0.194, 0.23).rotation.x = 0.29
+    for (const s of [-1, 1]) {
+      box(skirt, mat, s * 1.006, 0.169, 0, n === 1 ? 0.118 : 0.185, 0.154, 2.23, 0.04)
+      box(chin, mat, s * 0.924, 0.256, -2.18, 0.136, n === 1 ? 0.19 : 0.33, 0.5, 0.04)
+      box(diffuser, mat, s * 0.923, 0.244, 2.13, 0.14, n === 1 ? 0.22 : 0.35, 0.4, 0.04)
+      if (n === 2) {
+        box(spoiler, black, s * 0.58, base + 0.14, 2, 0.054, 0.51, 0.107).rotation.x = 0.42
+        box(spoiler, black, s * 0.978, base + 0.38, 2.13, 0.044, 0.23, 0.42, 0.02)
+        box(skirt, paintwork, s * 1.066, 0.262, 0.832, 0.083, 0.19, 0.38).rotation.x = -0.41
+      } else if (hatch || estate)
+        rod(spoiler, paintwork, [s * 0.6, base, 1.5], [s * 0.6, base + 0.06, 2.13], 0.08)
+    }
+    const kit = accessory('nitro', n)
+    for (let j = 0; j < n; j++) {
+      const x = -0.73 + j * 1.46
+      part(kit, new T.CylinderGeometry(0.09, 0.09, 0.26, 24), metal(0x397cca), x, 0.226, 2.313).rotation.x =
+        Math.PI / 2
+      part(kit, new T.CircleGeometry(0.069, 24), black, x, 0.226, 2.45)
+    }
+  }
+  for (const { group } of extras) weld(group)
+  const fire = new T.Group()
+  body.add(fire)
+  const blue = new T.MeshBasicMaterial({
+    color: 0x63cfff,
+    transparent: true,
+    opacity: 0.83,
+    blending: T.AdditiveBlending,
+    depthWrite: false,
+  })
+  for (const s of [-1, 1]) {
+    part(fire, new T.ConeGeometry(0.126, 0.92, 12), blue, s * 0.73, 0.222, 2.88).rotation.x = Math.PI / 2
+  }
+  fire.visible = false
+  let style = -1
+  function customize(build) {
+    paintwork.color.setHex(parts.body[1 + build.body][2] ?? spec.color)
+    alloy.color.setHex(parts.metal[1 + build.metal][2])
+    for (const { group, key, n } of extras) group.visible = build[key] === n
+    if (style === build.wheels) return
+    style = build.wheels
+    const wheel = (wheelModels[style] ??= tire(style))
+    for (const hub of wheels) {
+      hub.clear()
+      const m = wheel.clone()
+      m.children.forEach((piece) => {
+        if (piece.material === rim) piece.material = alloy
+      })
+      m.scale.z = 4.6 / spec.length
+      hub.add(m)
+    }
+  }
   const panel = body.children.find((m) => m.material === paintwork).geometry.attributes.position
   const original = panel.array.slice()
   const scratches = new T.Group()
@@ -337,6 +476,11 @@ function buildCar(spec) {
       )
     }
     panel.needsUpdate = true
+    for (const { group, key } of extras)
+      if (key === 'front' || key === 'rear') {
+        group.rotation.z = p[key] * 0.13
+        group.position.y = -p[key] * 0.087
+      }
     scratches.visible = p.damage > 0.1
     smoke.visible = p.damage >= 0.72
     headlights.color.setHex(p.front > 0.38 ? 0x343338 : 0xfff3d9)
@@ -345,6 +489,9 @@ function buildCar(spec) {
   function update(p, dt) {
     time += dt
     damage(p)
+    fire.visible = !!p.boost
+    fire.children[1].visible = p.nitro === 2
+    for (const jet of fire.children) jet.scale.y = 0.8 + 0.23 * Math.sin(time * 42)
     root.position.set(p.x, root.position.y, p.z)
     root.rotation.y = -p.yaw
     if (smoke.visible)
@@ -378,7 +525,7 @@ function buildCar(spec) {
     halo.opacity = p.brake ? 1 : 0.54
     lamps.color.setHex(p.brake ? 0xff6542 : 0xff1d0b)
   }
-  return { root, update }
+  return { root, update, customize }
 }
 
 // Simplified sedans, hatchbacks, vans and low-slung coupes share welded geometry.
@@ -390,11 +537,15 @@ export function sedan(color, variant = 0, far = false) {
     [1.56, 3.01, 0.44],
     [2.12, 3.44, 0.28],
     [1.27, 2.19, 0.15],
+    [1.73, 3.17, 0.37],
+    [1.32, 2.32, -0.07],
   ][variant]
   const depth = variant === 1 ? 3.92 : 4.35
   box(car, body, 0, 0.59, 0, 1.86, 0.79, depth, far ? 0 : 0.145)
   box(car, glass, 0, (height + 0.78) / 2, offset, 1.68, height - 0.78, roofLength, far ? 0 : 0.195)
   box(car, body, 0, height, offset, 1.52, 0.083, roofLength - 0.32)
+  if (variant === 4) for (const x of [-0.6, 0.6]) box(car, black, x, height + 0.08, 0.39, 0.066, 0.071, 2.7)
+  if (variant === 5) box(car, body, 0, 1.11, 1.91, 1.7, 0.11, 0.29)
   if (variant === 2) box(car, body, 0, 1.39, 0.97, 1.77, 1.32, 2.14)
   for (const s of [-1, 1]) {
     box(car, bulb, 0.61 * s, 0.726, -depth / 2, 0.463, 0.159, 0.05)
@@ -416,13 +567,13 @@ export function sedan(color, variant = 0, far = false) {
 export function trafficPool(scene) {
   const palette = [
     0x93321f, 0xe3cc97, 0xb7c4c6, 0x32527a, 0x739788, 0xf4a711, 0x414759, 0x985732, 0x242931, 0xd23934,
-    0x6d83ad, 0xdfe2d7,
+    0x6d83ad, 0xdfe2d7, 0xf3efe3, 0x537056, 0x723845, 0x556b82, 0x86725e, 0x808996,
   ]
   const cache = new Map()
   function acquire(key) {
     if (!cache.has(key)) {
       const color = palette[key % palette.length]
-      cache.set(key, { free: [], model: sedan(color, key % 4, key >= palette.length) })
+      cache.set(key, { free: [], model: sedan(color, key % 6, key >= palette.length) })
     }
     const group = cache.get(key)
     const car = group.free.pop() ?? group.model.clone()
@@ -447,7 +598,7 @@ export function trafficPool(scene) {
           0,
           car.z - car.v * Math.cos(car.yaw) * lead,
         )
-        alignSlope(car.model,car)
+        alignSlope(car.model, car)
       }
     }
   }

@@ -1,3 +1,5 @@
+import { sound } from './audio.js'
+import { career, earned, save } from './profile.js'
 import './style.css'
 import { findCar } from './fleet.js'
 
@@ -15,7 +17,7 @@ let animation,
   last = 0,
   paused = false,
   hintTimer
-let context, master, motor, engine, skid, crash
+
 const quality = $('#quality'),
   volume = $('#volume')
 let muted = false,
@@ -29,22 +31,30 @@ try {
     volume.value = prefs.volume
     muted = prefs.muted
     selectedId = findCar(prefs.car).id
+    for (const id of ['engine', 'ambient', 'effects', 'difficulty'])
+      if (prefs[id] != null) $('#' + id).value = prefs[id]
   }
 } catch {}
+const initial = findCar(career.selected ?? selectedId)
+selectedId = earned(career, initial.unlock) ? initial.id : 'coupe'
 function preferences() {
   $('#audio use').setAttribute('href', muted || !Number(volume.value) ? '#mute' : '#sound')
   $('#audio').setAttribute('aria-pressed', String(!muted))
-  if (master)
-    master.gain.setTargetAtTime(
-      mode === 'drive' && !muted ? Number(volume.value) / 100 : 0,
-      context.currentTime,
-      0.04,
-    )
+  audio?.settings(
+    mode === 'drive' && !muted ? volume.value / 100 : 0,
+    $('#engine').value / 100,
+    $('#ambient').value / 100,
+    $('#effects').value / 100,
+  )
   try {
     localStorage.setItem(
       'mr-settings',
       JSON.stringify({
         quality: quality.value,
+        ambient: $('#ambient').value,
+        engine: $('#engine').value,
+        effects: $('#effects').value,
+        difficulty: $('#difficulty').value,
         volume: volume.value,
         muted,
         car: selectedId,
@@ -53,47 +63,13 @@ function preferences() {
     )
   } catch {}
 }
-function initAudio() {
-  if (!window.AudioContext) return
-  if (context) {
-    context.resume()
-    return
-  }
-  context = new AudioContext()
-  master = context.createGain()
-  master.gain.value = 0
-  master.connect(context.destination)
-  motor = context.createOscillator()
-  motor.type = 'sawtooth'
-  const filter = context.createBiquadFilter()
-  filter.frequency.value = 245
-  engine = context.createGain()
-  motor.connect(filter).connect(engine).connect(master)
-  motor.start()
-  const buffer = context.createBuffer(1, context.sampleRate, context.sampleRate)
-  const data = buffer.getChannelData(0)
-  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
-  const noise = context.createBufferSource()
-  noise.buffer = buffer
-  noise.loop = true
-  function channel(hz) {
-    const effect = context.createBiquadFilter()
-    effect.type = 'bandpass'
-    effect.frequency.value = hz
-    const gain = context.createGain()
-    gain.gain.value = 0
-    noise.connect(effect).connect(gain).connect(master)
-    return gain
-  }
-  skid = channel(1500)
-  crash = channel(110)
-  noise.start()
-}
+let audio
 preferences()
 volume.oninput = () => {
   muted = false
   preferences()
 }
+for (const id of ['ambient', 'engine', 'effects', 'difficulty']) $('#' + id).oninput = preferences
 quality.onchange = preferences
 $('#lighting').onchange = preferences
 $('#audio').onclick = () => {
@@ -126,33 +102,71 @@ function showMenu(pause) {
   select(0)
   preferences()
 }
-$('#cars').onclick = async () => {
-  if (mode !== 'menu' || paused) return
+$('#cars').onclick = () => openGarage(false)
+async function openGarage(workshop) {
+  if (workshop) {
+    if (mode !== 'drive') return
+    cancelAnimationFrame(animation)
+    keys.clear()
+    hud.hidden = true
+  } else if (mode !== 'menu' || paused) return
   mode = 'loading'
   $('#status').hidden = false
+  preferences()
   $('#status').textContent = 'Загрузка гаража…'
   try {
     if (!garage) {
       const { showroom } = await import('./garage.js')
       garage = showroom((id) => {
         selectedId = id
+        career.selected = id
+        save()
         preferences()
         showMenu(false)
         $('#play').click()
       })
     }
     menu.hidden = true
-    garage(selectedId)
-    mode = 'garage'
+    garage(selectedId, workshop ? { player: game.player, close: closeWorkshop } : null)
+    mode = workshop ? 'workshop' : 'garage'
   } catch (error) {
     console.error(error)
-    showMenu(false)
+    showMenu(workshop)
     $('#status').textContent = 'Гараж недоступен. Проверьте WebGL 2.'
     return
   }
   $('#status').hidden = true
 }
-$('#leave').onclick = () => showMenu(false)
+function resume() {
+  mode = 'drive'
+  keys.clear()
+  hud.hidden = false
+  last = performance.now()
+  preferences()
+  animation = requestAnimationFrame(frame)
+}
+function closeWorkshop(fix = false) {
+  $('#garage').hidden = true
+  game.applyBuild(fix)
+  game.player.v = game.player.side = game.player.accel = game.player.kmh = 0
+  resume()
+}
+$('#leave').onclick = () => (mode === 'workshop' ? closeWorkshop() : showMenu(false))
+function toggleMap() {
+  if (mode === 'drive') {
+    cancelAnimationFrame(animation)
+    mode = 'map'
+    keys.clear()
+    $('#atlas').hidden = false
+    hud.hidden = true
+    preferences()
+    game.showMap()
+  } else if (mode === 'map') {
+    $('#atlas').hidden = true
+    resume()
+  }
+}
+$('#closeMap').onclick = $('#map').onclick = toggleMap
 $('#settings').onclick = () => {
   mode = 'settings'
   home.hidden = true
@@ -172,18 +186,10 @@ function frame(now) {
     left: keys.has('KeyA') || keys.has('ArrowLeft'),
     right: keys.has('KeyD') || keys.has('ArrowRight'),
     hand: keys.has('Space'),
+    boost: keys.has('ShiftLeft') || keys.has('ShiftRight'),
   }
-  const { rpm, impact, slip } = game.tick(dt, input)
-  if (context) {
-    const t = context.currentTime
-    motor.frequency.setTargetAtTime(33 + rpm * 126, t, 0.052)
-    engine.gain.setTargetAtTime(input.up || input.down ? 0.24 : 0.11, t, 0.08)
-    skid.gain.setTargetAtTime(Math.min(0.22, Math.max(0, slip - 2) * 0.025), t, 0.07)
-    if (impact > 3) {
-      crash.gain.setValueAtTime(Math.min(1, impact * 0.05), t)
-      crash.gain.setTargetAtTime(0, t, 0.11)
-    }
-  }
+  const state = game.tick(dt, input)
+  audio?.update(state, input)
   animation = requestAnimationFrame(frame)
 }
 $('#play').onclick = async () => {
@@ -193,13 +199,19 @@ $('#play').onclick = async () => {
   $('#status').hidden = false
   $('#status').textContent = 'Загрузка города…'
   try {
-    initAudio()
+    if (window.AudioContext) {
+      audio ??= sound()
+      audio.resume()
+    }
     if (!game) {
       const { createGame } = await import('./game.js')
-      game = await createGame()
+      game = await createGame(() => openGarage(true))
     }
-    game.configure(Number(quality.value), $('#lighting').value)
-    if (!paused) game.restart(findCar(selectedId))
+    game.configure(Number(quality.value), $('#lighting').value, Number($('#difficulty').value))
+    if (!paused) {
+      game.restart(findCar(selectedId))
+      audio?.start()
+    }
     keys.clear()
     mode = 'drive'
     menu.hidden = true
@@ -229,10 +241,15 @@ window.addEventListener('keydown', (e) => {
     if (e.repeat) return
     if (code === 'Escape') showMenu(true)
     if (code === 'KeyE' || code === 'Enter') game.accept()
+    if (code === 'KeyM') toggleMap()
     if (code === 'KeyX') game.dismiss()
     if (code === 'KeyF') game.repair()
     if (code === 'KeyR') game.reset()
     if (code === 'KeyC') game.changeView()
+  } else if (mode === 'map') {
+    if (!e.repeat && (code === 'KeyM' || code === 'Escape')) toggleMap()
+  } else if (mode === 'workshop') {
+    if (code === 'Escape') closeWorkshop()
   } else if (mode === 'garage') {
     if (code === 'Escape') showMenu(false)
     if (code === 'ArrowLeft') $('#previous').click()
@@ -261,15 +278,29 @@ window.addEventListener('keydown', (e) => {
     if (code === 'Escape' && paused && !e.repeat) $('#play').click()
   }
 })
-window.addEventListener('pointerdown',e=>{
-  if(mode==='drive'&&e.button===0&&e.target.matches('body>canvas'))e.target.setPointerCapture(e.pointerId)
+window.addEventListener('pointerdown', (e) => {
+  if (mode === 'drive' && e.button === 0 && e.target.matches('body>canvas'))
+    e.target.setPointerCapture(e.pointerId)
 })
-window.addEventListener('pointermove',e=>{
- if(mode==='drive'&&e.buttons&1&&e.target.matches('body>canvas')&&e.target.hasPointerCapture(e.pointerId))game.drag(e.movementX,e.movementY)
+window.addEventListener('pointermove', (e) => {
+  if (
+    mode === 'drive' &&
+    e.buttons & 1 &&
+    e.target.matches('body>canvas') &&
+    e.target.hasPointerCapture(e.pointerId)
+  )
+    game.drag(e.movementX, e.movementY)
 })
-window.addEventListener('wheel',e=>{
- if(mode==='drive'){e.preventDefault();game.zoom(e.deltaY*(e.deltaMode===1?16:1))}
-},{passive:false})
+window.addEventListener(
+  'wheel',
+  (e) => {
+    if (mode === 'drive') {
+      e.preventDefault()
+      game.zoom(e.deltaY * (e.deltaMode === 1 ? 16 : 1))
+    }
+  },
+  { passive: false },
+)
 window.addEventListener('keyup', (e) => keys.delete(e.code))
 window.addEventListener('blur', () => {
   keys.clear()

@@ -1,8 +1,10 @@
-import {terrain} from './terrain.js'
-import {elevation,alignSlope,inCore} from './roads.js'
+import { terrain } from './terrain.js'
+import { elevation, alignSlope, inCore } from './roads.js'
 import * as T from 'three'
 import { Events } from './race.js'
-import { raceView, mapRace } from './event-view.js'
+import { atlas } from './atlas.js'
+import { career, buildFor, save } from './profile.js'
+import { raceView } from './event-view.js'
 import { maple } from './textures.js'
 import { puddles } from './puddles.js'
 import { buildCity } from './city.js'
@@ -25,43 +27,11 @@ import {
 } from './drive.js'
 
 const $ = (s) => document.querySelector(s)
-const map = $('#map').getContext('2d')
+
 const speedometer = $('#speed span'),
   shift = $('#shift'),
   meter = $('.rpm div'),
   area = $('#district span')
-function drawMap(player, world, traffic, events) {
-  map.fillStyle = '#0a1119'
-  map.fillRect(0, 0, 384, 384)
-  map.save()
-  map.translate(192, 192)
-  map.rotate(-player.yaw)
-  map.scale(1.13, 1.13)
-  map.translate(-player.x, -player.z)
-  map.fillStyle = '#303c45'
-  for (const { x, z, w, d } of world.buildings) {
-    if (Math.abs(x - player.x) < 245 && Math.abs(z - player.z) < 245) map.fillRect(x - w, z - d, w * 2, d * 2)
-  }
-  map.fillStyle = '#92a0a5'
-  for (const n of roadsX) map.fillRect(n - width(n) / 2, -576, width(n), 1152)
-  for (const n of roadsZ) map.fillRect(-576, n - width(n) / 2, 1152, width(n))
-  map.fillStyle = '#ff834a'
-  for (const car of traffic) map.fillRect(car.x - 2, car.z - 2, 5, 5)
-  mapRace(map, events, player)
-  map.restore()
-  map.beginPath()
-  map.moveTo(192, 168)
-  map.lineTo(209, 213)
-  map.lineTo(192, 205)
-  map.lineTo(175, 213)
-  map.closePath()
-  map.lineWidth = 5
-  map.strokeStyle = '#121519'
-  map.stroke()
-  map.fillStyle = '#d2ff28'
-  map.fill()
-}
-
 function fallingLeaves(scene) {
   const n = 320,
     rand = randomSeed(978),
@@ -75,12 +45,12 @@ function fallingLeaves(scene) {
   scene.add(leaves)
   const wrap = (v) => v - Math.floor(v / 54) * 54 - 27
   return (p, time) => {
-    const ground=elevation(p.x,p.z)
+    const ground = elevation(p.x, p.z)
     states.forEach(([x, y, z], i) => {
       dummy.scale.setScalar(0.14)
       dummy.position.set(
         p.x + wrap(x - p.x + time),
-        ground+13 - ((y + time * (0.8 + (i % 4) * 0.32)) % 13),
+        ground + 13 - ((y + time * (0.8 + (i % 4) * 0.32)) % 13),
         p.z + wrap(z - p.z + time * 0.34),
       )
       dummy.rotation.set(i + time * 3, i * 2 + time, i * 0.7 + time)
@@ -91,7 +61,7 @@ function fallingLeaves(scene) {
   }
 }
 
-export async function createGame() {
+export async function createGame(onShop) {
   const loader = new T.TextureLoader()
   const [trees, sky] = await Promise.all(
     ['trees', 'sky'].map((name) => loader.loadAsync('./' + name + '.webp')),
@@ -115,7 +85,7 @@ export async function createGame() {
   const ambient = new T.HemisphereLight(0xdce9ff, 0xa68f7e, 1.65)
   scene.add(sun, sun.target, ambient)
   const { world, chunks, groundMap, forest, signals, streetLight } = buildCity(scene, trees, sky)
-  const stream=terrain(scene,groundMap,sky)
+  const stream = terrain(scene, groundMap, sky)
   const water = puddles(groundMap)
   scene.add(water)
   const player = spawn(),
@@ -126,8 +96,9 @@ export async function createGame() {
     trafficStep = 0
   let car = factoryCar(player.spec)
   scene.add(car.root)
-  const events = new Events(),
-    race = raceView(scene, events, player, followCam)
+  const events = new Events(Math.random, career, save),
+    chart = atlas(world, player, events),
+    race = raceView(scene, events, player, followCam, onShop)
   $('#fix').onclick = () => repair(player)
   const leaves = fallingLeaves(scene)
   let time = 0,
@@ -141,7 +112,8 @@ export async function createGame() {
     renderer.setPixelRatio(Math.min(devicePixelRatio, [0.72, 1, 1.6][quality]))
     renderer.setSize(innerWidth, innerHeight)
   }
-  function configure(q, lighting = 'night') {
+  function configure(q, lighting = 'night', difficulty = 1) {
+    events.difficulty = difficulty
     const night = lighting === 'night'
     scene.backgroundIntensity = night ? 0.115 : 1
     scene.environmentIntensity = night ? 0.7 : 1.08
@@ -166,11 +138,11 @@ export async function createGame() {
   document.body.append(renderer.domElement)
 
   function follow(dt) {
-    followCam.update(camera, player, world, dt)
+    followCam.update(camera, player, world, dt, events.active ? events.rivals : traffic)
     const { x, z } = player
-    sun.target.position.set(Math.round(x), elevation(x,z), Math.round(z))
+    sun.target.position.set(Math.round(x), elevation(x, z), Math.round(z))
     sun.position.copy(sun.target.position).add(new T.Vector3(-42, 65, -40))
-    stream(player,range,ambient.intensity<1)
+    stream(player, range, ambient.intensity < 1)
     for (const m of chunks) {
       const sphere = m.boundingSphere
       const visibleRange = Math.min(range, m.userData.range ?? range)
@@ -190,12 +162,19 @@ export async function createGame() {
         trafficStep = 0
       }
       if (!events.active || events.phase === 'running')
-        drive(player, input, step, world, events.active ? [] : traffic)
+        drive(
+          player,
+          input,
+          step,
+          world,
+          events.active ? events.rivals.filter((r) => r.finish === null) : traffic,
+        )
       else player.impact = 0
       events.advance(player, step)
       impact = Math.max(impact, player.impact)
       elapsed -= step
     }
+    if (events.phase === 'results') player.boost = false
     race.update()
     signals(trafficTime)
     displayTraffic(traffic, player, events.active ? 0 : Math.min(220, range), trafficStep * step)
@@ -203,9 +182,10 @@ export async function createGame() {
     const onRoad =
       roadsX.some((n) => Math.abs(n - player.x) < width(n) / 2) ||
       roadsZ.some((n) => Math.abs(n - player.z) < width(n) / 2)
-    const previous=car.root.position.y
-    alignSlope(car.root,player)
-    if(inCore(player.x,player.z))car.root.position.y=damp(Math.min(.13,previous),onRoad?0:.126,20,dt)
+    const previous = car.root.position.y
+    alignSlope(car.root, player)
+    if (inCore(player.x, player.z))
+      car.root.position.y = damp(Math.min(0.13, previous), onRoad ? 0 : 0.126, 20, dt)
     follow(dt)
     leaves(player, time)
     renderer.render(scene, camera)
@@ -222,28 +202,42 @@ export async function createGame() {
     if (hudTime <= 0) {
       speedometer.textContent = String(kmh).padStart(3, '0')
       shift.textContent = gear
+      $('#nitro').hidden = !player.nitro
+      $('#charge').style.width = 100 * player.tank + '%'
       meter.style.width = rpm * 100 + '%'
       $('#fix').hidden = player.damage < 0.005
       $('#fix').textContent = 'Повреждения ' + Math.round(player.damage * 100) + '%  ·  F  Ремонт'
       area.textContent = district(player.x, player.z)
-      drawMap(player, world, events.active ? [] : traffic, events)
+      chart.small(events.active ? [] : traffic)
       hudTime = 0.045
     }
-    return { rpm, impact, slip: Math.abs(player.side) }
+    return { rpm, impact, player, traffic: events.active ? events.rivals : traffic }
   }
   return {
     configure,
     tick,
-    player,events,zoom:followCam.zoom,drag: followCam.drag,
+    showMap: chart.fit,
+    player,
+    events,
+    zoom: followCam.zoom,
+    drag: followCam.drag,
     accept: race.accept,
     dismiss: race.dismiss,
     changeView: followCam.change,
+    applyBuild(fix) {
+      if (fix) repair(player)
+      const build = buildFor(career, player.spec.id)
+      car.customize(build)
+      scene.add(car.root)
+      player.nitro = build.nitro
+      car.update(player, 0)
+    },
     repair() {
       repair(player)
     },
     reset() {
       if (events.phase === 'countdown' || events.phase === 'results') return
-      resetToRoad(player, events.active ? [] : traffic)
+      resetToRoad(player, events.active ? events.rivals.filter((r) => r.finish === null) : traffic)
       followCam.reset(player.yaw)
     },
     restart(spec = player.spec) {
@@ -252,7 +246,9 @@ export async function createGame() {
       scene.add(car.root)
       Object.assign(player, spawn(spec))
       followCam.reset(0)
-      events.clear(11)
+      this.applyBuild(false)
+      events.clear()
+      events.ignored = null
       time = elapsed = hudTime = trafficTime = trafficStep = 0
       const fresh = makeTraffic()
       traffic.forEach((car, i) => Object.assign(car, fresh[i]))

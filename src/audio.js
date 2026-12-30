@@ -1,0 +1,133 @@
+import { clamp } from './drive.js'
+
+// Original engine and tyre synthesis. A fixed bank of voices never stacks
+// additional sources when the driver repeatedly taps a key.
+export function sound() {
+  const ctx = new AudioContext()
+  const ramp = (param, value, t = 0.065) => param.setTargetAtTime(value, ctx.currentTime, t)
+  function bus(dest) {
+    const g = ctx.createGain()
+    g.gain.value = 0
+    g.connect(dest)
+    return g
+  }
+  const compressor = ctx.createDynamicsCompressor()
+  compressor.connect(ctx.destination)
+  const master = bus(compressor),
+    engine = bus(master),
+    surround = bus(master),
+    fx = bus(master)
+  function tone(dest, type) {
+    const node = ctx.createOscillator(),
+      gain = bus(dest)
+    node.type = type
+    node.connect(gain)
+    node.start()
+    return { node, gain: gain.gain }
+  }
+  const buffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate)
+  const data = buffer.getChannelData(0)
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+  const noise = ctx.createBufferSource()
+  noise.buffer = buffer
+  noise.loop = true
+  noise.start()
+  function band(dest, hz, q) {
+    const f = ctx.createBiquadFilter(),
+      g = bus(dest)
+    f.type = 'bandpass'
+    f.frequency.value = hz
+    f.Q.value = q
+    noise.connect(f).connect(g)
+    return g.gain
+  }
+  const filter = ctx.createBiquadFilter()
+  filter.type = 'lowpass'
+  filter.connect(engine)
+  const motor = tone(filter, 'sawtooth'),
+    pulse = tone(filter, 'triangle'),
+    exhaust = tone(engine, 'sine')
+  const tyres = band(fx, 1520, 2.4),
+    spin = band(fx, 2600, 4),
+    boost = band(fx, 610, 0.5),
+    crash = band(fx, 120, 0.6)
+  const air = band(surround, 380, 0.7),
+    ignition = band(engine, 183, 0.8),
+    gravel = band(engine, 97, 0.7)
+  const passing = Array.from({ length: 4 }, () => {
+    const pan = ctx.createStereoPanner()
+    pan.connect(surround)
+    return { ...tone(pan, 'triangle'), pan: pan.pan }
+  })
+  let startTime = -2,
+    lastImpact = -1,
+    previous = 0
+  function update({ player: p, rpm, impact, traffic }, input) {
+    const now = ctx.currentTime,
+      age = now - startTime
+    const gas = Number(input.up || input.down),
+      speed = Math.abs(p.v)
+    const start = age < 1.32 ? Math.sin((Math.PI * age) / 1.32) ** 2 : 0
+    const rev = clamp(
+      rpm + start * 0.41 + (input.hand && gas ? 0.33 : 0) + Math.max(0, previous - rpm) * 0.24,
+      0.09,
+      1.08,
+    )
+    previous = rpm
+    const pitch = 24 + (1600 / p.spec.mass) * 9 + p.spec.power * 0.019
+    const hz = pitch * (0.62 + rev * 3.1) + Math.sin(now * 29) * 0.74
+    ramp(filter.frequency, 160 + p.spec.power * 0.65 + rev * 480 + gas * 380)
+    ramp(motor.node.frequency, hz, 0.041)
+    ramp(pulse.node.frequency, hz * (p.spec.power > 300 ? 2.01 : 1.51))
+    ramp(exhaust.node.frequency, hz * 0.502)
+    ramp(motor.gain, 0.069 + gas * 0.103 + start * 0.12)
+    ramp(pulse.gain, 0.054 + rev * 0.07)
+    ramp(exhaust.gain, 0.11 + rev * 0.08)
+    ramp(ignition, age < 0.29 ? 0.83 : 0, 0.04)
+    ramp(gravel, (gas + start) * 0.23 + p.damage * 0.46)
+    ramp(air, Math.min(0.4, speed * 0.006))
+    ramp(tyres, clamp((Math.abs(p.side) - 1.9) * 0.053, 0, 0.54))
+    ramp(spin, gas && ((speed < 6 && p.accel > 4) || input.hand) ? 0.32 : 0)
+    ramp(boost, p.boost ? 0.48 : 0)
+    if (impact > 3 && now - lastImpact > 0.16) {
+      lastImpact = now
+      crash.cancelScheduledValues(now)
+      ramp(crash, Math.min(1.7, impact * 0.079), 0.006)
+      crash.setTargetAtTime(0, now + 0.03, 0.114)
+    }
+    const s = Math.sin(p.yaw),
+      c = Math.cos(p.yaw)
+    const nearby = []
+    for (const a of traffic) {
+      const x = a.x - p.x,
+        z = a.z - p.z,
+        d2 = x * x + z * z
+      if (d2 < 75 * 75 && a.finish == null) nearby.push({ a, x, z, d: Math.max(1, Math.sqrt(d2)) })
+    }
+    nearby.sort((a, b) => a.d - b.d)
+    passing.forEach(({ node, gain, pan }, i) => {
+      if (!nearby[i]) {
+        ramp(gain, 0)
+        return
+      }
+      const { a, x, z, d } = nearby[i]
+      const radial = ((p.v * s - a.v * Math.sin(a.yaw)) * x + (a.v * Math.cos(a.yaw) - p.v * c) * z) / d
+      ramp(pan, clamp((x * c + z * s) / d, -1, 1))
+      ramp(node.frequency, (66 + a.v * 3.5) * clamp(340 / (340 - radial), 0.73, 1.36))
+      ramp(gain, 0.24 / (1 + (d / 10) ** 2))
+    })
+  }
+  return {
+    resume: () => ctx.resume(),
+    start() {
+      startTime = ctx.currentTime
+    },
+    update,
+    settings(level, car, environment, effects) {
+      ramp(master.gain, level, 0.035)
+      ramp(engine.gain, car)
+      ramp(surround.gain, environment)
+      ramp(fx.gain, effects)
+    },
+  }
+}
