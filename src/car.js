@@ -52,20 +52,25 @@ function shell(parent, mat, stations, base) {
   const uv = []
   let count = 0
   // Centripetal splines soften the shoulders while preserving the original silhouettes.
-  const contour=new T.CatmullRomCurve3(stations.map(([z,w,y])=>new T.Vector3(z,w,y)))
-  const shoulder=new T.CatmullRomCurve3(stations.map(([z,w,,h])=>new T.Vector3(z,w,h)))
-  stations=Array.from({length:3*(stations.length-1)+1},(_,i)=>{
-    const t=i/(3*(stations.length-1)),p=contour.getPoint(t)
-    return [p.x,p.y,p.z,shoulder.getPoint(t).z]
+  const contour = new T.CatmullRomCurve3(stations.map(([z, w, y]) => new T.Vector3(z, w, y)))
+  const shoulder = new T.CatmullRomCurve3(stations.map(([z, w, , h]) => new T.Vector3(z, w, h)))
+  stations = Array.from({ length: 3 * (stations.length - 1) + 1 }, (_, i) => {
+    const t = i / (3 * (stations.length - 1)),
+      p = contour.getPoint(t)
+    return [p.x, p.y, p.z, shoulder.getPoint(t).z]
   })
   stations.forEach(([z, w, y, edge], i) => {
     const row = [
       [0, y],
-      [0.41*w,y-.004],[0.68 * w, y - 0.012],[.8*w,y-.018],
+      [0.41 * w, y - 0.004],
+      [0.68 * w, y - 0.012],
+      [0.8 * w, y - 0.018],
       [0.89 * w, y - 0.036],
       [0.974 * w, edge + 0.042],
       [w, edge],
-      [w*1.004,edge*.76+base*.24],[w*.984,edge*.36+base*.64],[w*.973, base + 0.1],
+      [w * 1.004, edge * 0.76 + base * 0.24],
+      [w * 0.984, edge * 0.36 + base * 0.64],
+      [w * 0.973, base + 0.1],
       [0.93 * w, base],
       [0, base],
     ]
@@ -111,11 +116,18 @@ function tire(style) {
   cylinder(0.253, 0.304, black, 0)
   cylinder(0.078, 0.34, rim, 0)
   for (const side of [-1, 1]) {
-    for(let i=0;i<5;i++){
-      const a=i*Math.PI*.4
-      part(wheel,new T.CylinderGeometry(.011,.011,.015,6),black,side*.174,.052*Math.cos(a),.052*Math.sin(a)).rotation.z=Math.PI/2
+    for (let i = 0; i < 5; i++) {
+      const a = i * Math.PI * 0.4
+      part(
+        wheel,
+        new T.CylinderGeometry(0.011, 0.011, 0.015, 6),
+        black,
+        side * 0.174,
+        0.052 * Math.cos(a),
+        0.052 * Math.sin(a),
+      ).rotation.z = Math.PI / 2
     }
-    cylinder(.22,.012,metal(0x777a7b,.7,.42),side*.154)
+    cylinder(0.22, 0.012, metal(0x777a7b, 0.7, 0.42), side * 0.154)
     const spokes = [8, 5, 16][style]
     for (let i = 0; i < spokes; i++) {
       const a = (i * Math.PI * 2) / spokes
@@ -150,16 +162,22 @@ function lacquer() {
   }))
 }
 const models = new Map()
-const pending=new Map()
-export async function prepareCar(spec){
- if(!spec.local||models.has(spec.id))return
- if(!pending.has(spec.id)){
-   pending.set(spec.id,import('./imported-car.js').then(m=>m.importedCar(spec)).then(car=>models.set(spec.id,car)).finally(()=>pending.delete(spec.id)))
- }
- await pending.get(spec.id)
+const pending = new Map()
+export async function prepareCar(spec) {
+  if (!spec.local || models.has(spec.id)) return
+  if (!pending.has(spec.id)) {
+    pending.set(
+      spec.id,
+      import('./imported-car.js')
+        .then((m) => m.importedCar(spec))
+        .then((car) => models.set(spec.id, car))
+        .finally(() => pending.delete(spec.id)),
+    )
+  }
+  await pending.get(spec.id)
 }
 export function factoryCar(spec) {
- if(spec.local&&!models.has(spec.id))throw Error('Модель ещё не загружена')
+  if (spec.local && !models.has(spec.id)) throw Error('Модель ещё не загружена')
   if (!models.has(spec.id)) models.set(spec.id, buildCar(spec))
   return models.get(spec.id)
 }
@@ -184,15 +202,28 @@ export function buildCar(spec) {
     body = new T.Group()
   root.scale.set(pony ? 1.035 : phantom ? 1.057 : hatch ? 0.9 : sport ? 1 : 0.945, 1, spec.length / 4.6)
   root.add(body)
-  const paintwork = new T.MeshPhysicalMaterial({color:spec.color,metalness:.56,roughness:.27,clearcoat:.76,clearcoatRoughness:.18})
-  const grime={value:0}
-  paintwork.onBeforeCompile=shader=>{
-    shader.uniforms.grime=grime
-    shader.vertexShader='varying vec3 localPos;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nlocalPos=position;')
-    shader.fragmentShader='varying vec3 localPos;uniform float grime;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+  const paintwork = new T.MeshPhysicalMaterial({
+    color: spec.color,
+    metalness: 0.56,
+    roughness: 0.27,
+    clearcoat: 0.76,
+    clearcoatRoughness: 0.18,
+  })
+  const grime = { value: 0 }
+  paintwork.onBeforeCompile = (shader) => {
+    shader.uniforms.grime = grime
+    shader.vertexShader =
+      'varying vec3 localPos;\n' +
+      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nlocalPos=position;')
+    shader.fragmentShader =
+      'varying vec3 localPos;uniform float grime;\n' +
+      shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
       float grain=fract(sin(dot(floor(localPos*52.),vec3(13.71,23.18,7.99)))*1554.3);
       float dirtAmount=grime*(0.39+grain*0.65)*(1.-smoothstep(.32,1.35,localPos.y));
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.18,.098,.044),dirtAmount);`)
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.18,.098,.044),dirtAmount);`,
+      )
   }
   paintwork.map = lacquer()
   paintwork.roughnessMap = paintwork.map
@@ -393,15 +424,15 @@ export function buildCar(spec) {
         ).rotation.x = Math.PI / 2
       b(rim, 0.58, 0.286, 2.31, 0.78, 0.073, 0.102, 0.016)
     }
-    strut(black,[.54,nose+.117,-2.05],[.6,belt-.018,-1.27],.012)
-    strut(rim,[.873,belt+.015,-1.246],[top+.032,high-.065,front],.015)
-    strut(black,[.99,belt-.116,-1.02],[.968,belt-.1,.02],.014)
-    strut(black,[.968,belt-.1,.02],[1.008,belt-.11,1.026],.014)
-    for(let j=0;j<7;j++)b(black,.12+j*.077,.217,2.322,.023,.093,.149,.007)
-    b(lamps,.24,belt-.069,2.32,.46,.017,.024)
-    b(black,.69,nose-.227,-2.315,.46,.032,.075,.009)
-    b(headlights,.759,.344,-2.342,.169,.026,.037,.008)
-    for(let j=0;j<3;j++)b(rim,.36+j*.09,belt-.015,-1.106,.037,.021,.34)
+    strut(black, [0.54, nose + 0.117, -2.05], [0.6, belt - 0.018, -1.27], 0.012)
+    strut(rim, [0.873, belt + 0.015, -1.246], [top + 0.032, high - 0.065, front], 0.015)
+    strut(black, [0.99, belt - 0.116, -1.02], [0.968, belt - 0.1, 0.02], 0.014)
+    strut(black, [0.968, belt - 0.1, 0.02], [1.008, belt - 0.11, 1.026], 0.014)
+    for (let j = 0; j < 7; j++) b(black, 0.12 + j * 0.077, 0.217, 2.322, 0.023, 0.093, 0.149, 0.007)
+    b(lamps, 0.24, belt - 0.069, 2.32, 0.46, 0.017, 0.024)
+    b(black, 0.69, nose - 0.227, -2.315, 0.46, 0.032, 0.075, 0.009)
+    b(headlights, 0.759, 0.344, -2.342, 0.169, 0.026, 0.037, 0.008)
+    for (let j = 0; j < 3; j++) b(rim, 0.36 + j * 0.09, belt - 0.015, -1.106, 0.037, 0.021, 0.34)
     if (estate) strut(rim, [0.61, high + 0.075, front], [0.61, high + 0.075, back], 0.057)
     if (mini) b(black, 0.31, nose + 0.142, -1.92, 0.17, 0.028, 0.34).rotation.x = -0.14
     if (arrow) for (let k = 0; k < 4; k++) b(black, 0.61, belt + 0.06, 1.49 + k * 0.12, 0.43, 0.028, 0.077)
@@ -563,18 +594,27 @@ export function buildCar(spec) {
     }
   weld(scratches)
   body.add(scratches)
-  const cracks=new T.Group()
+  const cracks = new T.Group()
   body.add(cracks)
-  const shard=new T.LineBasicMaterial({color:0xddfaff,transparent:true,opacity:.73})
-  for(const [a,b,y0,y1] of [[-1.34,front,belt,high-.012],[edge+.02,back,belt+.04,high-.012]]){
-   for(let i=0;i<9;i++){
-     const points=[]
-     for(let j=0;j<=4;j++){
-       const t=.43+.075*j*Math.sin(i*2.39)
-       points.push(new T.Vector3(.26+.07*j*Math.cos(i*2.39)+.016*Math.sin(i*j),y0+(y1-y0)*t+.018,a+(b-a)*t))
-     }
-     cracks.add(new T.Line(new T.BufferGeometry().setFromPoints(points),shard))
-   }
+  const shard = new T.LineBasicMaterial({ color: 0xddfaff, transparent: true, opacity: 0.73 })
+  for (const [a, b, y0, y1] of [
+    [-1.34, front, belt, high - 0.012],
+    [edge + 0.02, back, belt + 0.04, high - 0.012],
+  ]) {
+    for (let i = 0; i < 9; i++) {
+      const points = []
+      for (let j = 0; j <= 4; j++) {
+        const t = 0.43 + 0.075 * j * Math.sin(i * 2.39)
+        points.push(
+          new T.Vector3(
+            0.26 + 0.07 * j * Math.cos(i * 2.39) + 0.016 * Math.sin(i * j),
+            y0 + (y1 - y0) * t + 0.018,
+            a + (b - a) * t,
+          ),
+        )
+      }
+      cracks.add(new T.Line(new T.BufferGeometry().setFromPoints(points), shard))
+    }
   }
   const smoke = new T.Group()
   for (let i = 0; i < 7; i++)
@@ -604,7 +644,9 @@ export function buildCar(spec) {
       panel.setXYZ(
         i / 3,
         x * (1 - 0.12 * p.sideDamage * Math.max(0, 1 - Math.abs(z))),
-        y + (z< -1.32 && y>.54?p.front*.145*Math.sin((z+1.32)*-3):0)+ dent * (0.2 + 0.07 * Math.cos(21 * x)),
+        y +
+          (z < -1.32 && y > 0.54 ? p.front * 0.145 * Math.sin((z + 1.32) * -3) : 0) +
+          dent * (0.2 + 0.07 * Math.cos(21 * x)),
         z - Math.sign(z) * dent * 0.3,
       )
     }
@@ -622,8 +664,8 @@ export function buildCar(spec) {
   function update(p, dt) {
     time += dt
     damage(p)
-    grime.value=p.dirt??0
-    cracks.visible=p.damage>.43
+    grime.value = p.dirt ?? 0
+    cracks.visible = p.damage > 0.43
     fire.visible = !!p.boost
     fire.children[1].visible = p.nitro === 2
     for (const jet of fire.children) jet.scale.y = 0.8 + 0.23 * Math.sin(time * 42)
@@ -653,7 +695,8 @@ export function buildCar(spec) {
     body.rotation.x = T.MathUtils.damp(body.rotation.x, p.accel * 0.003, 9, dt)
     body.position.y = T.MathUtils.damp(
       body.position.y,
-      (p.bounce??0)-(p.spec.suspension ?? 0) * 0.017 +
+      (p.bounce ?? 0) -
+        (p.spec.suspension ?? 0) * 0.017 +
         Math.sin(p.z * 1.28 + p.x) * Math.min(0.012, Math.abs(p.v) * 0.00057),
       18,
       dt,
@@ -674,15 +717,17 @@ export function sedan(color, variant = 0, far = false) {
     [2.12, 3.44, 0.28],
     [1.27, 2.19, 0.15],
     [1.73, 3.17, 0.37],
-    [1.32, 2.32, -0.07],[1.92,3.61,.12],[1.49,2.44,-.06],
+    [1.32, 2.32, -0.07],
+    [1.92, 3.61, 0.12],
+    [1.49, 2.44, -0.06],
   ][variant]
   const depth = variant === 1 ? 3.92 : 4.35
   box(car, body, 0, 0.59, 0, 1.86, 0.79, depth, far ? 0 : 0.145)
   box(car, glass, 0, (height + 0.78) / 2, offset, 1.68, height - 0.78, roofLength, far ? 0 : 0.195)
   box(car, body, 0, height, offset, 1.52, 0.083, roofLength - 0.32)
-  if(variant===6||variant===7){
-   box(car,variant===6?black:rim,0,.44,0,1.94,.13,depth+.07)
-   for(const k of [-1,1])box(car,body,.82*k,1.29,-1.03,.095,.69,.095)
+  if (variant === 6 || variant === 7) {
+    box(car, variant === 6 ? black : rim, 0, 0.44, 0, 1.94, 0.13, depth + 0.07)
+    for (const k of [-1, 1]) box(car, body, 0.82 * k, 1.29, -1.03, 0.095, 0.69, 0.095)
   }
   if (variant === 4) for (const x of [-0.6, 0.6]) box(car, black, x, height + 0.08, 0.39, 0.066, 0.071, 2.7)
   if (variant === 5) box(car, body, 0, 1.11, 1.91, 1.7, 0.11, 0.29)
@@ -720,37 +765,55 @@ export function patrol() {
     )
   return model
 }
-function coach(type,far){
- const group=new T.Group()
- const [length,color,number]={
-   truck:[6.5,0xc34023,''],bus:[8.4,0xe29d29,'7'],minibus:[5.7,0xf2eed9,'14'],tram:[11.2,0xce402f,'3'],trolley:[9.6,0x208ab9,'1']
- }[type]
- const skin=metal(color,.21,.47),shell=metal(0xece6d6,.18,.38)
- const h=type==='minibus'?2.51:3.29,half=length/2
- box(group,skin,0,.81,0,2.38,1.08,length,far?0:.15)
- box(group,glass,0,(h+1.05)/2,0,2.31,h-1.42,length-.07,far?0:.19)
- box(group,shell,0,h-.23,0,2.39,.4,length-.1,far?0:.12)
- if(type==='truck')box(group,shell,0,2.03,1.11,2.48,2.75,length-2.03)
- for(const k of [-1,1]){
-  box(group,red,k*.82,.8,half,.41,.26,.06)
-  box(group,bulb,k*.8,.79,-half,.54,.19,.06)
-  box(group,skin,k*1.17,1.32,0,.062,.28,length-.17)
-  if(!far)for(let z=-half+.25;z<half;z+=1.36)box(group,shell,k*1.16,(h+1)/2,z,.06,h-1.41,.11)
-  for(const z of [-half+1.38,half-1.38]){
-    part(group,new T.CylinderGeometry(.43,.43,.22,14),rubber,k*1.08,.43,z).rotation.z=Math.PI/2
-    if(!far)part(group,new T.CylinderGeometry(.25,.25,.24,14),rim,k*1.09,.43,z).rotation.z=Math.PI/2
+function coach(type, far) {
+  const group = new T.Group()
+  const [length, color, number] = {
+    truck: [6.5, 0xc34023, ''],
+    bus: [8.4, 0xe29d29, '7'],
+    minibus: [5.7, 0xf2eed9, '14'],
+    tram: [11.2, 0xce402f, '3'],
+    trolley: [9.6, 0x208ab9, '1'],
+  }[type]
+  const skin = metal(color, 0.21, 0.47),
+    shell = metal(0xece6d6, 0.18, 0.38)
+  const h = type === 'minibus' ? 2.51 : 3.29,
+    half = length / 2
+  box(group, skin, 0, 0.81, 0, 2.38, 1.08, length, far ? 0 : 0.15)
+  box(group, glass, 0, (h + 1.05) / 2, 0, 2.31, h - 1.42, length - 0.07, far ? 0 : 0.19)
+  box(group, shell, 0, h - 0.23, 0, 2.39, 0.4, length - 0.1, far ? 0 : 0.12)
+  if (type === 'truck') box(group, shell, 0, 2.03, 1.11, 2.48, 2.75, length - 2.03)
+  for (const k of [-1, 1]) {
+    box(group, red, k * 0.82, 0.8, half, 0.41, 0.26, 0.06)
+    box(group, bulb, k * 0.8, 0.79, -half, 0.54, 0.19, 0.06)
+    box(group, skin, k * 1.17, 1.32, 0, 0.062, 0.28, length - 0.17)
+    if (!far)
+      for (let z = -half + 0.25; z < half; z += 1.36)
+        box(group, shell, k * 1.16, (h + 1) / 2, z, 0.06, h - 1.41, 0.11)
+    for (const z of [-half + 1.38, half - 1.38]) {
+      part(group, new T.CylinderGeometry(0.43, 0.43, 0.22, 14), rubber, k * 1.08, 0.43, z).rotation.z =
+        Math.PI / 2
+      if (!far)
+        part(group, new T.CylinderGeometry(0.25, 0.25, 0.24, 14), rim, k * 1.09, 0.43, z).rotation.z =
+          Math.PI / 2
+    }
+    if (type === 'tram' || type === 'trolley')
+      box(group, black, k * 0.28, 4.59, 1.2, 0.063, 3.54, 0.063).rotation.x = 0.737
   }
-  if(type==='tram'||type==='trolley')box(group,black,k*.28,4.59,1.2,.063,3.54,.063).rotation.x=.737
- }
- if(number){
-  const sign=new T.MeshBasicMaterial({map:paint(128,64,c=>{
-    c.fillStyle='#141922';c.fillRect(0,0,128,64)
-    c.fillStyle='#ffba4c';c.font='bold 54px sans-serif';c.textAlign='center';c.fillText(number,64,52)
-  })})
-  box(group,sign,0,h-.49,-half,.91,.46,.085)
- }
- weld(group)
- return group
+  if (number) {
+    const sign = new T.MeshBasicMaterial({
+      map: paint(128, 64, (c) => {
+        c.fillStyle = '#141922'
+        c.fillRect(0, 0, 128, 64)
+        c.fillStyle = '#ffba4c'
+        c.font = 'bold 54px sans-serif'
+        c.textAlign = 'center'
+        c.fillText(number, 64, 52)
+      }),
+    })
+    box(group, sign, 0, h - 0.49, -half, 0.91, 0.46, 0.085)
+  }
+  weld(group)
+  return group
 }
 
 export function trafficPool(scene) {
@@ -763,7 +826,13 @@ export function trafficPool(scene) {
   function acquire(key) {
     if (!cache.has(key)) {
       const color = palette[key % palette.length]
-      cache.set(key, { free: [], model:typeof key==="string"?coach(key.split("/")[0],key.endsWith("/1")):sedan(color, key % 8, key >= palette.length) })
+      cache.set(key, {
+        free: [],
+        model:
+          typeof key === 'string'
+            ? coach(key.split('/')[0], key.endsWith('/1'))
+            : sedan(color, key % 8, key >= palette.length),
+      })
     }
     const group = cache.get(key)
     const car = group.free.pop() ?? group.model.clone()
@@ -773,7 +842,12 @@ export function trafficPool(scene) {
   return (cars, p, range, lead) => {
     for (const car of cars) {
       const dist = Math.hypot(car.x - p.x, car.z - p.z)
-      const key = dist >= range ? -1 : car.type?car.type+'/'+Number(dist>64): (car.id % palette.length) + (dist > 52 ? palette.length : 0)
+      const key =
+        dist >= range
+          ? -1
+          : car.type
+            ? car.type + '/' + Number(dist > 64)
+            : (car.id % palette.length) + (dist > 52 ? palette.length : 0)
       if (key !== car.lod) {
         if (car.model) {
           scene.remove(car.model)

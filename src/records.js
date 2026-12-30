@@ -63,7 +63,7 @@ export function records(navigate, active) {
     } else {
       const visited = zones.filter(([name]) => p.visited.includes(name)).length
       const done = courses.filter((c) => p.done.includes(c.id)).length
-      heading('Карьера　·　'+completion(p)+'%')
+      heading('Карьера　·　' + completion(p) + '%')
       row('Баланс', money(p.cash))
       row('Репутация', 'Ур. ' + level(p) + '　' + (p.rep % 300) + ' / 300 REP')
       row(
@@ -96,15 +96,15 @@ export function records(navigate, active) {
   view($('#summary'))
 }
 
-export function completion(p){
- const visited=zones.filter(([name])=>p.visited.includes(name)).length
- const done=courses.filter(c=>p.done.includes(c.id)).length
-      const score =
-        done +
-        visited +
-        badges.filter((b) => p.tokens.includes(b.name)).length +
-        secrets.filter((s) => p.found.includes(s.name)).length +
-        Number(p.discoveries.includes(barn.name))
-      const total = courses.length + zones.length + secrets.length + badges.length + 1
-return Math.floor(100*score/total)
+export function completion(p) {
+  const visited = zones.filter(([name]) => p.visited.includes(name)).length
+  const done = courses.filter((c) => p.done.includes(c.id)).length
+  const score =
+    done +
+    visited +
+    badges.filter((b) => p.tokens.includes(b.name)).length +
+    secrets.filter((s) => p.found.includes(s.name)).length +
+    Number(p.discoveries.includes(barn.name))
+  const total = courses.length + zones.length + secrets.length + badges.length + 1
+  return Math.floor((100 * score) / total)
 }

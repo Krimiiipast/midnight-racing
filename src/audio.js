@@ -81,14 +81,17 @@ export function sound() {
       1.08,
     )
 
-    const shift=previous-rpm>.32&&gas&&speed>4
+    const shift = previous - rpm > 0.32 && gas && speed > 4
     const muscle = p.spec.type === 'Маслкар'
     const sport = ['sport', 'kaido', 'blitz', 'phantom', 'arrow'].includes(p.spec.id)
-    previous=rpm
-    const classic=p.spec.id==='classic'||p.spec.id==='mustang'
-    const modern=['blitz','giulia','phantom'].includes(p.spec.id)
-    const pitch = (muscle ? 16 : modern?30:classic?19:sport||p.spec.local ? 32 : 24) + (1600 / p.spec.mass) * 9 + p.spec.power * 0.019
-    const hz = pitch * (0.62 + rev * 3.1) + Math.sin(now * 29) * (classic?2.45:.74)
+    previous = rpm
+    const classic = p.spec.id === 'classic' || p.spec.id === 'mustang'
+    const modern = ['blitz', 'giulia', 'phantom'].includes(p.spec.id)
+    const pitch =
+      (muscle ? 16 : modern ? 30 : classic ? 19 : sport || p.spec.local ? 32 : 24) +
+      (1600 / p.spec.mass) * 9 +
+      p.spec.power * 0.019
+    const hz = pitch * (0.62 + rev * 3.1) + Math.sin(now * 29) * (classic ? 2.45 : 0.74)
     ramp(filter.frequency, 160 + p.spec.power * 0.65 + rev * 480 + gas * 380)
     ramp(rumble.node.frequency, hz * 0.751 + Math.sin(now * 24) * 1.3)
     ramp(rumble.gain, muscle ? (0.11 + 0.09 * gas) * (0.86 + 0.14 * Math.sin(now * 39)) : 0.018)
@@ -96,17 +99,27 @@ export function sound() {
     ramp(intake.gain, (sport ? 0.091 : 0.028) * (rev + 0.3 * gas))
     ramp(city, rural ? 0.018 : 0.13, 0.7)
     ramp(wind, rural ? 0.11 + 0.025 * Math.sin(now * 0.92) : 0.02, 0.7)
-    ramp(rainfall, Number(rain||0)*.09, 0.35)
+    ramp(rainfall, Number(rain || 0) * 0.09, 0.35)
     ramp(motor.node.frequency, hz, 0.041)
     ramp(pulse.node.frequency, hz * (p.spec.power > 300 ? 2.01 : 1.51))
     ramp(exhaust.node.frequency, hz * 0.502)
     ramp(motor.gain, 0.069 + gas * 0.103 + start * 0.12)
     ramp(pulse.gain, 0.054 + rev * 0.07)
-    ramp(exhaust.gain, (muscle ? 0.16 : modern?.08:0.11) + rev * 0.08+(shift?.15:0))
+    ramp(exhaust.gain, (muscle ? 0.16 : modern ? 0.08 : 0.11) + rev * 0.08 + (shift ? 0.15 : 0))
     ramp(ignition, age < 0.29 ? 0.83 : 0, 0.04)
-    ramp(gravel, (gas + start) * (classic?.35:.23) + p.damage * 0.46+(shift?.55:0)+Math.min(.4,(p.grit??0)*speed*.035))
+    ramp(
+      gravel,
+      (gas + start) * (classic ? 0.35 : 0.23) +
+        p.damage * 0.46 +
+        (shift ? 0.55 : 0) +
+        Math.min(0.4, (p.grit ?? 0) * speed * 0.035),
+    )
     ramp(air, Math.min(0.4, speed * 0.006))
-    ramp(tyres, (p.grit??0)*Math.min(.22,Math.abs(p.v)*.013)+clamp((Math.abs(p.side) - 1.9) * 0.053, 0, 0.54))
+    ramp(
+      tyres,
+      (p.grit ?? 0) * Math.min(0.22, Math.abs(p.v) * 0.013) +
+        clamp((Math.abs(p.side) - 1.9) * 0.053, 0, 0.54),
+    )
     ramp(spin, gas && ((speed < 6 && p.accel > 4) || input.hand) ? 0.32 : 0)
     ramp(boost, p.boost ? 0.48 : 0)
     if (impact > 3 && now - lastImpact > 0.16) {
@@ -138,7 +151,12 @@ export function sound() {
       const { a, x, z, d } = nearby[i]
       const radial = ((p.v * s - a.v * Math.sin(a.yaw)) * x + (a.v * Math.cos(a.yaw) - p.v * c) * z) / d
       ramp(pan, clamp((x * c + z * s) / d, -1, 1))
-      ramp(node.frequency, (({tram:195,trolley:244,bus:42,minibus:63,truck:38}[a.type]??66) + a.v * (a.type==='trolley'?12:3.5)) * clamp(340 / (340 - radial), 0.73, 1.36))
+      ramp(
+        node.frequency,
+        (({ tram: 195, trolley: 244, bus: 42, minibus: 63, truck: 38 }[a.type] ?? 66) +
+          a.v * (a.type === 'trolley' ? 12 : 3.5)) *
+          clamp(340 / (340 - radial), 0.73, 1.36),
+      )
       ramp(gain, 0.24 / (1 + (d / 10) ** 2))
     })
   }

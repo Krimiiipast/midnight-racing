@@ -97,7 +97,7 @@ export function raceView(scene, events, player, followCam, onShop) {
     $('#notice').textContent = events.notice
     if (phase === 'shop') {
       $('#join').disabled = false
-      $('#join').textContent = 'E　·　'+events.shop.name
+      $('#join').textContent = 'E　·　' + events.shop.name
     }
     $('#raceInfo').hidden = !racing
     $('#count').hidden = phase !== 'countdown'

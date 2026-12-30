@@ -14,7 +14,7 @@ test('career persists unique victories, missions, achievements and equipped part
   award(p, 'express', 'done')
   award(p, 'three', 'wins')
   let stored
-  storeSlot(1,p, { getItem:()=>null,setItem: (k, v) => (stored = v) })
+  storeSlot(1, p, { getItem: () => null, setItem: (k, v) => (stored = v) })
   const q = profile(JSON.parse(stored))
   assert.deepEqual(p, q)
   assert.ok(q.achievements.includes('courier') && earned(q, 'series'))

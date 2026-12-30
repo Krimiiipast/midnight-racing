@@ -1,4 +1,4 @@
-import {stops} from './transit.js'
+import { stops } from './transit.js'
 import { directions, zoneAt, zones, streets, distance, inMap } from './navigation.js'
 import { roads, places, services, river, circles, lots, border } from './roads.js'
 import { roadsX, roadsZ, width, clamp } from './drive.js'
@@ -40,7 +40,7 @@ function base(world) {
     123,
     '#184c68',
   )
-  for (const { path: line, w } of roads) path(c, line, w, w<=8?'#dca360':'#8f9ea3')
+  for (const { path: line, w } of roads) path(c, line, w, w <= 8 ? '#dca360' : '#8f9ea3')
   c.fillStyle = '#66767f'
   for (const l of lots) c.fillRect(l.x - l.w / 2, l.z - l.d / 2, l.w, l.d)
   for (const [x, z] of circles) {
@@ -152,9 +152,13 @@ export function atlas(world, p, events) {
   }
   function markers() {
     return [
-      ...(zoom>.27?stops:[]),
+      ...(zoom > 0.27 ? stops : []),
       ...places.map((l) => ({ ...l, color: '#a6c4df', icon: profile.found.includes(l.name) ? '✓' : '◆' })),
-      ...services.map((l) => ({ ...l, color:l.kind==='fuel'?amber:cyan, icon: l.kind==='fuel'?'А':l.kind==='wash'?'М':'С' })),
+      ...services.map((l) => ({
+        ...l,
+        color: l.kind === 'fuel' ? amber : cyan,
+        icon: l.kind === 'fuel' ? 'А' : l.kind === 'wash' ? 'М' : 'С',
+      })),
       ...events.available.map((c) => {
         const locked = !earned(profile, c.unlock)
         const done = profile.done.includes(c.id)
@@ -188,11 +192,11 @@ export function atlas(world, p, events) {
         c.setLineDash([6 / zoom, 5 / zoom])
         c.strokeRect(x, z, a - x, b - z)
         c.setLineDash([])
-        if (zoom > 0.32 || (a - x) * zoom > 98 || ['Пригорское','Цыбульники','Починок'].includes(name))
+        if (zoom > 0.32 || (a - x) * zoom > 98 || ['Пригорское', 'Цыбульники', 'Починок'].includes(name))
           caption(c, (x + a) / 2, z + (b - z) * 0.32, name.toUpperCase(), 0, '#a4ced2', zoom > 0.24 ? 13 : 10)
       }
       for (const [name, x, z, a] of streets)
-        if (zoom > 0.46 || z > 1450) caption(c, x, z, name, a, '#f1e2bd', 11)
+        if (zoom > 0.46 || (zoom > 0.16 && z > 1450)) caption(c, x, z, name, a, '#f1e2bd', 11)
     }
     navigate()
     if (route && !events.active) {
@@ -247,7 +251,7 @@ export function atlas(world, p, events) {
     c.translate(-cx, -cz)
     draw(c)
     for (const m of markers()) {
-      if(zoom<.12&&hover?.name!==m.name)continue
+      if (zoom < 0.12 && hover?.name !== m.name) continue
       dot(c, m.x, m.z, (hover?.name === m.name ? 14 : 10) / zoom, m.color, m.icon)
       if (zoom > 0.82 || hover?.name === m.name) {
         c.font = 'bold ' + 13 / zoom + 'px sans-serif'

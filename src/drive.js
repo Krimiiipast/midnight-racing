@@ -1,4 +1,13 @@
-import { surfaceAt,surfaces, highway, circles, inCore, closest, outerDistrict } from './roads.js'
+import {
+  surfaceAt,
+  surfaces,
+  southernHighway,
+  highway,
+  circles,
+  inCore,
+  closest,
+  outerDistrict,
+} from './roads.js'
 import { fleet, thrust } from './fleet.js'
 export const roadsX = [-565, -437, -275, -154, 0, 124, 290, 412, 565]
 export const roadsZ = [-565, -415, -303, -132, 0, 163, 267, 425, 565]
@@ -11,7 +20,11 @@ export const spawn = (spec = fleet[0]) => ({
   tank: 1,
   boost: false,
   recharge: 0,
-  damage: 0,dirt:0,bounce:0,wet:0,grit:0,
+  damage: 0,
+  dirt: 0,
+  bounce: 0,
+  wet: 0,
+  grit: 0,
   front: 0,
   rear: 0,
   sideDamage: 0,
@@ -104,8 +117,12 @@ function collide(p, world, traffic) {
     }
     for (const car of traffic) {
       if (Math.abs(p.x - car.x) > 10 || Math.abs(p.z - car.z) > 10) continue
-      const half=(car.length??4.1)*.5-.95
-      const end=clamp((p.x+s*offset-car.x)*Math.sin(car.yaw)-(p.z-c*offset-car.z)*Math.cos(car.yaw),-half,half)
+      const half = (car.length ?? 4.1) * 0.5 - 0.95
+      const end = clamp(
+        (p.x + s * offset - car.x) * Math.sin(car.yaw) - (p.z - c * offset - car.z) * Math.cos(car.yaw),
+        -half,
+        half,
+      )
       {
         const x = p.x + s * offset - car.x - end * Math.sin(car.yaw)
         const z = p.z - c * offset - car.z + end * Math.cos(car.yaw)
@@ -118,19 +135,31 @@ function collide(p, world, traffic) {
 
 export function drive(p, input, dt, world, traffic = []) {
   const spec = p.spec
-  if(!p.surface||Math.abs(p.x-p.sampleX)+Math.abs(p.z-p.sampleZ)>1||p.sampleWet!== (p.wet>.45)){
-    p.surface=world.height?surfaceAt(p.x,p.z,p.wet):'asphalt'
-    p.sampleX=p.x;p.sampleZ=p.z;p.sampleWet=p.wet>.45
+  if (
+    !p.surface ||
+    Math.abs(p.x - p.sampleX) + Math.abs(p.z - p.sampleZ) > 1 ||
+    p.sampleWet !== p.wet > 0.45
+  ) {
+    p.surface = world.height ? surfaceAt(p.x, p.z, p.wet) : 'asphalt'
+    p.sampleX = p.x
+    p.sampleZ = p.z
+    p.sampleWet = p.wet > 0.45
   }
-  const [traction,drag,rough,soil]=surfaces[p.surface]
-  const inertia=clamp(1350/spec.mass,.76,1.26)
-  const grip=p.gripFactor=damp(p.gripFactor??traction,traction*(1-.055*p.wet),12,dt)
-  p.grit=damp(p.grit,rough,12,dt)
-  p.bounce=damp(p.bounce,rough*Math.min(.086,Math.abs(p.v)*.005)*Math.sin(2.4*p.x+1.6*p.z)/(1+(spec.suspension??0)*.15),24,dt)
+  const [traction, drag, rough, soil] = surfaces[p.surface]
+  const inertia = clamp(1350 / spec.mass, 0.76, 1.26)
+  const grip = (p.gripFactor = damp(p.gripFactor ?? traction, traction * (1 - 0.055 * p.wet), 12, dt))
+  p.grit = damp(p.grit, rough, 12, dt)
+  p.bounce = damp(
+    p.bounce,
+    (rough * Math.min(0.086, Math.abs(p.v) * 0.005) * Math.sin(2.4 * p.x + 1.6 * p.z)) /
+      (1 + (spec.suspension ?? 0) * 0.15),
+    24,
+    dt,
+  )
   const gas = Number(input.up) - Number(input.down)
   const speed = Math.abs(p.v)
   const turn = Number(input.right) - Number(input.left)
-  p.steer = damp(p.steer, turn, turn ? 6.6*inertia : 10*inertia, dt)
+  p.steer = damp(p.steer, turn, turn ? 6.6 * inertia : 10 * inertia, dt)
   p.brake = !!input.hand || gas * p.v < 0
   p.impact = 0
   const rolling = 1.12 + 0.00075 * speed * speed
@@ -149,7 +178,7 @@ export function drive(p, input, dt, world, traffic = []) {
         : gas < 0
           ? -4.8
           : -Math.sign(p.v) * rolling
-  p.accel = damp(p.accel, effort*grip-Math.sign(p.v)*drag*speed, (p.brake ? 18 : 9)*inertia, dt)
+  p.accel = damp(p.accel, effort * grip - Math.sign(p.v) * drag * speed, (p.brake ? 18 : 9) * inertia, dt)
   if (p.brake || !gas) {
     p.v = Math.sign(p.v) * Math.max(0, speed - Math.abs(p.accel) * dt)
     if (!p.v) p.accel = 0
@@ -157,11 +186,13 @@ export function drive(p, input, dt, world, traffic = []) {
     p.v = clamp(p.v + p.accel * dt, -13, Math.max(speed, (spec.top / 3.6) * (p.boost ? 1.18 : 1)))
   }
   const angle =
-    ((p.steer * Math.sqrt(grip)*Math.tanh(p.v / 6) * spec.turn) / (1 + speed * 0.026)) * dt * (input.hand ? 1.7 : 1)
+    ((p.steer * Math.sqrt(grip) * Math.tanh(p.v / 6) * spec.turn) / (1 + speed * 0.026)) *
+    dt *
+    (input.hand ? 1.7 : 1)
   p.yaw += angle
   // Rotate momentum into the new body frame before applying tyre grip.
   const forward = p.v * Math.cos(angle) + p.side * Math.sin(angle)
-  p.side = damp(p.side * Math.cos(angle) - p.v * Math.sin(angle), 0, input.hand ? 1.55 : spec.grip*grip, dt)
+  p.side = damp(p.side * Math.cos(angle) - p.v * Math.sin(angle), 0, input.hand ? 1.55 : spec.grip * grip, dt)
   p.v = forward
   if (world.height && !inCore(p.x, p.z)) {
     const rise = world.height(p.x + Math.sin(p.yaw), p.z - Math.cos(p.yaw)) - world.height(p.x, p.z)
@@ -181,7 +212,7 @@ export function drive(p, input, dt, world, traffic = []) {
   // Sample resolved displacement, including lateral slide. Recovery never contributes.
   const dy = world.height ? world.height(p.x, p.z) - world.height(x, z) : 0
   p.travel = Math.hypot(p.x - x, p.z - z, dy)
-  p.dirt=Math.min(1,p.dirt+p.travel*soil)
+  p.dirt = Math.min(1, p.dirt + p.travel * soil)
   const measured = (3.6 * p.travel) / dt
   p.kmh = damp(p.kmh, measured, 15, dt)
   if (measured < 0.1 && p.kmh < 0.5) p.kmh = 0
@@ -198,7 +229,8 @@ export function resetToRoad(p, traffic) {
   const vertical = Math.abs(p.x - x) < Math.abs(p.z - z)
   const dir = (vertical ? Math.cos(p.yaw) : Math.sin(p.yaw)) >= 0 ? 1 : -1
   const spot = spawn(p.spec)
-  for (const key of ['damage','dirt', 'front', 'rear', 'sideDamage', 'nitro', 'tank', 'recharge']) spot[key] = p[key]
+  for (const key of ['damage', 'dirt', 'front', 'rear', 'sideDamage', 'nitro', 'tank', 'recharge'])
+    spot[key] = p[key]
   if (!inCore(p.x, p.z)) {
     let r = closest(p.x, p.z)
     for (const [x, z] of circles)
@@ -353,8 +385,12 @@ export function makeTraffic() {
   }
   const route = lane(spine).concat(lane([...spine].reverse()))
   flow(route, 8, 18)
+  flow(lane(southernHighway).concat(lane([...southernHighway].reverse())), 14, 19)
   cars.forEach((car, id) => {
-    if(id%19===9){car.type="truck";car.length=6.5}
+    if (id % 19 === 9) {
+      car.type = 'truck'
+      car.length = 6.5
+    }
     car.id = id
     car.v = car.speed
   })
@@ -407,7 +443,11 @@ export function moveTraffic(cars, player, stepTime, time = 0, frame = 0) {
     if (frame % 3 && (Math.abs(player.x - car.x) > 245 || Math.abs(player.z - car.z) > 245)) continue
     const dt = car.pending
     car.pending = 0
-    if(car.wait>0){car.wait-=dt;car.v=0;continue}
+    if (car.wait > 0) {
+      car.wait -= dt
+      car.v = 0
+      continue
+    }
     const [x, z] = car.path[car.step],
       dx = x - car.x,
       dz = z - car.z
@@ -419,8 +459,8 @@ export function moveTraffic(cars, player, stepTime, time = 0, frame = 0) {
     const ux = dx / dist,
       uz = dz / dist
     let limit = allowedSpeed(car, ux, uz, time)
-    const stop=car.path[car.step][2]
-    if(stop)limit=Math.min(limit,Math.sqrt(dist*8)+.3)
+    const stop = car.path[car.step][2]
+    if (stop) limit = Math.min(limit, Math.sqrt(dist * 8) + 0.3)
     function yieldTo(other) {
       if (other === car) return
       const a = other.x - car.x,
@@ -428,7 +468,7 @@ export function moveTraffic(cars, player, stepTime, time = 0, frame = 0) {
       const ahead = a * ux + b * uz,
         lateral = Math.abs(a * uz - b * ux)
       if (ahead <= 0 || ahead > 23 || lateral > 2.35) return
-      const gap = ahead - 1.2 - ((car.length??4.1)+(other.length??4.1))/2
+      const gap = ahead - 1.2 - ((car.length ?? 4.1) + (other.length ?? 4.1)) / 2
       limit = Math.min(limit, Math.sqrt(Math.max(0, gap * 10)))
     }
     yieldTo(player)
@@ -446,8 +486,11 @@ export function moveTraffic(cars, player, stepTime, time = 0, frame = 0) {
     car.x += ux * step
     car.z += uz * step
     if (step >= dist) {
-       car.step = (car.step + 1) % car.path.length
-       if(stop){car.wait=4;car.v=0}
+      car.step = (car.step + 1) % car.path.length
+      if (stop) {
+        car.wait = 4
+        car.v = 0
+      }
     }
   }
 }

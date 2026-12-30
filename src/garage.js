@@ -20,7 +20,7 @@ import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { fleet as allCars, sprint } from './fleet.js'
-import { factoryCar,prepareCar } from './car.js'
+import { factoryCar, prepareCar } from './car.js'
 import { spawn } from './drive.js'
 import { paint } from './textures.js'
 
@@ -55,7 +55,7 @@ export function showroom(onChoose) {
     return item
   }
   const dark = new T.MeshStandardMaterial({ color: 0x18202d, metalness: 0.65, roughness: 0.36 })
-  const strip = new T.MeshBasicMaterial({ color: 0xd9ff49 })
+  const strip = new T.MeshBasicMaterial({ color: 0x54f4e4 })
   const wall = paint(1024, 256, (c) => {
     c.fillStyle = '#192330'
     c.fillRect(0, 0, 1024, 256)
@@ -66,7 +66,7 @@ export function showroom(onChoose) {
     c.fillStyle = '#556677'
     c.font = 'italic 900 78px sans-serif'
     c.fillText('MIDNIGHT', 104, 154)
-    c.fillStyle = '#8c9969'
+    c.fillStyle = '#51c1bd'
     c.fillText('RACING', 544, 154)
     c.fillStyle = '#bcced6'
     c.fillRect(0, 20, 1024, 3)
@@ -151,6 +151,7 @@ export function showroom(onChoose) {
     model.update(
       {
         ...spawn(after),
+        dirt: workshop.player.dirt,
         x: 0,
         z: 0,
         ...(fix
@@ -184,7 +185,7 @@ export function showroom(onChoose) {
     const sheet = document.createElement('div')
     panel.append(tabs, sheet)
     for (const [name, keys] of Object.entries(categories)) {
-      if(workshop.player.spec.local&&['Кузов','Колёса'].includes(name))continue
+      if (workshop.player.spec.local && ['Кузов', 'Колёса'].includes(name)) continue
       const tab = document.createElement('button')
       tab.textContent = name
       tab.onclick = () => {
@@ -195,7 +196,7 @@ export function showroom(onChoose) {
     }
     for (const [key, [title, ...list]] of Object.entries(parts)) {
       const label = document.createElement('label')
-      if(workshop.player.spec.local&&['wing','front','rear','skirts','wheels'].includes(key))continue
+      if (workshop.player.spec.local && ['wing', 'front', 'rear', 'skirts', 'wheels'].includes(key)) continue
       label.textContent = title
       label.dataset.key = key
       const select = document.createElement('select')
@@ -250,21 +251,40 @@ export function showroom(onChoose) {
     tabs.firstChild.click()
     updateQuote()
   }
-  let revision=0
+  let revision = 0
   async function show(n) {
-    const request=++revision
+    const request = ++revision
     index = (n + fleet.length) % fleet.length
     const car = tuned(fleet[index], buildFor(career, fleet[index].id))
     if (model) scene.remove(model.root)
-    if(car.local){
-      $('#choose').disabled=true;$('#modelName').textContent='Загрузка…'
-      try{await prepareCar(car)}catch(e){if(request===revision)$('#modelName').textContent='Проверьте GLB';console.error(e);return}
-      if(request!==revision||$('#garage').hidden)return
+    if (car.local) {
+      $('#choose').disabled = true
+      $('#modelName').textContent = 'Загрузка…'
+      try {
+        await prepareCar(car)
+      } catch (e) {
+        if (request === revision) $('#modelName').textContent = 'Проверьте GLB'
+        console.error(e)
+        return
+      }
+      if (request !== revision || $('#garage').hidden) return
     }
     model = factoryCar(car)
     draft = buildFor(career, car.id)
     model.customize(draft)
-    model.update(workshop ? { ...workshop.player, boost: false, steer: 0, v: 0, accel: 0 } : {...spawn(car),damage:career.damage[car.id],dirt:career.dirt[car.id],front:career.panels[car.id][0],rear:career.panels[car.id][1],sideDamage:career.panels[car.id][2]}, 1)
+    model.update(
+      workshop
+        ? { ...workshop.player, boost: false, steer: 0, v: 0, accel: 0 }
+        : {
+            ...spawn(car),
+            damage: career.damage[car.id],
+            dirt: career.dirt[car.id],
+            front: career.panels[car.id][0],
+            rear: career.panels[car.id][1],
+            sideDamage: career.panels[car.id][2],
+          },
+      1,
+    )
     model.root.rotation.set(0, 0, 0)
     const locked = !earned(career, car.unlock)
     $('#lock').textContent = locked ? condition(career, car.unlock) : ''
@@ -289,9 +309,20 @@ export function showroom(onChoose) {
     scene.add(model.root)
     $('#serial').textContent = workshop ? 'Сервис' : String(index + 1).padStart(2, '0') + ' / ' + fleet.length
     $('#modelName').textContent = car.name
+    $('#modelName').title = car.name
     $('#className').textContent = car.type
     $('#specs').replaceChildren()
-    $('#condition').textContent=workshop?'':'Состояние '+Math.round(100-career.damage[car.id]*100)+'%　·　Грязь '+Math.round(100*career.dirt[car.id])+'%　·　'+(Object.entries(draft).filter(([,n])=>n).map(([k,n])=>parts[k][1+n][0]).join(' · ')||'Заводская сборка')
+    $('#condition').textContent = workshop
+      ? ''
+      : 'Состояние ' +
+        Math.round(100 - career.damage[car.id] * 100) +
+        '%　·　Грязь ' +
+        Math.round(100 * career.dirt[car.id]) +
+        '%　·　' +
+        (Object.entries(draft)
+          .filter(([, n]) => n)
+          .map(([k, n]) => parts[k][1 + n][0])
+          .join(' · ') || 'Заводская сборка')
     const stats = [
       ['Мощность', car.power + ' л. с.', car.power / 400],
       ['Масса', car.mass + ' кг', car.mass / 2000],
@@ -322,9 +353,9 @@ export function showroom(onChoose) {
       workshop.close(fix)
     } else if (buyCar(career, car.id)) onChoose(car.id)
   }
-  let fleet=allCars
-  return (id, service,ownedOnly) => {
-    fleet=ownedOnly?allCars.filter(c=>career.owned.includes(c.id)):allCars
+  let fleet = allCars
+  return (id, service, ownedOnly) => {
+    fleet = ownedOnly ? allCars.filter((c) => career.owned.includes(c.id)) : allCars
     workshop = service
     fix = false
     $('#catalog').scrollTop = 0
