@@ -23,11 +23,10 @@ function base(world) {
   const c = canvas.getContext('2d')
   c.scale(.5,.5);c.translate(border.x, border.z)
   c.fillStyle = '#192c30'
-  for(const [i,[name,x,z,a,b]] of zones.entries()){
+  for(const [i,[,x,z,a,b]] of zones.entries()){
     c.fillStyle=['#192e33','#1f323b','#24343b','#203136'][i%4]
     c.fillRect(x,z,a-x,b-z)
   }
-  c.fillStyle = '#111c29'
   c.fillStyle='#06132245'; c.fillRect(-576, -576, 1152, 1152)
   c.fillStyle = '#344349'
   for (const { x, z, w, d } of world.buildings) c.fillRect(x - w, z - d, w * 2, d * 2)

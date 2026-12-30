@@ -9,9 +9,21 @@ const size = 192
 const paths = roads.map(({ path, w }) => {
   const line = new Path2D()
   path.forEach(([x, z]) => line.lineTo(x, z))
-  return { line, w }
+  const cross=[]
+  if(w>14)for(const side of [-4,4]){
+    const lane=new Path2D()
+    path.forEach(([x,z],i)=>{
+      const [a,b]=path[i-1]??path[i],[u,v]=path[i+1]??path[i]
+      const angle=Math.atan2(v-b,u-a)
+      lane.lineTo(x-side*Math.sin(angle),z+side*Math.cos(angle))
+    })
+    cross.push(lane)
+  }
+  const xs=path.map(p=>p[0]),zs=path.map(p=>p[1])
+  return { line,w,cross,minX:Math.min(...xs)-14,maxX:Math.max(...xs)+14,minZ:Math.min(...zs)-14,maxZ:Math.max(...zs)+14 }
 })
 function surface(x, z, res) {
+  const nearby=paths.filter(p=>p.minX<=x+size&&p.maxX>=x&&p.minZ<=z+size&&p.maxZ>=z)
   const map = paint(res, res, (c, n) => {
     c.scale(n / size, n / size)
     c.translate(-x, -z)
@@ -35,22 +47,21 @@ function surface(x, z, res) {
       ['#4a494c', 0],
     ]) {
       c.strokeStyle = color
-      for (const { line, w } of paths) {
+      for (const { line, w } of nearby) {
         c.lineWidth = w + extra
         c.stroke(line)
       }
     }
     c.strokeStyle='#e3d4b8'
-    for(const {line,w} of paths)if(w>14){
+    for(const {line,w} of nearby)if(w>14){
       c.lineWidth=.41;c.stroke(line)
     }
     c.setLineDash([4, 5])
     c.lineWidth = 0.25
     c.strokeStyle = '#e7dcb6'
-    for (const { line, w } of paths) if (w > 8) c.stroke(line)
-    for(const {line,w} of paths)if(w>14){
-      c.translate(4,0);c.stroke(line);c.translate(-8,0);c.stroke(line);c.translate(4,0)
-    }
+    for (const { line, w } of nearby) if (w > 8) c.stroke(line)
+    for(const {cross} of nearby)for(const lane of cross)c.stroke(lane)
+    c.setLineDash([])
     for (const l of lots) {
       c.fillStyle = '#565558'
       c.fillRect(l.x - l.w / 2, l.z - l.d / 2, l.w, l.d)

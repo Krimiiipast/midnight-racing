@@ -1068,3 +1068,7 @@ strong {
 #saveWarning{position:absolute;bottom:2%;left:30%;color:#ffb775;background:#152239;padding:.5em}
 @media(max-aspect-ratio:1/1){#home h1{font-size:14vw}#choices{font-size:min(5vw,3vh)}}
 @media(max-height:440px){#choices{font-size:3.25vh}#home h1{font-size:11.5vh}#sheet{max-height:48vh}}
+@media(max-width:900px){
+ #hud:has(#offer:not([hidden]),#raceInfo:not([hidden])) :is(#wallet,#district){display:none}
+ #wanted{top:32%}
+}

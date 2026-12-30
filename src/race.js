@@ -211,13 +211,13 @@ export const courses = [
     62,
   ),
   itinerary('south','Южный экспресс','Спринт',[[290,565],[565,1125],[995,1360],[2000,4110]],'first'),
-  itinerary('return','Из Вербовки','Спринт',[[1880,3790],[1420,3650],[1190,2650],[1330,2120],[1090,830],[1000,565],[565,565]],'series'),
+  itinerary('return','Из Вербовки','Спринт',[[1880,3790],[1420,3650],[1190,2650],[995,1360],[1090,830],[1000,565],[565,565]],'series'),
   itinerary('ring','Кольца Смоленска','Спринт',[[-565,0],[-864,267],[-1020,760],[-220,1065],[0,950],[0,565],[0,0]],'known'),
   itinerary('final','Финал · Р-120','Чемпионат',[[0,0],[565,0],[1000,0],[1000,565],[1350,926],[1850,2010],[2210,2290],[1890,2800],[1880,3790],[2160,4560]],'pro'),
   itinerary('duel1','Искра','Дуэль',[[0,-132],[0,-565],[-865,-565]],null,{duel:'Bison 440'}),
   itinerary('duel2','Гранит','Дуэль',[[1000,565],[1000,0],[1510,0],[1510,-565]],'rival',{duel:'Adler M'}),
   itinerary('duel3','Вьюга','Дуэль',[[2210,2290],[1890,2800],[1510,2700],[1510,2930],[2000,4230]],'veteran',{duel:'Fenix XR'}),
-  itinerary('highway','До рассвета','На время',[[2000,4230],[1510,2700],[1330,2120],[995,1360],[565,565]],null,{limit:182}),
+  itinerary('highway','До рассвета','На время',[[2000,4230],[1510,2700],[995,1360],[565,565]],null,{limit:182}),
   itinerary('patrol1','Синие огни','Патруль',[[290,0],[565,0],[1000,0],[1000,-565]],null,{limit:72,police:1}),
   itinerary('patrol2','Предел','Патруль',[[1510,2930],[1880,3790],[2000,4230],[2160,4560]],'known',{limit:76,police:3}),
   itinerary('hills','За холмами','Разведка',[[1190,2650],[1220,3270],[1420,3650],[1700,4170]],null,{limit:108}),
@@ -421,6 +421,7 @@ export class Events {
       recharge,
     })
     this.next = 1
+    this.startDifficulty=this.difficulty
     const scale = [0.78, 1, 1.3][this.difficulty]
     const n=entrants(this.course,this.quality)
     this.rivals=Array.from({length:n},(_,i)=>{
@@ -450,7 +451,7 @@ export class Events {
     const p=this.profile, before=p.cash
     const keys = category?award(p, id, category):[]
     if(!event){p.cash+=450;p.stats.income+=450;p.rep+=35}
-    const result=pay(p,event,this.difficulty,event?(this.won?1:event.race?this.rank:0):0)
+    const result=pay(p,event,this.startDifficulty,event?(this.won?1:event.race?this.rank:0):0)
     keys.push(...result.keys)
     this.payout=money(p.cash-before)+' · +'+(result.rep+(event?0:35))+' REP'
     if(result.bonuses.length)this.payout+=' · '+result.bonuses.join(' / ')

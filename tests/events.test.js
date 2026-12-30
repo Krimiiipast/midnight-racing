@@ -132,3 +132,20 @@ test('patrol can win the event before timeout on the road',()=>{
  assert.ok(e.rivals[0].finish>0&&e.time<e.course.limit)
  assert.equal(e.won,false)
 })
+test('large start grids finish, payout uses difficulty at the start',()=>{
+ const e=new Events(()=>.42),p=spawn()
+ e.quality=2
+ e.difficulty=0
+ arrive(e,p,courses[0]);e.start(p)
+ e.difficulty=2
+ assert.equal(e.rivals.length,11)
+ e.advance(p,3.01)
+ const balance=e.profile.cash
+ for(const gate of courses[0].points.slice(1))arrive(e,p,gate)
+ assert.equal(e.profile.cash-balance,920+300)
+ e.dismiss()
+ e.ignored=null
+ arrive(e,p,courses[0]);e.start(p);p.x=-1200
+ for(let i=0;i<60*60;i++)e.advance(p,1/60)
+ assert.ok(e.rivals.every(r=>r.finish>0))
+})

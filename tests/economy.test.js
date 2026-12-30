@@ -36,3 +36,13 @@ test('v3 migration preserves cars, parts and wins, damaged v4 recovers from back
  db.set('mr-career-v4','oops')
  assert.deepEqual(load(storage),p)
 })
+test('unsupported saves are preserved and imported parts require ownership',()=>{
+ const db=new Map()
+ const storage={getItem:k=>db.get(k)??null,setItem:(k,v)=>db.set(k,v)}
+ const p=profile({wins:['sprint0'],builds:{coupe:{engine:1}}})
+ db.set('mr-career-v4',JSON.stringify({...p,version:5}))
+ assert.equal(save(p,storage),false)
+ assert.equal(JSON.parse(db.get('mr-career-v4')).version,5)
+ db.set('mr-career-v4',JSON.stringify(p))
+ assert.equal(buildFor(load(storage),'coupe').engine,0)
+})

@@ -129,7 +129,7 @@ export function outskirts({
     box(0x2d4559, x, 5, z - 31, 84, 8, 0.95)
     for (let i = -40; i <= 40; i += 4) detail(white, x + i, 5, z - 30.5, 0.19, 8, 0.23)
     box(steel, x, 5, z - 29, 52, 0.52, 6)
-    label(l.name.slice(4, -1).toUpperCase(), '#2d3850', x, 10, z - 30, 26)
+    label(l.name.replace(/^ТЦ «(.+)»$/, '$1').toUpperCase(), '#2d3850', x, 10, z - 30, 26)
     const cafe = x + (l.x < 0 ? -40 : 40)
     solid(0xca4230, cafe, 2.4, z + 41, 25, 4.8, 14)
     box(0x212933, cafe, 2.1, z + 34, 23, 3, 0.2)

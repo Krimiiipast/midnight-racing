@@ -24,7 +24,6 @@ import {
   makeTraffic,
   moveTraffic,
   resetToRoad,
-  district,
   damp,
   randomSeed,
 } from './drive.js'
@@ -99,7 +98,7 @@ export async function createGame(onShop) {
     traffic = makeTraffic()
   const displayTraffic = trafficPool(scene)
   let trafficTime = 0,
-    trafficStep = 0
+    trafficStep = 0,trafficFrame=0
   let car = factoryCar(player.spec)
   scene.add(car.root)
   const events = new Events(Math.random, career, save),
@@ -133,7 +132,6 @@ export async function createGame(onShop) {
     skyEffects.configure(q,lighting,weather)
     quality = q
     range = [160, 235, 335][q]
-    water.visible = q === 2&&weather!=='clear'
     for (const mesh of chunks) if (mesh.material === forest) mesh.castShadow = q === 2
     renderer.shadowMap.enabled = q > 0
     shadowAge = Infinity
@@ -174,7 +172,7 @@ export async function createGame(onShop) {
 
   function tick(dt, input) {
     time += dt
-    career.stats.seconds+=dt
+    if(events.phase!=='results')career.stats.seconds+=dt
     autosave+=dt
     if(autosave>=10){save();autosave=0}
     elapsed += dt
@@ -183,7 +181,7 @@ export async function createGame(onShop) {
     while (elapsed >= step) {
       if (!events.active && ++trafficStep === 4) {
         trafficTime += step * 4
-        moveTraffic(traffic, player, step * 4, trafficTime)
+        moveTraffic(traffic, player, step * 4, trafficTime,++trafficFrame)
         trafficStep = 0
       }
       if (!events.active || events.phase === 'running')
@@ -293,7 +291,8 @@ export async function createGame(onShop) {
       events.clear()
       events.ignored = null
       shadowAge = Infinity
-      time = elapsed = hudTime = trafficTime = trafficStep = 0
+      chart.target(null)
+      time = elapsed = hudTime = trafficTime = trafficFrame=trafficStep = 0
       const fresh = makeTraffic()
       traffic.forEach((car, i) => Object.assign(car, fresh[i]))
     },

@@ -325,7 +325,7 @@ export function makeTraffic() {
       const [u,v]=points[i+1]??points[i], [a,b]=points[i-1]??points[i]
       const theta=Math.atan2(v-b,u-a)
       // Semicircular turnaround in the paved shoulder at either end.
-      return Array.from({length:i===points.length-1?11:1},(_,k)=>{
+      return Array.from({length:i===points.length-1?10:1},(_,k)=>{
         const angle=theta+Math.PI/2-k*Math.PI/10
         return [x+3*Math.cos(angle),z+3*Math.sin(angle)]
       })
@@ -367,7 +367,7 @@ function allowedSpeed(car, dx, dz, time) {
   return limit
 }
 
-export function moveTraffic(cars, player, dt, time = 0) {
+export function moveTraffic(cars, player, stepTime, time = 0, frame = 0) {
   // Spatial buckets prevent quadratic work as traffic density grows.
   const cells = new Map()
   for (const car of cars) {
@@ -377,6 +377,12 @@ export function moveTraffic(cars, player, dt, time = 0) {
     car.cell = key
   }
   for (const car of cars) {
+    // Nearby cars run at 30 Hz. Integrate accumulated time at 10 Hz beyond
+    // the longest drawing distance, even when crossing the threshold.
+    car.pending=(car.pending??0)+stepTime
+    if(frame%3&&(Math.abs(player.x-car.x)>245||Math.abs(player.z-car.z)>245))continue
+    const dt=car.pending
+    car.pending=0
     const [x, z] = car.path[car.step],
       dx = x - car.x,
       dz = z - car.z

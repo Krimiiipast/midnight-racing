@@ -22,3 +22,15 @@ test('navigation uses bridges and goes around islands, with direct same-lane nav
  }
  assert.equal(directions({x:0,z:4},{x:0,z:144}).length,140)
 })
+import {courses} from '../src/race.js'
+test('race gates avoid traffic islands and sudden U-turns at southern junctions',()=>{
+ for(const course of courses){
+   for(const [i,p] of course.points.entries()){
+     assert.ok(!circles.some(([x,z])=>Math.hypot(x-p.x,z-p.z)<22),course.id)
+     const prev=course.points[i-1]
+     if(prev&&p.length)assert.ok(prev.dx*p.dx+prev.dz*p.dz>-.8,course.id)
+   }
+ }
+ const express=courses.find(c=>c.id==='south')
+ assert.ok(express.total>4000&&express.total<4400)
+})

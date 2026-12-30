@@ -1,9 +1,8 @@
-import { earned, condition,prize,money } from './profile.js'
+import { earned,condition,prize,money,profile,buildFor } from './profile.js'
 import { alignSlope, elevation, workshops,badges,barn } from './roads.js'
 import * as T from 'three'
 import { clock,entrants } from './race.js'
 import { fleet } from './fleet.js'
-import { profile,buildFor } from './profile.js'
 import { sedan, patrol,buildCar } from './car.js'
 
 const $ = (s) => document.querySelector(s)
@@ -110,6 +109,18 @@ export function raceView(scene, events, player, followCam, onShop) {
     }
     if(hiddenCar)hiddenCar.visible=!events.profile.discoveries.includes(barn.name)
     for(const car of bots.values())car.visible=false
+    if(offer&&course.duel){
+      const key=course.duel+'0'
+      if(!bots.has(key)){
+        const bot=stock(course.duel)
+        bots.set(key,bot);scene.add(bot)
+      }
+      const bot=bots.get(key),p=course.points[0]
+      bot.visible=true
+      const x=p.x+p.dx*7+p.dz*3,z=p.z+p.dz*7-p.dx*3
+      bot.position.set(x,0,z)
+      alignSlope(bot,{x,z,yaw:Math.atan2(p.dx,-p.dz)})
+    }
     rivals.forEach((r,i)=>{
       if(r.finish!==null||Math.hypot(player.x-r.x,player.z-r.z)>190)return
       const key=course.duel??(course.police?'patrol':'bot')+i
@@ -132,11 +143,11 @@ export function raceView(scene, events, player, followCam, onShop) {
       const locked = !earned(events.profile, course.unlock)
       $('#join').disabled = locked
       const reward={duel1:'Bison 440',duel2:'Подвеска «Трек»',duel3:'Fenix XR',express:'Astra L',slide:'Zenit V8',timed:'Пороги «Аэро»'}[course.id]??(course.race&&!events.profile.wins.length?'Vektor R + нитро':'Репутация')
-      const details=[(course.total/1000).toFixed(2)+' км',['Новички','Обычные','Профи'][events.difficulty],course.duel??('Соперники '+entrants(course,events.quality))].join(' · ')
+      const details=[(course.total/1000).toFixed(2)+' км',['Новички','Обычные','Профи'][events.difficulty],course.duel?'1 соперник · '+course.duel:'Соперники '+entrants(course,events.quality)].join(' · ')
       $('#join').textContent =
         course.name +
         ' · ' +
-        course.kind +' · '+details+'\n'+money(prize(course,events.difficulty))+' + '+reward+
+        course.kind +' · '+details+'\n'+money(prize(course,events.difficulty))+' + '+(course.duel?'Доступ · ':'')+reward+
         '\n' +
         (locked
           ? condition(events.profile, course.unlock)

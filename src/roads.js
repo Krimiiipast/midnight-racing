@@ -47,7 +47,9 @@ export const secrets = [
 ]
 export const places = [
   ...secrets,
-  ...lots.slice(1,4),
+  lots[1],
+ {x:2150,z:2320,name:'Богородицкое'},
+ {x:1790,z:3780,name:'Вербовка'},
   {x:1170,z:1700,name:'Южный выезд'},
   ...lots.filter((l) => l.w > 100),
   { x: 36, z: -49, name: 'Собор' },
@@ -56,10 +58,17 @@ export const places = [
 ]
 
 // Roads are expressed in world metres. Round over bends without moving the endpoints.
+// These junctions also serve as road endpoints. Keep them on both
+// centrelines instead of rounding one branch away from the other.
+const junctions=new Set(['995,1360','1350,926','1090,830','1850,2010','565,1125','1880,3790','1510,2700','2000,4230','1000,565'])
 function curve(nodes) {
   const path = [nodes[0]]
   for (let i = 1; i < nodes.length - 1; i++) {
     const [x, z] = nodes[i]
+    if(junctions.has(x+','+z)){
+      path.push([x,z])
+      continue
+    }
     function towards([a, b]) {
       const f = Math.min(0.32, 38 / Math.hypot(a - x, b - z))
       return [x + (a - x) * f, z + (b - z) * f]
