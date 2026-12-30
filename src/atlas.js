@@ -1,5 +1,6 @@
+import { stops } from './transit.js'
 import { directions, zoneAt, zones, streets, distance, inMap } from './navigation.js'
-import { roads, places, workshops, river, circles, lots, border } from './roads.js'
+import { roads, places, services, river, circles, lots, border } from './roads.js'
 import { roadsX, roadsZ, width, clamp } from './drive.js'
 import { earned, condition } from './profile.js'
 
@@ -35,11 +36,11 @@ function base(world) {
   c.lineJoin = c.lineCap = 'round'
   path(
     c,
-    Array.from({ length: 315 }, (_, i) => [river(i * 20 - 1500), i * 20 - 1500]),
+    Array.from({ length: 510 }, (_, i) => [river(i * 20 - 1500), i * 20 - 1500]),
     123,
     '#184c68',
   )
-  for (const { path: line, w } of roads) path(c, line, w, '#8f9ea3')
+  for (const { path: line, w } of roads) path(c, line, w, w <= 8 ? '#dca360' : '#8f9ea3')
   c.fillStyle = '#66767f'
   for (const l of lots) c.fillRect(l.x - l.w / 2, l.z - l.d / 2, l.w, l.d)
   for (const [x, z] of circles) {
@@ -151,8 +152,13 @@ export function atlas(world, p, events) {
   }
   function markers() {
     return [
+      ...(zoom > 0.27 ? stops : []),
       ...places.map((l) => ({ ...l, color: '#a6c4df', icon: profile.found.includes(l.name) ? '✓' : '◆' })),
-      ...workshops.map((l) => ({ ...l, color: cyan, icon: 'С' })),
+      ...services.map((l) => ({
+        ...l,
+        color: l.kind === 'fuel' ? amber : cyan,
+        icon: l.kind === 'fuel' ? 'А' : l.kind === 'wash' ? 'М' : 'С',
+      })),
       ...events.available.map((c) => {
         const locked = !earned(profile, c.unlock)
         const done = profile.done.includes(c.id)
@@ -186,11 +192,11 @@ export function atlas(world, p, events) {
         c.setLineDash([6 / zoom, 5 / zoom])
         c.strokeRect(x, z, a - x, b - z)
         c.setLineDash([])
-        if (zoom > 0.32 || (a - x) * zoom > 98 || name === 'Пригорское')
+        if (zoom > 0.32 || (a - x) * zoom > 98 || ['Пригорское', 'Цыбульники', 'Починок'].includes(name))
           caption(c, (x + a) / 2, z + (b - z) * 0.32, name.toUpperCase(), 0, '#a4ced2', zoom > 0.24 ? 13 : 10)
       }
       for (const [name, x, z, a] of streets)
-        if (zoom > 0.46 || z > 1450) caption(c, x, z, name, a, '#f1e2bd', 11)
+        if (zoom > 0.46 || (zoom > 0.16 && z > 1450)) caption(c, x, z, name, a, '#f1e2bd', 11)
     }
     navigate()
     if (route && !events.active) {
@@ -245,6 +251,7 @@ export function atlas(world, p, events) {
     c.translate(-cx, -cz)
     draw(c)
     for (const m of markers()) {
+      if (zoom < 0.12 && hover?.name !== m.name) continue
       dot(c, m.x, m.z, (hover?.name === m.name ? 14 : 10) / zoom, m.color, m.icon)
       if (zoom > 0.82 || hover?.name === m.name) {
         c.font = 'bold ' + 13 / zoom + 'px sans-serif'
@@ -285,10 +292,10 @@ export function atlas(world, p, events) {
       .find((m) => distance(m, a) * zoom < 14)
   }
   function fit() {
-    cx = 445
-    cz = 1630
+    cx = 1550
+    cz = 3445
     zone = null
-    zoom = Math.min(canvas.clientWidth / 4450, canvas.clientHeight / 6390)
+    zoom = Math.min(canvas.clientWidth / 6700, canvas.clientHeight / 10000)
     hover = null
     full()
   }

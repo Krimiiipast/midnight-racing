@@ -384,6 +384,78 @@ export const courses = [
     null,
     { limit: 108 },
   ),
+  itinerary(
+    'r120',
+    'До Починка',
+    'Ночной спринт',
+    [
+      [2160, 4560],
+      [2670, 5960],
+      [3270, 6870],
+      [3510, 7140],
+      [3620, 7750],
+    ],
+    'first',
+    { lighting: 'night' },
+  ),
+  itinerary(
+    'reservoir',
+    'По просёлкам',
+    'На время',
+    [
+      [1190, 4140],
+      [1235, 4280],
+      [1380, 4310],
+      [1380, 4210],
+      [1700, 4170],
+      [2000, 4230],
+    ],
+    null,
+    { limit: 80 },
+  ),
+  itinerary(
+    'deluge',
+    'Ливень',
+    'Мокрая трасса',
+    [
+      [2490, 5120],
+      [3140, 5330],
+      [3370, 5980],
+      [3210, 6550],
+      [3270, 6870],
+    ],
+    'first',
+    { weather: 'rain', lighting: 'evening' },
+  ),
+  itinerary(
+    'block',
+    'Огни Починка',
+    'Кольцо',
+    [
+      [3510, 7140],
+      [4020, 7140],
+      [3900, 7750],
+      [3620, 7750],
+      [3620, 7400],
+      [3510, 7140],
+    ],
+    'series',
+    { lighting: 'night' },
+  ),
+  itinerary(
+    'duel4',
+    'Север',
+    'Дуэль',
+    [
+      [2870, 6280],
+      [2450, 6440],
+      [1910, 5840],
+      [2320, 4910],
+    ],
+    'rival',
+    { duel: 'Adler M', weather: 'drizzle' },
+  ),
+  route('autodrome', 'Южный автодром', 'Два круга', [...circuitSouth, ...circuitSouth.slice(1)], 'series'),
 ]
 const surprise = [
   route(
@@ -418,7 +490,7 @@ export function clock(seconds) {
   const t = Math.round(seconds * 100)
   return Math.floor(t / 6000) + ':' + ((t % 6000) / 100).toFixed(2).padStart(5, '0')
 }
-import { workshops, secrets, badges, barn } from './roads.js'
+import { services, circuitSouth, secrets, badges, barn } from './roads.js'
 import { award, earned, profile, parts, pay, money } from './profile.js'
 import { fleet } from './fleet.js'
 
@@ -574,12 +646,13 @@ export class Events {
     if (this.phase !== 'offer' || !near(player, this.course) || !earned(this.profile, this.course.unlock))
       return false
     const p = this.course.points[0]
-    const { damage, front, rear, sideDamage, nitro, tank, recharge } = player
+    const { damage, dirt, front, rear, sideDamage, nitro, tank, recharge } = player
     Object.assign(player, spawn(player.spec), {
       x: p.x,
       z: p.z,
       yaw: Math.atan2(p.dx, -p.dz),
       damage,
+      dirt,
       front,
       rear,
       sideDamage,
@@ -693,7 +766,7 @@ export class Events {
         this.noticeTime = 6
       }
     if (this.ignored && !near(player, this.ignored, 16)) this.ignored = null
-    this.shop = workshops.find((s) => s !== this.ignored && near(player, s))
+    this.shop = services.find((s) => s !== this.ignored && near(player, s))
     this.course = this.available.find((c) => c !== this.ignored && near(player, c))
     this.phase = this.shop ? 'shop' : this.course ? 'offer' : 'free'
   }

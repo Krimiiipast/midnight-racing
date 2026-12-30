@@ -1,4 +1,6 @@
-import { atmosphere } from './weather.js'
+import { municipal } from './transit.js'
+import { rearView } from './mirror.js'
+import { atmosphere, spray } from './weather.js'
 import { zoneAt, streets } from './navigation.js'
 import { terrain } from './terrain.js'
 import { elevation, alignSlope, inCore } from './roads.js'
@@ -95,7 +97,8 @@ export async function createGame(onShop) {
   scene.add(water)
   const player = spawn(),
     followCam = chase(),
-    traffic = makeTraffic()
+    allTraffic = makeTraffic().concat(municipal())
+  let traffic = allTraffic
   const displayTraffic = trafficPool(scene)
   let trafficTime = 0,
     trafficStep = 0,
@@ -112,11 +115,13 @@ export async function createGame(onShop) {
     career.cash -= price
     career.damage[player.spec.id] = 0
     repair(player)
+    career.panels[player.spec.id] = [0, 0, 0]
     save()
   }
   $('#fix').onclick = quickRepair
   let autosave = 0
-  const leaves = fallingLeaves(scene)
+  const leaves = fallingLeaves(scene),
+    dust = spray(scene)
   let time = 0,
     quality = 1,
     range = 300,
@@ -128,18 +133,33 @@ export async function createGame(onShop) {
     renderer.setPixelRatio(Math.min(devicePixelRatio, [0.72, 1, 1.6][quality]))
     renderer.setSize(innerWidth, innerHeight)
   }
+  const renderMirror = rearView(renderer, scene)
+  let config = {}
+  function mirror(on) {
+    config.mirror = on
+    $('#rear').hidden = !on
+  }
   let weather, lighting
   const skyEffects = atmosphere(scene, ambient, sun, forest, streetLight)
-  function configure(q, light = 'night', difficulty = 1, sky = 'cloud') {
+  function configure(q, light = 'night', difficulty = 1, sky = 'cloud', settings = {}) {
+    config = settings
+    mirror(config.mirror)
+    displayTraffic(allTraffic, player, 0, 0)
+    traffic = allTraffic.filter((t) => t.type || t.id % 10 < [4, 8, 10][config.density ?? 1])
     events.difficulty = difficulty
     events.quality = q
     lighting = light
     weather = sky
     skyEffects.configure(q, lighting, weather)
     quality = q
-    range = [160, 235, 335][q]
+    range = [160, [160, 235, 335][q], 350][config.distance ?? 1]
+    for (const m of chunks)
+      if (m.material === forest) {
+        m.userData.originalCount ??= m.count
+        m.count = Math.ceil(m.userData.originalCount * [0.42, 0.78, 1][config.trees ?? 1])
+      }
     for (const mesh of chunks) if (mesh.material === forest) mesh.castShadow = q === 2
-    renderer.shadowMap.enabled = q > 0
+    renderer.shadowMap.enabled = config.shadows === 2 || (config.shadows !== 0 && q > 0)
     shadowAge = Infinity
     const resolution = q === 2 ? 1280 : 1024
     if (sun.shadow.mapSize.x !== resolution) {
@@ -157,26 +177,63 @@ export async function createGame(onShop) {
   // The scene graph only contains nearby batches. Static cells never need
   // a world-matrix update, including when reattached after a long drive.
   const lastEye = new T.Vector3(Infinity, Infinity, Infinity)
+  const cells = new Map(),
+    attached = new Set()
+  let maxRadius = 0
+  for (const m of chunks) {
+    const { center, radius } = m.boundingSphere
+    maxRadius = Math.max(maxRadius, radius)
+    const key = Math.floor(center.x / 220) * 1000 + Math.floor(center.z / 220)
+    if (!cells.has(key)) cells.set(key, [])
+    cells.get(key).push(m)
+  }
   let lastRange
   function follow(dt) {
     followCam.update(camera, player, world, dt, events.active ? events.rivals : traffic)
     const { x, z } = player
     sun.target.position.set(Math.round(x), elevation(x, z), Math.round(z))
     sun.position.copy(sun.target.position).add(new T.Vector3(-42, 65, -40))
-    stream(player, range, ambient.intensity < 1)
+    stream(player, range, ambient.intensity < 1.24, player.wet)
     if (range === lastRange && lastEye.distanceToSquared(camera.position) < 36) return
     lastRange = range
     lastEye.copy(camera.position)
-    for (const m of chunks) {
+    const extent = range + maxRadius + 4,
+      eye = camera.position
+    for (const m of attached) {
       const sphere = m.boundingSphere
-      const visibleRange = Math.min(range, m.userData.range ?? range)
-      const near = sphere.center.distanceToSquared(camera.position) < (visibleRange + sphere.radius + 4) ** 2
-      if (near && !m.parent) scene.add(m)
-      if (!near && m.parent) scene.remove(m)
+      if (
+        sphere.center.distanceToSquared(eye) >
+        (Math.min(range, m.userData.range ?? range) + sphere.radius + 4) ** 2
+      ) {
+        scene.remove(m)
+        attached.delete(m)
+      }
     }
+    for (let i = Math.floor((eye.x - extent) / 220); i <= Math.floor((eye.x + extent) / 220); i++)
+      for (let j = Math.floor((eye.z - extent) / 220); j <= Math.floor((eye.z + extent) / 220); j++)
+        for (const m of cells.get(i * 1000 + j) ?? []) {
+          if (m.parent) continue
+          const sphere = m.boundingSphere
+          const visibleRange = Math.min(range, m.userData.range ?? range)
+          const near =
+            sphere.center.distanceToSquared(camera.position) < (visibleRange + sphere.radius + 4) ** 2
+          if (near) {
+            scene.add(m)
+            attached.add(m)
+          }
+        }
   }
 
   function tick(dt, input) {
+    const raceConditions = events.active ? events.course : null
+    player.wet = skyEffects.update(
+      camera,
+      dt,
+      time,
+      raceConditions?.lighting ?? lighting,
+      raceConditions?.weather ?? weather,
+      config.drops,
+    )
     time += dt
     if (events.phase !== 'results') career.stats.seconds += dt
     autosave += dt
@@ -205,7 +262,17 @@ export async function createGame(onShop) {
       if (!events.active || events.phase === 'running') {
         career.stats.meters += player.travel ?? 0
         career.stats.record = Math.max(career.stats.record, player.kmh)
-        career.damage[player.spec.id] = player.damage
+        const id = player.spec.id
+        career.damage[id] = player.damage
+        if (player.washing > 0) {
+          player.dirt *= Math.max(0, 1 - step / player.washing)
+          player.washing -= step
+        } else career.dirt[id] = player.dirt
+        if (config.consumption && !events.active) {
+          career.fuel[id] = Math.max(0, career.fuel[id] - player.travel / 115000)
+          if (!career.fuel[id]) player.v = Math.min(player.v, 11)
+        }
+        if (player.impact > 2.5) career.panels[id] = [player.front, player.rear, player.sideDamage]
         if (player.impact > 2.5) save()
       }
       events.advance(player, step)
@@ -226,16 +293,22 @@ export async function createGame(onShop) {
     if (inCore(player.x, player.z))
       car.root.position.y = damp(Math.min(0.13, previous), onRoad ? 0 : 0.126, 20, dt)
     water.visible =
-      quality === 2 && weather !== 'clear' && Math.max(Math.abs(player.x), Math.abs(player.z)) < 686
+      (config.reflection === 2 || (config.reflection !== 0 && quality === 2)) &&
+      player.wet > 0.12 &&
+      Math.max(Math.abs(player.x), Math.abs(player.z)) < 686
     follow(dt)
-    skyEffects.update(camera, dt, time, lighting, weather)
+
     leaves(player, time)
+    dust(player, time, car.root.position.y)
     shadowAge += dt
-    if (quality > 0 && (shadowAge >= 0.04 || player.kmh > 45 || player.impact > 0)) {
+    if (renderer.shadowMap.enabled && (shadowAge >= 0.04 || player.kmh > 45 || player.impact > 0)) {
       renderer.shadowMap.needsUpdate = true
       shadowAge = 0
     }
+    car.root.visible = !followCam.bumper
     renderer.render(scene, camera)
+    car.root.visible = true
+    if (config.mirror) renderMirror(player, car.root, water, dt, config.mirrorQuality ?? 1)
     const kmh = Math.round(player.kmh)
     const band = player.spec.top / 6
     const gear = player.v < -0.2 ? 'R' : kmh < 1 ? 'N' : Math.min(6, 1 + Math.floor(kmh / band))
@@ -253,7 +326,13 @@ export async function createGame(onShop) {
       $('#charge').style.width = 100 * player.tank + '%'
       meter.style.width = rpm * 100 + '%'
       $('#wallet').textContent =
-        money(career.cash) + '　·　Ур. ' + level(career) + '　' + (career.rep % 300) + '/300 REP'
+        money(career.cash) +
+        '　·　Ур. ' +
+        level(career) +
+        '　' +
+        (career.rep % 300) +
+        '/300 REP' +
+        (config.consumption ? ' · ⛽ ' + Math.round(100 * career.fuel[player.spec.id]) + '%' : '')
       $('#fix').hidden = player.damage < 0.005 || events.active
       $('#fix').textContent =
         'Повреждения ' +
@@ -279,13 +358,14 @@ export async function createGame(onShop) {
       impact,
       player,
       police: events.phase === 'running' && events.course.police,
-      rain: weather === 'rain',
+      rain: player.wet,
       rural: !inCore(player.x, player.z),
       traffic: events.active ? events.rivals : traffic,
     }
   }
   return {
     configure,
+    mirror,
     tick,
     showMap: chart.focus,
     waypoint: chart.target,
@@ -298,6 +378,9 @@ export async function createGame(onShop) {
     changeView: followCam.change,
     applyBuild(fix) {
       if (fix) repair(player)
+      player.washing = 0
+      player.dirt = career.dirt[player.spec.id]
+      ;[player.front, player.rear, player.sideDamage] = career.panels[player.spec.id]
       const build = buildFor(career, player.spec.id)
       player.spec = tuned(findCar(player.spec.id), build)
       car.customize(build)
@@ -311,6 +394,16 @@ export async function createGame(onShop) {
       resetToRoad(player, events.active ? events.rivals.filter((r) => r.finish === null) : traffic)
       followCam.reset(player.yaw)
     },
+    swap(spec) {
+      if (spec.id === player.spec.id) return
+      const { x, z, yaw } = player
+      scene.remove(car.root)
+      car = factoryCar(spec)
+      Object.assign(player, spawn(spec), { x, z, yaw })
+      player.damage = career.damage[spec.id]
+      this.applyBuild(false)
+      followCam.reset(yaw)
+    },
     restart(spec = player.spec) {
       scene.remove(car.root)
       car = factoryCar(spec)
@@ -320,12 +413,13 @@ export async function createGame(onShop) {
       followCam.reset(0)
       this.applyBuild(false)
       events.clear()
-      events.ignored = null
+      events.ignored = events.last = events.bonus = null
+      events.wait = 24
       shadowAge = Infinity
       chart.target(null)
       time = elapsed = hudTime = trafficTime = trafficFrame = trafficStep = 0
-      const fresh = makeTraffic()
-      traffic.forEach((car, i) => Object.assign(car, fresh[i]))
+      const fresh = makeTraffic().concat(municipal())
+      allTraffic.forEach((car, i) => Object.assign(car, { pending: 0, wait: 0 }, fresh[i]))
     },
   }
 }

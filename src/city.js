@@ -143,7 +143,9 @@ export function buildCity(scene, trees, sky) {
   function streetLight(night, wet) {
     amber.opacity = night ? 0.59 : 0.19
     glow.opacity = night ? 0.77 : 0.54
-    road.material.reflectivity = wet ? 0.22 : night ? 0.065 : 0.115
+    road.material.reflectivity = (night ? 0.049 : 0.072) + wet * 0.17
+    road.material.color.setScalar(1 - 0.24 * wet)
+    road.material.shininess = 28 + 38 * wet
   }
   function tree(x, z, h = 9 + rand() * 7) {
     const k = Math.floor(rand() * 3)
@@ -485,6 +487,27 @@ export function buildCity(scene, trees, sky) {
         box(0xb0a99b, x + side * (w / 2 - 0.15), 0.065, z, 0.3, 0.13, d)
         box(0xb0a99b, x, 0.065, z + side * (d / 2 - 0.15), w, 0.13, 0.3)
       }
+      if (i === 5 && j === 5) {
+        box(0x454954, x, 0.1, z, w - 6, 0.03, d - 6)
+        for (let k = 0; k < 8; k++) detail(cream, x - 45 + k * 3, 0.12, z - 19, 0.1, 0.02, 6)
+        continue
+      }
+      if (i === 2 && j === 7) {
+        // South tram terminus, workshop shed and short storage tracks.
+        box(0x454954, x, 0.115, z, w - 8, 0.03, d - 8)
+        const hall = x + 11
+        add(block, walls, 0xb67452, hall, 4, z - 17, 47, 8, 36)
+        world.add(hall, z - 17, 47, 36, true)
+        box(iron, hall, 8.3, z - 17, 48, 0.66, 37)
+        for (let j = -1; j <= 1; j++) {
+          box(0x43525b, hall + j * 12, 2.95, z + 1, 7, 5.9, 0.45)
+          add(block, bright, 0xffcb89, hall + j * 12, 6.12, z + 1.3, 7, 0.17, 0.35)
+          for (let k = 0; k < 8; k++) detail(iron, hall + j * 12, 1 + k * 0.5, z + 1.27, 7, 0.075, 0.09)
+          for (const k of [-1, 1]) detail(iron, hall + j * 12 + k * 0.76, 0.166, z + 15, 0.12, 0.065, 28)
+        }
+        for (const k of [-1, 1]) lamp(hall + 25 * k, z + 14, 0, k)
+        continue
+      }
       const center = i === 4 && j === 3
       if (center || i === 1 || ((i * 3 + j) % 9 === 4 && j !== 4)) {
         box(0x777337, x, 0.1, z, w - 13, 0.045, d - 13)
@@ -507,12 +530,46 @@ export function buildCity(scene, trees, sky) {
         detail(0x77734b, x + dir * 11, 0.129, z - dir * 12, 10, 0.07, 12)
         for (let n = -2; n <= 2; n++) detail(0xc0b48d, x + n * 2.65, 0.12, z + dir * 6.28, 0.092, 0.008, 4.57)
       }
+      if (w > 92 && d > 88 && i !== 6) {
+        const a = x - 12,
+          b = z + 11
+        if ((i + j) % 3 === 0) {
+          for (let n = 0; n < 3; n++) {
+            const cx = a - 4 + n * 4
+            box(0x988571, cx, 1.52, b, 3.98, 2.9, 6)
+            detail(0x31535a, cx, 1.37, b - 3.04, 3.48, 2.51, 0.1)
+            world.add(cx, b, 4, 6)
+          }
+        } else {
+          detail(0x997456, a, 0.16, b, 11, 0.05, 9)
+          for (const k of [-1, 1]) {
+            pole(0xe4b038, a + k * 2, 1.54, b, 0.16, 3, 0.16)
+            for (const l of [-1, 1]) detail(iron, a + k + l * 0.28, 1.87, b, 0.05, 2, 0.05)
+            detail(0x43bfd4, a + k, 0.83, b, 1, 0.1, 0.56)
+          }
+          box(0xe44c23, a, 3, b, 4.4, 0.16, 0.22)
+          detail(0xea714a, a + 3.7, 1, b, 0.8, 0.2, 4.1, 0, 0.39)
+          world.add(a, b, 8, 2)
+        }
+        for (const k of [-1, 1]) {
+          detail(0x967150, x + 10, 0.65, z + 9 + k * 3, 3, 0.16, 0.58)
+          detail(iron, x + 10, 0.39, z + 9 + k * 3, 2, 0.51, 0.21)
+          detail(0x3b6758, x + 13, 0.77, z - 11 + k, 1.33, 1.35, 1.6)
+          detail(0x233d34, x + 13, 1.48, z - 11 + k, 1.48, 0.13, 1.8)
+        }
+        lamp(x + 7, z + 5, 1, 1)
+        if (i % 2) {
+          box(0xbcab96, left + 15, 4.8, z, 12, 1.95, 15.2)
+          for (const k of [-1, 1]) box(0xa1866c, left + 15, 3.3, z + k * 5, 12, 2.25, 4)
+        }
+      }
       const high = i >= 5 || j >= 6 || j < 2
       const floors = () => (high ? 6 + Math.floor(rand() * 6) : 3 + Math.floor(rand() * 3))
       const palette = high ? modern : old
       for (const side of [-1, 1]) {
         const bx = x + side * (w / 2 - 16)
         for (const k of [-1, 1]) {
+          if (i === 4 && j === 4 && side === -1 && k === -1) continue
           house(bx, z + k * d * 0.25, 16, d * 0.5 - 15, floors(), palette, side)
         }
         if (w > 93) house(x, z + side * (d / 2 - 15), w - 61, 14, floors(), palette, 0)
@@ -527,5 +584,12 @@ export function buildCity(scene, trees, sky) {
       }
     }
   outskirts({ world, add, box, pole, detail, block, lit, bright, roof, dome, walls, forest, species, lamp })
+  for (const [i, l] of world.alleys.entries())
+    if (i % 3 !== 0) {
+      const x = l.x + 2.6,
+        z = l.z - 6.42
+      world.parked.push({ x, z, id: i, yaw: 0, v: 0 })
+      world.add(x, z, 2, 4.55)
+    }
   return { world, chunks: finish(), groundMap, forest, signals, streetLight }
 }

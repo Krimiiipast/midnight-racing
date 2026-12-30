@@ -40,9 +40,13 @@ export function chase() {
       offset = pitch = tilt = 0
       zoom = 1
     },
+    get bumper() {
+      return view === 3
+    },
     change() {
-      view = (view + 1) % 3
-      offset = pitch = 0
+      view = (view + 1) % 6
+      offset = view === 4 ? yaw : 0
+      pitch = 0
       zoom = 1
     },
     drag(dx, dy) {
@@ -53,11 +57,25 @@ export function chase() {
       zoom = clamp(zoom * Math.exp(delta * 0.001), 0.5, 2.1)
     },
     update(camera, p, world, dt, cars = []) {
+      if (view === 2 || view === 3) {
+        const dist = view === 3 ? p.spec.length / 2 + 0.1 : 1.04
+        const rise = view === 3 ? 0.48 : p.spec.height * 0.91
+        const s = Math.sin(p.yaw),
+          c = -Math.cos(p.yaw),
+          height = world.height ?? (() => 0)
+        const x = p.x + s * dist,
+          z = p.z + c * dist
+        camera.position.set(x, height(x, z) + rise + (p.bounce ?? 0) * 0.32, z)
+        camera.lookAt(x + s * 14, height(x + s * 14, z + c * 14) + 0.46, z + c * 14)
+        camera.fov = damp(camera.fov, 68 + Math.abs(p.v) * 0.17, 7, dt)
+        camera.updateProjectionMatrix()
+        return
+      }
       tilt = damp(tilt, pitch, 13, dt)
-      yaw = damp(yaw, p.yaw + offset, 13, dt)
+      yaw = damp(yaw, (view === 4 ? 0 : p.yaw) + offset, 13, dt)
       const dx = -Math.sin(yaw),
         dz = Math.cos(yaw)
-      const desired = clamp(([6.35, 8.65, 4.87][view] + Math.abs(p.v) * 0.019) * zoom, 3.8, 17)
+      const desired = clamp(([6.35, 8.65, 0, 0, 7.2, 4.87][view] + Math.abs(p.v) * 0.019) * zoom, 3.8, 17)
       let clear = boom(p.x, p.z, dx, dz, desired, world.near(p.x, p.z))
       if (tilt < 0.2)
         for (const car of cars) {
@@ -69,7 +87,8 @@ export function chase() {
       distance = Math.min(clear, damp(distance, clear, 8, dt))
       const ground = world.height ?? (() => 0)
       const y = ground(p.x, p.z)
-      let h = y + Math.max(0.7, [2.5, 3.98, 1.63][view] + tilt) + Math.max(0, 4.3 - distance) * 0.95
+      let h =
+        y + Math.max(0.7, [2.5, 3.98, 0, 0, 3.3, 1.63][view] + tilt) + Math.max(0, 4.3 - distance) * 0.95
       for (let f = 0.15; f < 1.01; f += 0.05) {
         const floor = ground(p.x + dx * distance * f, p.z + dz * distance * f) + 0.44
         h = Math.max(h, y + 0.8 + (floor - y - 0.8) / f)

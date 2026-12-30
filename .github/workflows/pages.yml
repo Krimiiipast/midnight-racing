@@ -48,6 +48,19 @@ jobs:
           npm run build
           mv dist ../dist/v0.3
           test -s ../dist/v0.3/index.html
+      - name: Check out the published 0.4 release
+        uses: actions/checkout@v6
+        with:
+          ref: 971eb390c95bd521673e0978bf7dd018f87d40fd
+          path: release-04
+          persist-credentials: false
+      - name: Keep version 0.4 available under /v0.4/
+        working-directory: release-04
+        run: |
+          npm ci
+          npm run build
+          mv dist ../dist/v0.4
+          test -s ../dist/v0.4/index.html
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:

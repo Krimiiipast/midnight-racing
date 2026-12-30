@@ -1,12 +1,12 @@
 import * as T from 'three'
-import { roads, lots, circles, river, elevation, inCore } from './roads.js'
+import { surfaces, roads, lots, circles, river, elevation, inCore } from './roads.js'
 import { paint } from './textures.js'
 import { randomSeed } from './drive.js'
 
 // Keep the historic centre's detailed street mesh. Outside it, bake road surfaces
 // into the local height field, so the tyres and the pavement follow the same grade.
 const size = 192
-const paths = roads.map(({ path, w }) => {
+const paths = roads.map(({ path, w, surface }) => {
   const line = new Path2D()
   path.forEach(([x, z]) => line.lineTo(x, z))
   const cross = []
@@ -25,6 +25,7 @@ const paths = roads.map(({ path, w }) => {
     zs = path.map((p) => p[1])
   return {
     line,
+    surface,
     w,
     cross,
     minX: Math.min(...xs) - 14,
@@ -61,7 +62,8 @@ function surface(x, z, res) {
       ['#4a494c', 0],
     ]) {
       c.strokeStyle = color
-      for (const { line, w } of nearby) {
+      for (const { line, w, surface } of nearby) {
+        c.strokeStyle = extra === 0 || (w <= 8 && extra < 1) ? surfaces[surface ?? 'asphalt'][4] : color
         c.lineWidth = w + extra
         c.stroke(line)
       }
@@ -127,7 +129,7 @@ function tile(x, z, grain, res) {
 }
 export function terrain(scene, grain, sky) {
   const water = new T.Mesh(
-    new T.PlaneGeometry(260, 7200),
+    new T.PlaneGeometry(260, 10600),
     new T.MeshPhongMaterial({
       color: 0x3e5960,
       envMap: sky,
@@ -138,11 +140,16 @@ export function terrain(scene, grain, sky) {
     }),
   )
   water.rotation.x = -Math.PI / 2
-  water.position.set(833, -1.7, 1500)
+  water.position.set(833, -1.7, 3450)
   scene.add(water)
   const loaded = new Map()
   let lastX, lastZ, lastRange
-  return (p, range, night) => {
+  return (p, range, night, wet) => {
+    for (const tile of loaded.values()) {
+      tile.material.shininess = 14 + wet * 25
+      tile.material.color.setScalar(1 - wet * 0.21)
+      tile.material.specular.setScalar(0.032 + wet * 0.17)
+    }
     water.material.reflectivity = night ? 0.065 : 0.28
     if (lastRange === range && Math.hypot(p.x - lastX, p.z - lastZ) < 22) return
     lastX = p.x
