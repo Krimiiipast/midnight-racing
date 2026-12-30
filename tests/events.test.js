@@ -115,3 +115,20 @@ test('long races and one-on-one rivals finish continuously and can be won only v
    assert.equal(e.next,1)
  }
 })
+import {badges,barn} from '../src/roads.js'
+test('collectibles and hidden car pay only once',()=>{
+ const e=new Events(),p=spawn()
+ for(const loc of [...badges,barn]){
+   arrive(e,p,loc);const before=e.profile.cash
+   arrive(e,p,loc);assert.equal(e.profile.cash,before)
+ }
+ for(const id of ['hidden','stamps'])assert.ok(e.profile.achievements.includes(id))
+})
+test('patrol can win the event before timeout on the road',()=>{
+ const e=new Events(),p=spawn()
+ arrive(e,p,courses.find(c=>c.id==='patrol1'))
+ e.start(p);p.x=-1500
+ for(let i=0;i<5000&&e.phase!=='results';i++)e.advance(p,1/60)
+ assert.ok(e.rivals[0].finish>0&&e.time<e.course.limit)
+ assert.equal(e.won,false)
+})

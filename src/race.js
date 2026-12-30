@@ -218,6 +218,8 @@ export const courses = [
   itinerary('duel2','Гранит','Дуэль',[[1000,565],[1000,0],[1510,0],[1510,-565]],'rival',{duel:'Adler M'}),
   itinerary('duel3','Вьюга','Дуэль',[[2210,2290],[1890,2800],[1510,2700],[1510,2930],[2000,4230]],'veteran',{duel:'Fenix XR'}),
   itinerary('highway','До рассвета','На время',[[2000,4230],[1510,2700],[1330,2120],[995,1360],[565,565]],null,{limit:182}),
+  itinerary('patrol1','Синие огни','Патруль',[[290,0],[565,0],[1000,0],[1000,-565]],null,{limit:72,police:1}),
+  itinerary('patrol2','Предел','Патруль',[[1510,2930],[1880,3790],[2000,4230],[2160,4560]],'known',{limit:76,police:3}),
   itinerary('hills','За холмами','Разведка',[[1190,2650],[1220,3270],[1420,3650],[1700,4170]],null,{limit:108}),
 ]
 const surprise = [
@@ -253,7 +255,7 @@ export function clock(seconds) {
   const t = Math.round(seconds * 100)
   return Math.floor(t / 6000) + ':' + ((t % 6000) / 100).toFixed(2).padStart(5, '0')
 }
-import { workshops, secrets } from './roads.js'
+import { workshops, secrets,badges,barn } from './roads.js'
 import { award, earned, profile, parts, pay, money } from './profile.js'
 import { fleet } from './fleet.js'
 
@@ -325,6 +327,9 @@ function pilot(r, course, time, dt, others) {
       z = other.z - r.z,
       a = x * p.dx + z * p.dz,
       side = z * p.dx - x * p.dz
+    // A car already ahead has priority through a bend. Compare progress
+    // along the course, since world-space projections reverse on hairpins.
+    if(other.at!=null&&other.at<r.at)continue
     if (a > -6 && a < 30 && Math.abs(side) < 2.45) {
       if (r.passTime <= 0) {
         r.pass = r.lane + side > 0 ? -3.55 : 3.55
@@ -344,6 +349,15 @@ function pilot(r, course, time, dt, others) {
     )
   )
     lane = r.lane
+  if(r.v<.5&&gap<5){
+    r.blocked=(r.blocked??0)+dt
+    if(r.blocked>.65){
+      // A stopped player on a corner apex needs a tighter passing arc.
+      const bend=p.dx*(next.dz??0)-p.dz*(next.dx??0)
+      lane=next.at-r.at<10&&Math.abs(bend)>.25?Math.sign(bend)*4.25:r.pass
+      if(Math.abs(lane-r.lane)<.25)limit=Math.max(limit,2.4)
+    }
+  }else r.blocked=0
   const change=[3,4.6,4.1,3.8][r.style]*dt
   if(r.style===2&&gap===Infinity)lane-=Math.sign(lane)*mistake*1.1
   r.lane = clamp(lane, r.lane - change, r.lane + change)
@@ -412,6 +426,10 @@ export class Events {
     this.rivals=Array.from({length:n},(_,i)=>{
       const pace=[30,34,37,35][i%4]+this.random()*1.8
       const car=rival(p,i%2?3.15:-3.15,pace*scale,[4.4,5.25,4.9,5][i%4]*scale,i,this.course)
+      if(this.course.police){
+        car.name='Экипаж '+(i+1)
+        car.at-=10;car.x-=p.dx*10;car.z-=p.dz*10
+      }
       if(this.course.duel){
         const spec=fleet.find(c=>c.name===this.course.duel)
         car.pace=spec.top/5.9*scale;car.accel=spec.launch*.79*scale
@@ -459,6 +477,15 @@ export class Events {
         this.noticeTime = 5
       }
     }
+    if(!this.profile.discoveries.includes(barn.name)&&near(player,barn,18)){
+      const reward=this.grant(barn.name,'discoveries')
+      this.notice='Находка · '+reward+' · '+this.payout;this.noticeTime=7
+    }
+    for(const spot of badges) if(!this.profile.tokens.includes(spot.name)&&near(player,spot,7)){
+      const reward=this.grant(spot.name,'tokens')
+      this.notice='Значок «'+spot.name+'» · '+this.profile.tokens.length+'/'+badges.length+' · '+this.payout+' '+reward
+      this.noticeTime=6
+    }
     for (const spot of secrets)
       if (!this.profile.found.includes(spot.name) && near(player, spot, 21)) {
         const reward = this.grant(spot.name, 'found')
@@ -481,7 +508,7 @@ export class Events {
     for (const r of this.rivals) pilot(r, c, this.time, dt, others)
     if (c.id === 'slide' && Math.abs(player.v) > 6 && Math.abs(player.side) > 2)
       this.score += Math.abs(player.side) * dt * 10
-    const expired = c.limit && this.time > c.limit
+    const expired = (c.limit && this.time > c.limit)||(c.police&&this.rivals.some(r=>r.finish!==null))
     if (!expired) {
       if (!near(player, this.target, c.race ? 10 : 17)) return
       if (this.next < c.points.length - 1) {

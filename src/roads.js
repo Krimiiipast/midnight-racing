@@ -238,3 +238,12 @@ export function alignSlope(model, { x, z, yaw }) {
   model.rotation.set(grade(s, -c), -yaw, grade(c, s), 'YXZ')
   model.position.y = elevation(x, z)
 }
+
+export const badges = [
+ {x:-275,z:130,name:'Стена'},
+ {x:124,z:-415,name:'Башня'},
+ {x:695,z:402,name:'Днепр'},
+ {x:1510,z:2860,name:'Магистраль'},
+ {x:2000,z:4030,name:'Село'}
+]
+export const barn={x:1370,z:3050,name:'Ангар'}

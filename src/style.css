@@ -1051,3 +1051,5 @@ strong {
 #areaInfo{padding:.52em 2em;text-align:center;color:#ace4eb;background:#142332}
 .legend a{font-size:.77em;color:#9badbe}
 @media(max-height:520px){.mapbar,.legend,#mapInfo,#areaInfo{padding:.32em;font-size:11px}}
+#wanted{position:absolute;top:23%;left:50%;transform:translateX(-50%);background:linear-gradient(100deg,#184989,#922036);padding:.38em 1em;text-transform:uppercase;letter-spacing:.1em}
+#results{max-height:88vh;overflow-y:auto;touch-action:pan-y}

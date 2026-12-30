@@ -1,8 +1,10 @@
 import { earned, condition,prize,money } from './profile.js'
-import { alignSlope, elevation, workshops } from './roads.js'
+import { alignSlope, elevation, workshops,badges,barn } from './roads.js'
 import * as T from 'three'
 import { clock,entrants } from './race.js'
-import { sedan } from './car.js'
+import { fleet } from './fleet.js'
+import { profile,buildFor } from './profile.js'
+import { sedan, patrol,buildCar } from './car.js'
 
 const $ = (s) => document.querySelector(s)
 export function raceView(scene, events, player, followCam, onShop) {
@@ -25,7 +27,19 @@ export function raceView(scene, events, player, followCam, onShop) {
   stripe.position.y = 0.068
   gate.add(beam, stripe)
   scene.add(gate)
-  const bots=[]
+  const bots=new Map()
+  const tokens=badges.map(spot=>{
+    const mesh=new T.Mesh(new T.OctahedronGeometry(.84),new T.MeshStandardMaterial({color:0xffbc22,emissive:0xd54d00,roughness:.27}))
+    mesh.position.set(spot.x,elevation(spot.x,spot.z)+1.55,spot.z)
+    scene.add(mesh);return mesh
+  })
+  function stock(name){
+    const spec=fleet.find(c=>c.name===name)
+    const car=buildCar(spec)
+    car.customize(buildFor(profile(),spec.id))
+    return car.root
+  }
+  let hiddenCar
   const colors=[0xf89120,0x5a4be0,0x017a7f,0xf1edc4,0xa93451,0x60236a,0x0dc76a,0xd2291a,0x4c6a9c,0x9e8352,0x222326]
   const rings = new Map()
   function marker(spot, color) {
@@ -83,15 +97,28 @@ export function raceView(scene, events, player, followCam, onShop) {
     $('#count').hidden = phase !== 'countdown'
     $('#results').hidden = phase !== 'results'
     gate.visible = offer || racing
-    while(bots.length<rivals.length){
-      const i=bots.length
-      const bot=sedan(colors[i],[3,0,5,1][i%4])
-      bots.push(bot);scene.add(bot)
+    const wanted=racing&&course.police
+    $('#wanted').hidden=!wanted
+    if(wanted)$('#wanted').textContent='Розыск '+'★'.repeat(course.police)
+    tokens.forEach((m,i)=>{
+      m.visible=!events.active&&!events.profile.tokens.includes(badges[i].name)
+      if(m.visible)m.rotation.y=performance.now()*.002
+    })
+    if(!hiddenCar&&Math.hypot(player.x-barn.x,player.z-barn.z)<125){
+      hiddenCar=stock('Nevsky 67');scene.add(hiddenCar)
+      hiddenCar.position.set(barn.x,0,barn.z);alignSlope(hiddenCar,{...barn,yaw:3})
     }
-    bots.forEach((car, i) => {
-      const r = rivals[i]
-      car.visible = !!r && r.finish === null&&Math.hypot(player.x-r.x,player.z-r.z)<190
-      if (!car.visible) return
+    if(hiddenCar)hiddenCar.visible=!events.profile.discoveries.includes(barn.name)
+    for(const car of bots.values())car.visible=false
+    rivals.forEach((r,i)=>{
+      if(r.finish!==null||Math.hypot(player.x-r.x,player.z-r.z)>190)return
+      const key=course.duel??(course.police?'patrol':'bot')+i
+      if(!bots.has(key)){
+        const bot=course.duel?stock(course.duel):course.police?patrol():sedan(colors[i],[3,0,5,1][i%4])
+        bots.set(key,bot);scene.add(bot)
+      }
+      const car=bots.get(key)
+      car.visible=true;car.flash?.(time+i)
       car.position.set(r.x, 0, r.z)
       alignSlope(car, r)
     })
@@ -117,7 +144,7 @@ export function raceView(scene, events, player, followCam, onShop) {
             ? 'Нажмите E, чтобы начать гонку'
             : 'Нажмите E, чтобы начать · ' +
               course.limit +
-              ' с' +
+              ' с' + (course.police?' · Финишируйте раньше патруля':'')+
               (course.id === 'slide' ? ' · 80 очков' : ''))
     } else if (racing) {
       const dx = target.x - player.x,

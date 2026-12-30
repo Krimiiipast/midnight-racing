@@ -242,6 +242,11 @@ export function outskirts({
       }
     }
   }
+  const base=elevation(1370,3035)
+  solid(0x714e3c,1370,base+2,3035,19,10,14)
+  box(steel,1370,base+7.2,3035,20,.5,15)
+  box(steel,1370,base+2,3042.1,10,6,.22)
+  label('ДЕПО  67','#513428',1370,base+5.9,3042.4,8)
   // Spatial bins avoid testing every tree against the whole road network.
   const bins = new Map()
   for (const seg of segments) {
@@ -266,7 +271,7 @@ export function outskirts({
       const x = a + rand() * 6,
         z = b + rand() * 6
       if (
-        inCore(x, z) ||
+        Math.hypot(x-1370,z-3035)<22||inCore(x, z) ||
         Math.max(Math.abs(x), Math.abs(z)) < 588 ||
         Math.abs(x - river(z)) < 70 ||
         lots.some((l) => Math.abs(x - l.x) < l.w / 2 + 7 && Math.abs(z - l.z) < l.d / 2 + 7) ||

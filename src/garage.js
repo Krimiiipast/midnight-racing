@@ -117,7 +117,7 @@ export function showroom(onChoose) {
     $('#choose').textContent=total?(total>career.cash?'Не хватает '+money(total-career.cash):'Купить · '+money(total)):'Сохранить и выехать'
     const delta=(key,unit)=>before[key].toFixed(1)+' → '+after[key].toFixed(1)+' '+unit
     $('#difference').textContent=delta('power','л. с.')+'　'+delta('top','км/ч')+'\nТорможение '+delta('braking','м/с²')+' · Сцепление '+delta('grip','')
-    model.update({...spawn(after),...(fix?{}:{damage:workshop.player.damage,front:workshop.player.front,rear:workshop.player.rear,sideDamage:workshop.player.sideDamage})},1)
+    model.update({...spawn(after),x:0,z:0,...(fix?{}:{damage:workshop.player.damage,front:workshop.player.front,rear:workshop.player.rear,sideDamage:workshop.player.sideDamage})},1)
     render()
   }
   function editor() {

@@ -236,6 +236,14 @@ export function atlas(world, p, events) {
       profile.found.length +
       '/4'
   }
+  function focus(){
+    cx=p.x;cz=p.z;zone=hover=null
+    zoom=clamp(canvas.clientHeight/1300,.34,.65)
+    full()
+  }
+  function nearest(a){
+    return markers().sort((u,v)=>distance(u,a)-distance(v,a)).find(m=>distance(m,a)*zoom<14)
+  }
   function fit() {
     cx = 445;cz=1630;zone=null
     zoom = Math.min(canvas.clientWidth / 4450, canvas.clientHeight / 6390)
@@ -281,7 +289,7 @@ export function atlas(world, p, events) {
       full()
     } else {
       const a = local(e)
-      const hit = markers().find((m) => Math.hypot(a.x - m.x, a.z - m.z) * zoom < 14)
+      const hit = nearest(a)
       if (hit?.name !== hover?.name||zone!==zoneAt(a)) {
         zone=zoneAt(a)
         hover = hit
@@ -292,7 +300,7 @@ export function atlas(world, p, events) {
   canvas.onpointerup = (e) => {
     if (drag && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) {
       const a = local(e)
-      hover = markers().find((m) => Math.hypot(a.x - m.x, a.z - m.z) * zoom < 13)
+      hover = nearest(a)
       if (inMap(a.x,a.z)) mark = hover ?? a
       full()
     }
@@ -308,5 +316,5 @@ export function atlas(world, p, events) {
   window.addEventListener('resize', () => {
     if (!$('#atlas').hidden) full()
   })
-  return { small,fit, target(spot){mark=spot;route=null} }
+  return { small,focus,fit, target(spot){mark=spot;route=null} }
 }

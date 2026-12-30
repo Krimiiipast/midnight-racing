@@ -143,7 +143,7 @@ export function factoryCar(spec) {
   return models.get(spec.id)
 }
 
-function buildCar(spec) {
+export function buildCar(spec) {
   const mini = spec.id === 'mini',
     pony=spec.id==='pony',classic=spec.id==='classic',blitz=spec.id==='blitz',kaido=spec.id==='kaido',phantom=spec.id==='phantom',
     retro = spec.id === 'retro'||pony||classic,
@@ -592,10 +592,23 @@ export function sedan(color, variant = 0, far = false) {
   return car
 }
 
+export function patrol(){
+ const model=sedan(0xf0f6ff)
+ const stripe=metal(0x1260a8,.4,.4)
+ const lights=[]
+ for(const s of [-1,1]){
+   box(model,stripe,s*.934,.68,0,.022,.23,4)
+   const light=new T.MeshBasicMaterial({color:s>0?0x218eff:0xff2727,toneMapped:false})
+   box(model,light,s*.31,1.58,0,.61,.17,.32)
+   lights.push(light)
+ }
+ model.flash=t=>lights.forEach((m,i)=>m.color.setHex((Math.sin(t*16)>0)===!!i?(i?0x46caff:0xff3737):0x202338))
+ return model
+}
 export function trafficPool(scene) {
   const palette = [
     0x93321f, 0xe3cc97, 0xb7c4c6, 0x32527a, 0x739788, 0xf4a711, 0x414759, 0x985732, 0x242931, 0xd23934,
-    0x6d83ad, 0xdfe2d7, 0xf3efe3, 0x537056, 0x723845, 0x556b82, 0x86725e, 0x808996,
+    0x6d83ad, 0xdfe2d7, 0xf3efe3, 0x537056, 0x723845, 0x556b82, 0x86725e, 0x808996,0x535083,0x9b4958,0x91bd8e,0x582e20,0x355d64,0xd78d5a,
   ]
   const cache = new Map()
   function acquire(key) {

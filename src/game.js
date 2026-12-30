@@ -263,7 +263,7 @@ export async function createGame(onShop) {
   return {
     configure,
     tick,
-    showMap: chart.fit, waypoint:chart.target,
+    showMap: chart.focus, waypoint:chart.target,
     player,
     events,
     zoom: followCam.zoom,

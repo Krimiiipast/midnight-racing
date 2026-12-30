@@ -11,7 +11,7 @@ export const level=p=>1+Math.floor(p.rep/300)
 export const money=n=>new Intl.NumberFormat('ru-RU').format(n)+' ₽'
 export const starters=['coupe','sedan','hatch']
 export const carPrices={sport:3700,tourer:4200,mini:3500,retro:5800,arrow:13000,pony:7500,classic:6000,kaido:8200,blitz:12500,phantom:20000}
-export const costs={body:[0,200,250,450,650,800],metal:[0,180,360],wheels:[0,750,1200],wing:[0,520,960],front:[0,420,820],rear:[0,420,820],skirts:[0,400,700],nitro:[0,900,1750],engine:[0,1850,4200],brakes:[0,760,1650],suspension:[0,960,1800]}
+export const costs={body:[0,200,250,450,650,800],metal:[0,180,360,600],wheels:[0,750,1200],wing:[0,520,960],front:[0,420,820],rear:[0,420,820],skirts:[0,400,700],nitro:[0,900,1750],engine:[0,1850,4200],brakes:[0,760,1650],suspension:[0,960,1800]}
 
 export const challenges = {
   rival:['Победить Искру',1,p=>Number(p.wins.includes('duel1'))],
@@ -20,7 +20,7 @@ export const challenges = {
   known:['Репутация',300,p=>p.rep],
   pro:['Репутация',900,p=>p.rep],
   legend:['Репутация',1800,p=>p.rep],
-  hidden:['Найти машину у старого ангара',1,p=>Number(p.found.includes('Ангар'))],
+  hidden:['Найти машину у старого ангара',1,p=>Number(p.discoveries.includes('Ангар'))],
   stamps:['Собрать дорожные значки',5,p=>p.tokens.length],
   first: ['Первая победа', 1, (p) => p.wins.length],
   series: ['Выиграть разные гонки', 3, (p) => p.wins.length],
@@ -44,7 +44,7 @@ export function profile(data = {}) {
   return {
     version:4, cash:Math.floor(value(data.cash,1800)),rep:Math.floor(value(data.rep)),stats,
     owned:[...new Set([...starters,...list('owned').filter(id=>fleet.some(c=>c.id===id))])],
-    purchases:list('purchases'),claimed:list('claimed'),tokens:list('tokens'),visited:list('visited'),
+    purchases:list('purchases'),claimed:list('claimed'),discoveries:list('discoveries'),tokens:list('tokens'),visited:list('visited'),
     damage:Object.fromEntries(fleet.map(c=>[c.id,Math.min(1,value(data.damage?.[c.id]))])),
     wins: list('wins'),
     found: list('found'),
@@ -64,6 +64,7 @@ function parse(raw){
  const data=JSON.parse(raw)
  if(data?.version!==4||!Number.isSafeInteger(data.cash)||data.cash<0||!Array.isArray(data.owned)||!Array.isArray(data.done)||!data.stats)throw new Error('Неверный формат сохранения')
  const p=profile(data)
+ for(const [id,b] of Object.entries(p.builds))for(const [k,n] of Object.entries(b))if(n&&!p.purchases.includes(item(id,k,n)))delete b[k]
  if(!p.owned.includes(p.selected))p.selected='coupe'
  return p
 }
@@ -94,7 +95,7 @@ export function save(p=career,storage){
    if(old){
      let data={};try{data=JSON.parse(old)??{}}catch{}
      if(data.version>4)return false
-     if(data.version===4)db.setItem(key+'-backup',old)
+     if(data.version===4){let valid=false;try{valid=!!parse(old)}catch{}if(valid)db.setItem(key+'-backup',old)}
    }
    db.setItem(key,JSON.stringify(p));return true
  }catch{return false}
@@ -178,7 +179,7 @@ export const parts = {
     'Цвет дисков',
     ['Серебро', null, 0xa7abb6],
     ['Антрацит', null, 0x333949],
-    ['Бронза', 'clock', 0xbf8144],
+    ['Бронза', 'clock', 0xbf8144],['Хром','stamps',0xf3ffff],
   ],
   wheels: ['Диски', ['Заводские'], ['Звезда', 'courier'], ['Турбина', 'series']],
   wing: ['Спойлер', ['Нет'], ['Лип', 'first'], ['Высокий', 'series']],
