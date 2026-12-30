@@ -1490,3 +1490,30 @@ strong {
  #menu header{top:3%}
  #options [data-section]{min-height:0}
 }
+#showcase {position:absolute;inset:4% 4% 3% 36%;pointer-events:none;display:flex;flex-direction:column;align-items:end;gap:.55rem; font-size:clamp(12px,1.08vw,20px)}
+#showcase>*{display:flex;max-width:100%;pointer-events:auto;gap:.32em}
+#grades button,#filters select,#modelsList button{padding:.64em 1em;color:white;border:1px solid #ffffff25;background:#0a1422e8;border-radius:.32em;white-space:nowrap;letter-spacing:.025em}
+#filters select{min-width:0;padding:.48em .5em;text-transform:none}
+#grades button:hover,#grades button[aria-pressed=true]{color:#10202a;background:var(--accent)}
+#modelsList{margin-top:auto;overflow:auto;touch-action:pan-x;scrollbar-width:thin;padding-bottom:.5em;gap:.56em}
+#modelsList button{flex-direction:column;text-transform:uppercase;align-items:flex-start;gap:.3em;border-left:4px solid var(--swatch);font-size:1.04em}
+#modelsList button[aria-pressed=true]{background:#102933;border-color:var(--accent)}
+#modelsList small{color:#81e7e0;font-size:.81em}
+#ownership{color:#a7ece4;margin-bottom:1em}
+#comparison{margin:.65em 0;line-height:1.35;color:#85e7db;text-transform:none}
+#garage:has(#showcase:not([hidden])) .gesture{bottom:18%;font-size:clamp(10px,1vw,17px)}
+#garage #specs div{margin-bottom:.68em}
+#catalog .model{margin-bottom:.65em}
+#catalog #choose{margin-top:1em}
+@media(max-aspect-ratio:1/1){
+ #showcase{inset:1% 4% auto;gap:.36em}
+ #grades button{padding:.45em .63em}
+ #filters{width:100%}
+ #filters select{width:25%}
+ #modelsList{position:absolute;top:38vh;width:100%}
+ #modelsList button{padding:.38em .6em}
+ #garage .gesture{display:none}
+ #garage #studio{top:9%;bottom:61%}
+ #catalog{top:48%;max-height:50%}
+ #leave{top:1.3%;left:3%;z-index:3}
+}

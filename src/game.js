@@ -280,9 +280,9 @@ export async function createGame(onShop) {
       elapsed -= step
     }
     if (events.phase === 'results') player.boost = false
-    race.update()
+    race.update(dt)
     signals(trafficTime)
-    displayTraffic(traffic, player, events.active ? 0 : [126, 174, 220][quality], trafficStep * step)
+    displayTraffic(traffic, player, events.active ? 0 : [126, 174, 220][quality], trafficStep * step,dt)
     displayTraffic(world.parked, player, quality === 0 ? 78 : 122, 0)
     car.update(player, dt)
     const onRoad =

@@ -495,10 +495,11 @@ window.addEventListener('keydown', (e) => {
   } else if (mode === 'workshop') {
     if (code === 'Escape') closeWorkshop()
   } else if (mode === 'garage') {
+    if(e.target.matches('select')&&code!=='Escape')return
     if (code === 'Escape') refresh()
     if (code === 'ArrowLeft') $('#previous').click()
     if (code === 'ArrowRight') $('#next').click()
-    if (code === 'Enter') {
+    if (code === 'Enter'&&!e.target.matches('button')) {
       e.preventDefault()
       $('#choose').click()
     }

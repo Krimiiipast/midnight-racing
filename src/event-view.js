@@ -3,7 +3,7 @@ import { alignSlope, elevation, services, badges, barn } from './roads.js'
 import * as T from 'three'
 import { clock, entrants } from './race.js'
 import { fleet } from './fleet.js'
-import { sedan, patrol, buildCar } from './car.js'
+import { roadCar,roll, patrol, buildCar } from './car.js'
 
 const $ = (s) => document.querySelector(s)
 export function raceView(scene, events, player, followCam, onShop) {
@@ -82,7 +82,7 @@ export function raceView(scene, events, player, followCam, onShop) {
   }
   $('#join').onclick = $('#continue').onclick = accept
   $('#skip').onclick = $('#quit').onclick = dismiss
-  function update() {
+  function update(dt=0) {
     const { phase, target, course, rivals, time, next } = events
     const offer = phase === 'offer',
       racing = phase === 'running' || phase === 'countdown'
@@ -141,13 +141,14 @@ export function raceView(scene, events, player, followCam, onShop) {
           ? stock(course.duel)
           : course.police
             ? patrol()
-            : sedan(colors[i], [3, 0, 5, 1][i % 4])
+            : roadCar(r.spec??fleet[i%12],colors[i],i%3)
         bots.set(key, bot)
         scene.add(bot)
       }
       const car = bots.get(key)
       car.visible = true
       car.flash?.(time + i)
+      roll(car,r.v,dt)
       car.position.set(r.x, 0, r.z)
       alignSlope(car, r)
     })
