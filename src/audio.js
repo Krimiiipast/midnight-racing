@@ -47,6 +47,13 @@ export function sound() {
   const motor = tone(filter, 'sawtooth'),
     pulse = tone(filter, 'triangle'),
     exhaust = tone(engine, 'sine')
+  const intake = tone(filter, 'triangle'),
+    rumble = tone(engine, 'triangle'),
+    siren = tone(fx, 'sine')
+  const city = band(surround, 132, 0.65),
+    wind = band(surround, 720, 1.5),
+    rainfall = band(surround, 3900, 0.7),
+    scrape = band(fx, 2100, 1.2)
   const tyres = band(fx, 1520, 2.4),
     spin = band(fx, 2600, 4),
     boost = band(fx, 610, 0.5),
@@ -62,7 +69,7 @@ export function sound() {
   let startTime = -2,
     lastImpact = -1,
     previous = 0
-  function update({ player: p, rpm, impact, traffic }, input) {
+  function update({ player: p, rpm, impact, traffic, police, rural, rain }, input) {
     const now = ctx.currentTime,
       age = now - startTime
     const gas = Number(input.up || input.down),
@@ -74,15 +81,24 @@ export function sound() {
       1.08,
     )
     previous = rpm
-    const pitch = 24 + (1600 / p.spec.mass) * 9 + p.spec.power * 0.019
+    const muscle = p.spec.type === 'Маслкар'
+    const sport = ['sport', 'kaido', 'blitz', 'phantom', 'arrow'].includes(p.spec.id)
+    const pitch = (muscle ? 16 : sport ? 32 : 24) + (1600 / p.spec.mass) * 9 + p.spec.power * 0.019
     const hz = pitch * (0.62 + rev * 3.1) + Math.sin(now * 29) * 0.74
     ramp(filter.frequency, 160 + p.spec.power * 0.65 + rev * 480 + gas * 380)
+    ramp(rumble.node.frequency, hz * 0.751 + Math.sin(now * 24) * 1.3)
+    ramp(rumble.gain, muscle ? (0.11 + 0.09 * gas) * (0.86 + 0.14 * Math.sin(now * 39)) : 0.018)
+    ramp(intake.node.frequency, hz * (sport ? 3.02 : 2.52))
+    ramp(intake.gain, (sport ? 0.091 : 0.028) * (rev + 0.3 * gas))
+    ramp(city, rural ? 0.018 : 0.13, 0.7)
+    ramp(wind, rural ? 0.11 + 0.025 * Math.sin(now * 0.92) : 0.02, 0.7)
+    ramp(rainfall, rain ? 0.072 : 0, 0.35)
     ramp(motor.node.frequency, hz, 0.041)
     ramp(pulse.node.frequency, hz * (p.spec.power > 300 ? 2.01 : 1.51))
     ramp(exhaust.node.frequency, hz * 0.502)
     ramp(motor.gain, 0.069 + gas * 0.103 + start * 0.12)
     ramp(pulse.gain, 0.054 + rev * 0.07)
-    ramp(exhaust.gain, 0.11 + rev * 0.08)
+    ramp(exhaust.gain, (muscle ? 0.16 : 0.11) + rev * 0.08)
     ramp(ignition, age < 0.29 ? 0.83 : 0, 0.04)
     ramp(gravel, (gas + start) * 0.23 + p.damage * 0.46)
     ramp(air, Math.min(0.4, speed * 0.006))
@@ -91,6 +107,9 @@ export function sound() {
     ramp(boost, p.boost ? 0.48 : 0)
     if (impact > 3 && now - lastImpact > 0.16) {
       lastImpact = now
+      scrape.cancelScheduledValues(now)
+      ramp(scrape, Math.min(0.4, impact * 0.023), 0.008)
+      scrape.setTargetAtTime(0, now + 0.017, 0.06)
       crash.cancelScheduledValues(now)
       ramp(crash, Math.min(1.7, impact * 0.079), 0.006)
       crash.setTargetAtTime(0, now + 0.03, 0.114)
@@ -105,6 +124,8 @@ export function sound() {
       if (d2 < 75 * 75 && a.finish == null) nearby.push({ a, x, z, d: Math.max(1, Math.sqrt(d2)) })
     }
     nearby.sort((a, b) => a.d - b.d)
+    ramp(siren.node.frequency, 790 + 260 * Math.sin(now * (police === 3 ? 5 : 3)), 0.033)
+    ramp(siren.gain, police && nearby.length ? 0.082 / (1 + nearby[0].d / 21) : 0, 0.12)
     passing.forEach(({ node, gain, pan }, i) => {
       if (!nearby[i]) {
         ramp(gain, 0)

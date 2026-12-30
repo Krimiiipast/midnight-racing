@@ -169,7 +169,7 @@ test('traffic stops at a red light, clears on green and follows an obstacle at a
 
 test('traffic density and collision avoidance hold over multiple light cycles', () => {
   const cars = makeTraffic()
-  assert.equal(cars.length, 128)
+  assert.equal(cars.length, 142)
   for (let n = 0; n < 3600; n++) {
     moveTraffic(cars, { x: 2.65, z: 92 }, 1 / 30, n / 30)
     if (n % 12 === 0) {

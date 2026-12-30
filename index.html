@@ -57,7 +57,7 @@
         </h1>
         <nav id="choices">
           <button id="play" class="selected">
-            <svg><use href="#flag" /></svg><span>Свободная езда</span><svg><use href="#arrows" /></svg>
+            <svg><use href="#flag" /></svg><span>Продолжить игру</span><svg><use href="#arrows" /></svg>
           </button>
           <button id="cars">
             <svg><use href="#vehicle" /></svg><span>Выбор автомобиля</span><svg><use href="#arrows" /></svg>
@@ -65,9 +65,23 @@
           <button id="settings">
             <svg><use href="#gear" /></svg><span>Настройки</span><svg><use href="#arrows" /></svg>
           </button>
+          <button id="stats">
+            <svg><use href="#arrows" /></svg><span>Статистика и серии</span><svg><use href="#arrows" /></svg>
+          </button>
+          <button id="fresh">
+            <svg><use href="#pin" /></svg><span>Новая игра</span><svg><use href="#arrows" /></svg>
+          </button>
           <button id="exit" hidden><span>В главное меню</span></button>
         </nav>
         <div id="status" role="status" hidden></div>
+      </section>
+      <section id="records" hidden>
+        <div class="tabs" id="recordTabs">
+          <button id="summary">Статистика</button><button id="cup">Серии</button
+          ><button id="awards">Достижения</button>
+        </div>
+        <div id="sheet"></div>
+        <button id="closeRecords">‹　Назад</button>
       </section>
       <section id="options" hidden>
         <h2>Настройки</h2>
@@ -81,7 +95,17 @@
         <label
           >Освещение<select id="lighting">
             <option value="night">Ночь</option>
+            <option value="day">День</option>
+            <option value="cycle">Смена суток</option>
             <option value="dusk">Сумерки</option>
+          </select></label
+        >
+        <label
+          >Погода<select id="weather">
+            <option value="cloud">Облачно</option>
+            <option value="clear">Ясно</option>
+            <option value="rain">Дождь</option>
+            <option value="fog">Туман</option>
           </select></label
         >
         <label>Громкость<input type="range" min="0" max="100" value="45" id="volume" /></label>
@@ -96,6 +120,9 @@
           </select></label
         >
         <h3>Управление</h3>
+        <label
+          >Чувствительность мыши<input id="sensitivity" type="range" min="25" max="200" value="100"
+        /></label>
         <div class="line">Движение <strong>WASD / Стрелки</strong></div>
         <div class="line">Ручной тормоз <strong>Пробел</strong></div>
         <div class="line">Вернуться на дорогу <strong>R</strong></div>
@@ -103,17 +130,26 @@
         <div class="line">Камера / Пауза <strong>ЛКМ, колесо, C / Esc</strong></div>
         <div class="line">Событие, сервис / Отмена <strong>E / X</strong></div>
         <div class="line">Карта / Нитро <strong>M / Shift</strong></div>
+        <h3>Локальная карьера</h3>
+        <div class="tabs">
+          <button id="export">Экспорт JSON</button><button id="import">Импорт JSON</button
+          ><input id="file" type="file" accept=".json" hidden />
+        </div>
         <nav><button id="back" class="selected">Назад</button></nav>
       </section>
+      <div id="saveWarning" role="alert" hidden>
+        Не удалось сохранить карьеру. Экспортируйте её в настройках.
+      </div>
       <footer>
         <div class="help"><kbd>↑</kbd><kbd>↓</kbd> Выбор <kbd>Enter ↵</kbd> Подтвердить</div>
-        <div class="version">v0.3 <b></b></div>
+        <div class="version">v0.4 <b></b></div>
       </footer>
     </main>
     <div id="garage" hidden>
       <div id="studio"></div>
       <button id="leave">‹　Назад</button>
       <div id="catalog">
+        <div id="funds"></div>
         <div class="overline"><span id="className"></span><span id="serial"></span></div>
         <div class="model">
           <button id="previous" aria-label="Предыдущий автомобиль">‹</button>
@@ -128,6 +164,7 @@
       <div class="gesture">Удерживайте ЛКМ для поворота　·　Колесо или щипок для масштаба</div>
     </div>
     <aside id="hud" hidden>
+      <div id="wallet"></div>
       <div id="district">
         <svg><use href="#pin" /></svg><span></span>
       </div>
@@ -137,6 +174,7 @@
       <div id="offer" hidden>
         <button id="join"></button><button id="skip" aria-label="Пропустить">×</button>
       </div>
+      <div id="wanted" hidden></div>
       <div id="raceInfo" hidden>
         <div><span id="goal">Позиция</span><strong id="position"></strong></div>
         <div>Время<strong id="timer"></strong></div>
@@ -149,9 +187,10 @@
         <div id="raceTitle"></div>
         <h2 id="rank"></h2>
         <div id="resultTime"></div>
+        <div id="payout"></div>
         <p id="opponents"></p>
         <p id="reward"></p>
-        <button id="continue">Свободная езда　↵</button>
+        <button id="continue">Продолжить игру　↵</button>
       </div>
       <button id="fix" hidden></button>
       <div id="waypoint"></div>
@@ -172,7 +211,7 @@
     </aside>
     <div id="atlas" hidden>
       <div class="mapbar">
-        <strong>СМОЛЕНСК　/　03</strong><span id="statistics"></span><button id="closeMap">Закрыть　×</button>
+        <strong>СМОЛЕНСК　/　04</strong><span id="statistics"></span><button id="closeMap">Закрыть　×</button>
       </div>
       <div class="paper">
         <canvas id="chart"></canvas>
@@ -181,8 +220,12 @@
           ><button id="whole">Вся карта</button>
         </div>
       </div>
+      <div id="areaInfo"></div>
       <div id="mapInfo"></div>
       <div class="legend">
+        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener"
+          >© OpenStreetMap contributors · ODbL</a
+        >
         <span>⚑ Гонка</span><span>! Миссия</span><span>С · Сервис</span><span>◆ Место</span
         ><span>× Закрыто</span><span>✓ Пройдено</span>
       </div>

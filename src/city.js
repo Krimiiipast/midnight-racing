@@ -140,10 +140,10 @@ export function buildCity(scene, trees, sky) {
     blending: T.AdditiveBlending,
     depthWrite: false,
   })
-  function streetLight(night) {
+  function streetLight(night, wet) {
     amber.opacity = night ? 0.59 : 0.19
     glow.opacity = night ? 0.77 : 0.54
-    road.material.reflectivity = night ? 0.065 : 0.115
+    road.material.reflectivity = wet ? 0.22 : night ? 0.065 : 0.115
   }
   function tree(x, z, h = 9 + rand() * 7) {
     const k = Math.floor(rand() * 3)

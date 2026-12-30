@@ -1,5 +1,5 @@
-export const border = { x: 1700, z: 1460 }
-export const bridges = [-565, 0, 565]
+export const border = { x: 1700, z: 1460, east: 2590, south: 4720 }
+export const bridges = [-565, 0, 565, 1360]
 export const river = (z) => 833 + 41 * Math.sin(z * 0.004) + 20 * Math.sin(z * 0.009)
 export const inCore = (x, z) => Math.max(Math.abs(x), Math.abs(z)) <= 576
 const smooth = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x))
@@ -18,15 +18,21 @@ export function elevation(x, z) {
 }
 
 export const circles = [
+  [1330, 2120],
   [-864, 0],
   [1140, 0],
 ]
 export const workshops = [
+  { x: 2010, z: 4110, name: 'Пригорское · мастерская', site: [2025, 4110] },
   { x: 4, z: 53, name: 'Центральный бокс', site: [18, 53] },
   { x: 1140, z: 190, name: 'Гараж за рекой', site: [1162, 190] },
   { x: -1009, z: 733, name: 'Западный сервис', site: [-998, 733] },
 ]
 export const lots = [
+  { x: 2000, z: 4110, w: 95, d: 84, name: 'Пригорское' },
+  { x: 1510, z: 2790, w: 90, d: 76, name: 'АЗС · Рославльское шоссе' },
+  { x: 2210, z: 2290, w: 80, d: 76, name: 'Богородицкое' },
+  { x: 1880, z: 3790, w: 78, d: 80, name: 'Вербовка' },
   { x: -1060, z: -435, w: 151, d: 116, name: 'ТЦ «Орбита»' },
   { x: 1300, z: -565, w: 159, d: 126, name: 'ТЦ «Пассаж»' },
   { x: -1020, z: 760, w: 83, d: 90, name: 'Западный сервис' },
@@ -41,6 +47,10 @@ export const secrets = [
 ]
 export const places = [
   ...secrets,
+  lots[1],
+  { x: 2150, z: 2320, name: 'Богородицкое' },
+  { x: 1790, z: 3780, name: 'Вербовка' },
+  { x: 1170, z: 1700, name: 'Южный выезд' },
   ...lots.filter((l) => l.w > 100),
   { x: 36, z: -49, name: 'Собор' },
   { x: -340, z: 60, name: 'Крепость' },
@@ -48,10 +58,27 @@ export const places = [
 ]
 
 // Roads are expressed in world metres. Round over bends without moving the endpoints.
+// These junctions also serve as road endpoints. Keep them on both
+// centrelines instead of rounding one branch away from the other.
+const junctions = new Set([
+  '995,1360',
+  '1350,926',
+  '1090,830',
+  '1850,2010',
+  '565,1125',
+  '1880,3790',
+  '1510,2700',
+  '2000,4230',
+  '1000,565',
+])
 function curve(nodes) {
   const path = [nodes[0]]
   for (let i = 1; i < nodes.length - 1; i++) {
     const [x, z] = nodes[i]
+    if (junctions.has(x + ',' + z)) {
+      path.push([x, z])
+      continue
+    }
     function towards([a, b]) {
       const f = Math.min(0.32, 38 / Math.hypot(a - x, b - z))
       return [x + (a - x) * f, z + (b - z) * f]
@@ -71,7 +98,7 @@ export const roads = []
 function road(w, ...points) {
   roads.push({ w, path: curve(points) })
 }
-for (const z of bridges) road(17, [565, z], [1050, z], [1510, z])
+for (const z of bridges.slice(0, 3)) road(17, [565, z], [1050, z], [1510, z])
 road(
   12,
   [695, -835],
@@ -132,7 +159,7 @@ road(11, [-565, 267], [-864, 267], [-1122, 350], [-1350, 325])
 road(12, [-865, -565], [-864, 0], [-864, 267], [-913, 482], [-1020, 760])
 road(11, [-565, -303], [-860, -303], [-1060, -435], [-1122, 27], [-1122, 350], [-1020, 760])
 road(7, [-1122, 350], [-1234, 177], [-1370, 214])
-road(8, [-1370, -480], [-1390, -716], [-1450, -925])
+road(8, [-1365, -470], [-1390, -716], [-1450, -925])
 road(
   13,
   [-865, -565],
@@ -166,6 +193,65 @@ road(10, [-275, 565], [-204, 793], [-220, 1065])
 road(8, [-550, 1020], [-690, 1117], [-653, 1195])
 road(9, [-565, 565], [-465, 786], [-550, 1020])
 road(7, [12, 779], [-210, 797], [-465, 786])
+// Compressed southeast corridor. Split at junctions to keep the three
+// village approaches connected to the same centreline as the race routes.
+export const highway = curve([
+  [290, 565],
+  [342, 730],
+  [440, 972],
+  [565, 1125],
+  [659, 1360],
+  [995, 1360],
+  [1150, 1590],
+  [1250, 1860],
+  [1330, 2120],
+  [1410, 2380],
+  [1510, 2700],
+  [1510, 2930],
+  [1610, 3220],
+  [1780, 3510],
+  [1880, 3790],
+  [2000, 3980],
+  [2000, 4230],
+  [2160, 4560],
+])
+roads.push({ w: 16, path: highway })
+road(12, [565, 565], [578, 795], [565, 1125])
+road(12, [320, 944], [450, 990], [578, 795])
+road(12, [1000, 565], [1090, 830], [1030, 1100], [995, 1360])
+road(11, [1350, 926], [1660, 1140], [1890, 1660], [1850, 2010], [1680, 2150], [1330, 2120])
+road(11, [1330, 2120], [1130, 2080], [1030, 2210], [1060, 2450], [1190, 2650], [1510, 2790])
+road(
+  10,
+  [1850, 2010],
+  [2090, 2100],
+  [2210, 2290],
+  [2330, 2490],
+  [2150, 2650],
+  [1890, 2800],
+  [1590, 2700],
+  [1510, 2700],
+)
+road(8, [2210, 2290], [2050, 2360], [1840, 2310], [1680, 2150])
+road(9, [1190, 2650], [1090, 2990], [1220, 3270], [1170, 3550], [1420, 3650], [1630, 3750], [1880, 3790])
+road(10, [1890, 2800], [1930, 3110], [2110, 3340], [2030, 3560], [1880, 3790])
+road(
+  8,
+  [1420, 3650],
+  [1470, 3880],
+  [1700, 4170],
+  [2000, 4230],
+  [2270, 4190],
+  [2320, 3990],
+  [2150, 3890],
+  [2000, 3980],
+)
+road(8, [1880, 3790], [1720, 3920], [1620, 4070])
+road(8, [2000, 4110], [1840, 4090], [1700, 4170])
+road(7, [2270, 4190], [2370, 4340], [2250, 4470], [2160, 4560])
+road(8, [1610, 3220], [1400, 3200], [1220, 3270])
+road(7, [1400, 3200], [1370, 3050])
+road(8, [2101, 3341], [2330, 3300], [2400, 3170])
 for (const [x, z] of circles) {
   roads.push({
     w: 13,
@@ -193,6 +279,9 @@ export function closest(x, z, list = segments) {
   return best
 }
 export function outerDistrict(x, z) {
+  if (z > 3890) return 'Пригорское'
+  if (z > 3440) return 'Вербовка'
+  if (z > 1450) return x > 1740 && z < 2700 ? 'Богородицкое' : z > 2300 ? 'Рославльское шоссе' : 'Южный выезд'
   if (Math.abs(x - river(z)) < 145) return 'Днепровская набережная'
   if (x > 980) return z < 0 ? 'Заречный' : 'Сосновый бор'
   if (z < -600) return 'Северные высоты'
@@ -207,3 +296,12 @@ export function alignSlope(model, { x, z, yaw }) {
   model.rotation.set(grade(s, -c), -yaw, grade(c, s), 'YXZ')
   model.position.y = elevation(x, z)
 }
+
+export const badges = [
+  { x: -275, z: 130, name: 'Стена' },
+  { x: 124, z: -415, name: 'Башня' },
+  { x: 695, z: 402, name: 'Днепр' },
+  { x: 1510, z: 2860, name: 'Магистраль' },
+  { x: 2000, z: 4030, name: 'Село' },
+]
+export const barn = { x: 1370, z: 3050, name: 'Ангар' }

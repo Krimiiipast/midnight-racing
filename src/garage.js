@@ -1,4 +1,21 @@
-import { career, buildFor, parts, earned, condition, save } from './profile.js'
+import {
+  career,
+  buildFor,
+  parts,
+  earned,
+  condition,
+  save,
+  money,
+  carPrices,
+  buyCar,
+  quote,
+  install,
+  costs,
+  item,
+  repairCost,
+  tuned,
+  level,
+} from './profile.js'
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
@@ -110,17 +127,90 @@ export function showroom(onChoose) {
   controls.addEventListener('change', render)
   window.addEventListener('resize', resize)
   let workshop, draft, fix
+  function updateQuote() {
+    const base = fleet[index],
+      id = base.id,
+      before = tuned(base, buildFor(career, id)),
+      after = tuned(base, draft)
+    const total = quote(career, id, draft, fix)
+    $('#choose').disabled = total > career.cash
+    $('#choose').textContent = total
+      ? total > career.cash
+        ? 'Не хватает ' + money(total - career.cash)
+        : 'Купить · ' + money(total)
+      : 'Сохранить и выехать'
+    const delta = (key, unit) => before[key].toFixed(1) + ' → ' + after[key].toFixed(1) + ' ' + unit
+    $('#difference').textContent =
+      delta('power', 'л. с.') +
+      '　' +
+      delta('top', 'км/ч') +
+      '\nТорможение ' +
+      delta('braking', 'м/с²') +
+      ' · Сцепление ' +
+      delta('grip', '')
+    model.update(
+      {
+        ...spawn(after),
+        x: 0,
+        z: 0,
+        ...(fix
+          ? {}
+          : {
+              damage: workshop.player.damage,
+              front: workshop.player.front,
+              rear: workshop.player.rear,
+              sideDamage: workshop.player.sideDamage,
+            }),
+      },
+      1,
+    )
+    render()
+  }
   function editor() {
     const panel = $('#parts')
     panel.replaceChildren()
+    const categories = {
+      Покраска: ['body', 'metal'],
+      Колёса: ['wheels'],
+      Кузов: ['wing', 'front', 'rear', 'skirts'],
+      Двигатель: ['engine'],
+      Подвеска: ['suspension'],
+      Тормоза: ['brakes'],
+      Нитро: ['nitro'],
+      Ремонт: ['repair'],
+    }
+    const tabs = document.createElement('div')
+    tabs.className = 'tabs'
+    const sheet = document.createElement('div')
+    panel.append(tabs, sheet)
+    for (const [name, keys] of Object.entries(categories)) {
+      const tab = document.createElement('button')
+      tab.textContent = name
+      tab.onclick = () => {
+        for (const el of sheet.children) el.hidden = !keys.includes(el.dataset.key)
+        for (const b of tabs.children) b.classList.toggle('on', b === tab)
+      }
+      tabs.append(tab)
+    }
     for (const [key, [title, ...list]] of Object.entries(parts)) {
       const label = document.createElement('label')
       label.textContent = title
+      label.dataset.key = key
       const select = document.createElement('select')
       select.id = 'custom-' + key
       list.forEach(([name, lock], i) => {
         const locked = !earned(career, lock)
-        const option = new Option(name + (locked ? ' — ' + condition(career, lock) : ''), String(i))
+        const option = new Option(
+          name +
+            (locked
+              ? ' — ' + condition(career, lock)
+              : !i
+                ? ''
+                : career.purchases.includes(item(fleet[index].id, key, i))
+                  ? ' · куплено'
+                  : ' · ' + money(costs[key][i])),
+          String(i),
+        )
         option.disabled = locked
         select.add(option)
       })
@@ -130,27 +220,37 @@ export function showroom(onChoose) {
         if (!earned(career, list[i][1])) return
         draft[key] = i
         model.customize(draft)
-        render()
+        updateQuote()
       }
       label.append(select)
-      panel.append(label)
+      sheet.append(label)
     }
     const repair = document.createElement('button')
     repair.id = 'repair'
-    repair.textContent = 'Ремонт · урон ' + Math.round(workshop.player.damage * 100) + '%'
+    repair.dataset.key = 'repair'
+    repair.textContent =
+      'Ремонт · урон ' +
+      Math.round(workshop.player.damage * 100) +
+      '% · ' +
+      money(repairCost(career, fleet[index].id))
     repair.disabled = !workshop.player.damage
     repair.onclick = () => {
       fix = true
       repair.disabled = true
       repair.textContent = 'Ремонт при сохранении'
-      model.update(spawn(fleet[index]), 1)
+      updateQuote()
       render()
     }
-    panel.append(repair)
+    sheet.append(repair)
+    const info = document.createElement('div')
+    info.id = 'difference'
+    panel.append(info)
+    tabs.firstChild.click()
+    updateQuote()
   }
   function show(n) {
     index = (n + fleet.length) % fleet.length
-    const car = fleet[index]
+    const car = tuned(fleet[index], buildFor(career, fleet[index].id))
     if (model) scene.remove(model.root)
     model = factoryCar(car)
     draft = buildFor(career, car.id)
@@ -165,12 +265,20 @@ export function showroom(onChoose) {
       : locked
         ? 'Закрыто'
         : 'Выбрать и выехать　»'
+    $('#funds').textContent =
+      money(career.cash) + '　·　Ур. ' + level(career) + '　' + (career.rep % 300) + '/300 REP'
+    if (!workshop && !locked && !career.owned.includes(car.id)) {
+      const price = carPrices[car.id]
+      $('#choose').disabled = career.cash < price
+      $('#choose').textContent = 'Купить · ' + money(price)
+      if (career.cash < price) $('#lock').textContent = 'Не хватает ' + money(price - career.cash)
+    }
     $('#previous').hidden = $('#next').hidden = $('#specs').hidden = !!workshop
     $('#parts').hidden = !workshop
     if (workshop) editor()
     model.root.position.set(0, 0, 0)
     scene.add(model.root)
-    $('#serial').textContent = workshop ? 'Сервис' : '0' + (index + 1) + ' / 0' + fleet.length
+    $('#serial').textContent = workshop ? 'Сервис' : String(index + 1).padStart(2, '0') + ' / ' + fleet.length
     $('#modelName').textContent = car.name
     $('#className').textContent = car.type
     $('#specs').replaceChildren()
@@ -199,10 +307,10 @@ export function showroom(onChoose) {
     const car = fleet[index]
     if (!earned(career, car.unlock)) return
     if (workshop) {
-      career.builds[car.id] = draft
+      if (!install(career, car.id, draft, fix)) return
       save()
       workshop.close(fix)
-    } else onChoose(car.id)
+    } else if (buyCar(career, car.id)) onChoose(car.id)
   }
   return (id, service) => {
     workshop = service

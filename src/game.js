@@ -1,15 +1,18 @@
+import { atmosphere } from './weather.js'
+import { zoneAt, streets } from './navigation.js'
 import { terrain } from './terrain.js'
 import { elevation, alignSlope, inCore } from './roads.js'
 import * as T from 'three'
 import { Events } from './race.js'
 import { atlas } from './atlas.js'
-import { career, buildFor, save } from './profile.js'
+import { career, buildFor, save, tuned, level, money, repairCost } from './profile.js'
 import { raceView } from './event-view.js'
 import { maple } from './textures.js'
 import { puddles } from './puddles.js'
 import { buildCity } from './city.js'
 import { chase } from './camera.js'
 
+import { findCar } from './fleet.js'
 import { factoryCar, trafficPool } from './car.js'
 import {
   repair,
@@ -21,7 +24,6 @@ import {
   makeTraffic,
   moveTraffic,
   resetToRoad,
-  district,
   damp,
   randomSeed,
 } from './drive.js'
@@ -96,13 +98,24 @@ export async function createGame(onShop) {
     traffic = makeTraffic()
   const displayTraffic = trafficPool(scene)
   let trafficTime = 0,
-    trafficStep = 0
+    trafficStep = 0,
+    trafficFrame = 0
   let car = factoryCar(player.spec)
   scene.add(car.root)
   const events = new Events(Math.random, career, save),
     chart = atlas(world, player, events),
     race = raceView(scene, events, player, followCam, onShop)
-  $('#fix').onclick = () => repair(player)
+  const quickRepair = () => {
+    const price = repairCost(career, player.spec.id)
+    if (!price || events.active || price > career.cash) return
+    if (!confirm('Отремонтировать машину за ' + money(price) + '?')) return
+    career.cash -= price
+    career.damage[player.spec.id] = 0
+    repair(player)
+    save()
+  }
+  $('#fix').onclick = quickRepair
+  let autosave = 0
   const leaves = fallingLeaves(scene)
   let time = 0,
     quality = 1,
@@ -115,22 +128,16 @@ export async function createGame(onShop) {
     renderer.setPixelRatio(Math.min(devicePixelRatio, [0.72, 1, 1.6][quality]))
     renderer.setSize(innerWidth, innerHeight)
   }
-  function configure(q, lighting = 'night', difficulty = 1) {
+  let weather, lighting
+  const skyEffects = atmosphere(scene, ambient, sun, forest, streetLight)
+  function configure(q, light = 'night', difficulty = 1, sky = 'cloud') {
     events.difficulty = difficulty
-    const night = lighting === 'night'
-    scene.backgroundIntensity = night ? 0.115 : 1
-    scene.environmentIntensity = night ? 0.7 : 1.08
-    scene.fog.color.setHex(night ? 0x344268 : 0x9ca5b1)
-    ambient.color.setHex(night ? 0xacbeff : 0xdce9ff)
-    ambient.intensity = night ? 0.86 : 1.65
-    sun.intensity = night ? 1.06 : 2.1
-    sun.color.setHex(night ? 0x9abaff : 0xffdfbe)
-    forest.color.setHex(night ? 0xc0ad9c : 0xffffff)
-    streetLight(night)
-
+    events.quality = q
+    lighting = light
+    weather = sky
+    skyEffects.configure(q, lighting, weather)
     quality = q
     range = [160, 235, 335][q]
-    water.visible = q === 2
     for (const mesh of chunks) if (mesh.material === forest) mesh.castShadow = q === 2
     renderer.shadowMap.enabled = q > 0
     shadowAge = Infinity
@@ -140,7 +147,7 @@ export async function createGame(onShop) {
       sun.shadow.map?.dispose()
       sun.shadow.map = null
     }
-    scene.fog.density = [0.011, 0.0075, 0.0058][q]
+
     camera.far = range + 25
     resize()
   }
@@ -171,13 +178,19 @@ export async function createGame(onShop) {
 
   function tick(dt, input) {
     time += dt
+    if (events.phase !== 'results') career.stats.seconds += dt
+    autosave += dt
+    if (autosave >= 10) {
+      save()
+      autosave = 0
+    }
     elapsed += dt
     const step = 1 / 120
     let impact = 0
     while (elapsed >= step) {
       if (!events.active && ++trafficStep === 4) {
         trafficTime += step * 4
-        moveTraffic(traffic, player, step * 4, trafficTime)
+        moveTraffic(traffic, player, step * 4, trafficTime, ++trafficFrame)
         trafficStep = 0
       }
       if (!events.active || events.phase === 'running')
@@ -189,6 +202,12 @@ export async function createGame(onShop) {
           events.active ? events.rivals.filter((r) => r.finish === null) : traffic,
         )
       else player.impact = 0
+      if (!events.active || events.phase === 'running') {
+        career.stats.meters += player.travel ?? 0
+        career.stats.record = Math.max(career.stats.record, player.kmh)
+        career.damage[player.spec.id] = player.damage
+        if (player.impact > 2.5) save()
+      }
       events.advance(player, step)
       impact = Math.max(impact, player.impact)
       elapsed -= step
@@ -197,6 +216,7 @@ export async function createGame(onShop) {
     race.update()
     signals(trafficTime)
     displayTraffic(traffic, player, events.active ? 0 : [126, 174, 220][quality], trafficStep * step)
+    displayTraffic(world.parked, player, quality === 0 ? 78 : 122, 0)
     car.update(player, dt)
     const onRoad =
       roadsX.some((n) => Math.abs(n - player.x) < width(n) / 2) ||
@@ -205,7 +225,10 @@ export async function createGame(onShop) {
     alignSlope(car.root, player)
     if (inCore(player.x, player.z))
       car.root.position.y = damp(Math.min(0.13, previous), onRoad ? 0 : 0.126, 20, dt)
+    water.visible =
+      quality === 2 && weather !== 'clear' && Math.max(Math.abs(player.x), Math.abs(player.z)) < 686
     follow(dt)
+    skyEffects.update(camera, dt, time, lighting, weather)
     leaves(player, time)
     shadowAge += dt
     if (quality > 0 && (shadowAge >= 0.04 || player.kmh > 45 || player.impact > 0)) {
@@ -229,18 +252,43 @@ export async function createGame(onShop) {
       $('#nitro').hidden = !player.nitro
       $('#charge').style.width = 100 * player.tank + '%'
       meter.style.width = rpm * 100 + '%'
-      $('#fix').hidden = player.damage < 0.005
-      $('#fix').textContent = 'Повреждения ' + Math.round(player.damage * 100) + '%  ·  F  Ремонт'
-      area.textContent = district(player.x, player.z)
+      $('#wallet').textContent =
+        money(career.cash) + '　·　Ур. ' + level(career) + '　' + (career.rep % 300) + '/300 REP'
+      $('#fix').hidden = player.damage < 0.005 || events.active
+      $('#fix').textContent =
+        'Повреждения ' +
+        Math.round(player.damage * 100) +
+        '%  ·  F  Ремонт ' +
+        money(repairCost(career, player.spec.id))
+      const districtName = zoneAt(player)
+      if (!career.visited.includes(districtName)) {
+        career.visited.push(districtName)
+        save()
+      }
+      const avenue = streets.find(
+        ([, x, z, a]) =>
+          Math.abs((player.x - x) * Math.sin(a) - (player.z - z) * Math.cos(a)) < 10 &&
+          Math.hypot(player.x - x, player.z - z) < 202,
+      )
+      area.textContent = avenue ? avenue[0] : districtName
       chart.small(events.active ? [] : traffic)
       hudTime = 0.045
     }
-    return { rpm, impact, player, traffic: events.active ? events.rivals : traffic }
+    return {
+      rpm,
+      impact,
+      player,
+      police: events.phase === 'running' && events.course.police,
+      rain: weather === 'rain',
+      rural: !inCore(player.x, player.z),
+      traffic: events.active ? events.rivals : traffic,
+    }
   }
   return {
     configure,
     tick,
-    showMap: chart.fit,
+    showMap: chart.focus,
+    waypoint: chart.target,
     player,
     events,
     zoom: followCam.zoom,
@@ -251,14 +299,13 @@ export async function createGame(onShop) {
     applyBuild(fix) {
       if (fix) repair(player)
       const build = buildFor(career, player.spec.id)
+      player.spec = tuned(findCar(player.spec.id), build)
       car.customize(build)
       scene.add(car.root)
       player.nitro = build.nitro
       car.update(player, 0)
     },
-    repair() {
-      repair(player)
-    },
+    repair: quickRepair,
     reset() {
       if (events.phase === 'countdown' || events.phase === 'results') return
       resetToRoad(player, events.active ? events.rivals.filter((r) => r.finish === null) : traffic)
@@ -269,12 +316,14 @@ export async function createGame(onShop) {
       car = factoryCar(spec)
       scene.add(car.root)
       Object.assign(player, spawn(spec))
+      player.damage = player.front = career.damage[spec.id] ?? 0
       followCam.reset(0)
       this.applyBuild(false)
       events.clear()
       events.ignored = null
       shadowAge = Infinity
-      time = elapsed = hudTime = trafficTime = trafficStep = 0
+      chart.target(null)
+      time = elapsed = hudTime = trafficTime = trafficFrame = trafficStep = 0
       const fresh = makeTraffic()
       traffic.forEach((car, i) => Object.assign(car, fresh[i]))
     },

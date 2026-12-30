@@ -1,3 +1,4 @@
+import { directions } from './navigation.js'
 import { roadsX, roadsZ, clamp, spawn } from './drive.js'
 
 // Routes use intersections, never interpolated diagonals through buildings.
@@ -85,6 +86,63 @@ function route(id, name, kind, coords, unlock, limit) {
   }
   return { id, name, kind, points, total, unlock, limit, race: !limit, x: points[0].x, z: points[0].z }
 }
+function itinerary(id, name, kind, via, unlock, options = {}) {
+  const coords = [via[0]]
+  for (let i = 1; i < via.length; i++) {
+    const [x, z] = via[i - 1],
+      [u, v] = via[i]
+    const path = directions({ x, z }, { x: u, z: v }).path
+    for (const [a, b] of path) {
+      const last = coords.at(-1)
+      if (Math.hypot(a - last[0], b - last[1]) >= 12) coords.push([a, b])
+    }
+    const last = coords.at(-1)
+    if (Math.hypot(u - last[0], v - last[1]) < 12) coords[coords.length - 1] = [u, v]
+    else coords.push([u, v])
+  }
+  // Drop redundant gates on straight stretches, retaining bends and regular
+  // intermediates. Each pilot uses the same continuous route as the GPS.
+  const path = []
+  for (const pt of coords) {
+    if (path.length > 1) {
+      const [x, z] = path.at(-2),
+        [u, v] = path.at(-1)
+      const dx = pt[0] - x,
+        dz = pt[1] - z,
+        len = Math.hypot(dx, dz)
+      if (len > 12 && len < 220 && Math.abs((u - x) * dz - (v - z) * dx) / len < 0.85) path.pop()
+    }
+    path.push(pt)
+  }
+  return { ...route(id, name, kind, path, unlock, options.limit), ...options }
+}
+export function entrants(course, quality = 1) {
+  if (course.police) return course.police
+  if (!course.race) return 0
+  if (course.duel) return 1
+  const cap =
+    course.id === 'sprint0' || course.id === 'final'
+      ? 11
+      : course.id === 'south' || course.id === 'bridges'
+        ? 7
+        : course.total > 950
+          ? 5
+          : 3
+  return Math.min([3, 5, 11][quality], cap)
+}
+export const driverNames = [
+  'Янтарь',
+  'Индиго',
+  'Грач',
+  'Маяк',
+  'Лира',
+  'Феникс',
+  'Комета',
+  'Гром',
+  'Иней',
+  'Скат',
+  'Вектор',
+]
 const lap = [
   [0, 267],
   [290, 267],
@@ -175,6 +233,157 @@ export const courses = [
     'courier',
     62,
   ),
+  itinerary(
+    'south',
+    'Южный экспресс',
+    'Спринт',
+    [
+      [290, 565],
+      [565, 1125],
+      [995, 1360],
+      [2000, 4110],
+    ],
+    'first',
+  ),
+  itinerary(
+    'return',
+    'Из Вербовки',
+    'Спринт',
+    [
+      [1880, 3790],
+      [1420, 3650],
+      [1190, 2650],
+      [995, 1360],
+      [1090, 830],
+      [1000, 565],
+      [565, 565],
+    ],
+    'series',
+  ),
+  itinerary(
+    'ring',
+    'Кольца Смоленска',
+    'Спринт',
+    [
+      [-565, 0],
+      [-864, 267],
+      [-1020, 760],
+      [-220, 1065],
+      [0, 950],
+      [0, 565],
+      [0, 0],
+    ],
+    'known',
+  ),
+  itinerary(
+    'final',
+    'Финал · Р-120',
+    'Чемпионат',
+    [
+      [0, 0],
+      [565, 0],
+      [1000, 0],
+      [1000, 565],
+      [1350, 926],
+      [1850, 2010],
+      [2210, 2290],
+      [1890, 2800],
+      [1880, 3790],
+      [2160, 4560],
+    ],
+    'pro',
+  ),
+  itinerary(
+    'duel1',
+    'Искра',
+    'Дуэль',
+    [
+      [0, -132],
+      [0, -565],
+      [-865, -565],
+    ],
+    null,
+    { duel: 'Bison 440' },
+  ),
+  itinerary(
+    'duel2',
+    'Гранит',
+    'Дуэль',
+    [
+      [1000, 565],
+      [1000, 0],
+      [1510, 0],
+      [1510, -565],
+    ],
+    'rival',
+    { duel: 'Adler M' },
+  ),
+  itinerary(
+    'duel3',
+    'Вьюга',
+    'Дуэль',
+    [
+      [2210, 2290],
+      [1890, 2800],
+      [1510, 2700],
+      [1510, 2930],
+      [2000, 4230],
+    ],
+    'veteran',
+    { duel: 'Fenix XR' },
+  ),
+  itinerary(
+    'highway',
+    'До рассвета',
+    'На время',
+    [
+      [2000, 4230],
+      [1510, 2700],
+      [995, 1360],
+      [565, 565],
+    ],
+    null,
+    { limit: 182 },
+  ),
+  itinerary(
+    'patrol1',
+    'Синие огни',
+    'Патруль',
+    [
+      [290, 0],
+      [565, 0],
+      [1000, 0],
+      [1000, -565],
+    ],
+    null,
+    { limit: 72, police: 1 },
+  ),
+  itinerary(
+    'patrol2',
+    'Предел',
+    'Патруль',
+    [
+      [1510, 2930],
+      [1880, 3790],
+      [2000, 4230],
+      [2160, 4560],
+    ],
+    'known',
+    { limit: 76, police: 3 },
+  ),
+  itinerary(
+    'hills',
+    'За холмами',
+    'Разведка',
+    [
+      [1190, 2650],
+      [1220, 3270],
+      [1420, 3650],
+      [1700, 4170],
+    ],
+    null,
+    { limit: 108 },
+  ),
 ]
 const surprise = [
   route(
@@ -209,21 +418,24 @@ export function clock(seconds) {
   const t = Math.round(seconds * 100)
   return Math.floor(t / 6000) + ':' + ((t % 6000) / 100).toFixed(2).padStart(5, '0')
 }
-import { workshops, secrets } from './roads.js'
-import { award, earned, profile, parts } from './profile.js'
+import { workshops, secrets, badges, barn } from './roads.js'
+import { award, earned, profile, parts, pay, money } from './profile.js'
 import { fleet } from './fleet.js'
 
-function rival(p, lane, pace, accel) {
+function rival(p, lane, pace, accel, i, course) {
   return {
-    x: p.x - p.dz * lane,
-    z: p.z + p.dx * lane,
+    x: p.x - p.dz * lane - p.dx * Math.floor(i / 2) * 7,
+    z: p.z + p.dx * lane - p.dz * Math.floor(i / 2) * 7,
     yaw: Math.atan2(p.dx, -p.dz),
     lane,
     home: lane,
     pace,
     accel,
     v: 0,
-    at: 0,
+    at: -Math.floor(i / 2) * 7,
+    style: i % 4,
+    seed: i * 0.956,
+    name: course.duel ? course.name : driverNames[i],
     segment: 0,
     finish: null,
   }
@@ -238,14 +450,15 @@ function pose(r, points) {
     z = p.z + p.dz * u,
     dx = p.dx,
     dz = p.dz
-  const corner = u < 8 && i > 0 ? i : next.at - r.at < 8 && next.length ? i + 1 : 0
+  const radius = Math.min(8, p.length * 0.48)
+  const corner = u < radius && i > 0 ? i : next.at - r.at < radius && next.length ? i + 1 : 0
   if (corner) {
     const b = points[corner],
       a = points[corner - 1],
-      s = (r.at - b.at + 8) / 16,
+      s = (r.at - b.at + radius) / (radius * 2),
       t = 1 - s
-    x = b.x + 8 * (s * s * b.dx - t * t * a.dx)
-    z = b.z + 8 * (s * s * b.dz - t * t * a.dz)
+    x = b.x + radius * (s * s * b.dx - t * t * a.dx)
+    z = b.z + radius * (s * s * b.dz - t * t * a.dz)
     dx = t * a.dx + s * b.dx
     dz = t * a.dz + s * b.dz
   }
@@ -257,8 +470,20 @@ function pilot(r, course, time, dt, others) {
   if (r.finish !== null) return
   const p = course.points[r.segment],
     next = course.points[r.segment + 1]
-  const turn = next.length && (p.dx !== next.dx || p.dz !== next.dz)
-  let limit = turn ? Math.min(r.pace, Math.sqrt(70 + 16 * (next.at - r.at))) : r.pace
+  let limit = r.pace
+  for (let i = r.segment; i < course.points.length - 2; i++) {
+    const a = course.points[i],
+      b = course.points[i + 1],
+      remaining = b.at - r.at
+    if (remaining > 130) break
+    const bend = Math.max(0, 1 - a.dx * b.dx - a.dz * b.dz)
+    if (bend > 0.003) {
+      const target = [8.5, 11, 9.5, 11.5][r.style] / Math.pow(bend, 0.25)
+      limit = Math.min(limit, Math.sqrt(target ** 2 + 16 * Math.max(0, remaining - 6)))
+    }
+  }
+  const mistake = Math.max(0, Math.sin(time * 0.57 + r.seed) - 0.91) / 0.09
+  if (r.style === 2) limit *= 1 - 0.37 * mistake
   r.passTime = (r.passTime ?? 0) - dt
   let lane = r.passTime > 0 ? r.pass : r.home,
     gap = Infinity
@@ -268,6 +493,9 @@ function pilot(r, course, time, dt, others) {
       z = other.z - r.z,
       a = x * p.dx + z * p.dz,
       side = z * p.dx - x * p.dz
+    // A car already ahead has priority through a bend. Compare progress
+    // along the course, since world-space projections reverse on hairpins.
+    if (other.at != null && other.at < r.at) continue
     if (a > -6 && a < 30 && Math.abs(side) < 2.45) {
       if (r.passTime <= 0) {
         r.pass = r.lane + side > 0 ? -3.55 : 3.55
@@ -287,7 +515,18 @@ function pilot(r, course, time, dt, others) {
     )
   )
     lane = r.lane
-  r.lane = clamp(lane, r.lane - 3.9 * dt, r.lane + 3.9 * dt)
+  if (r.v < 0.5 && gap < 5) {
+    r.blocked = (r.blocked ?? 0) + dt
+    if (r.blocked > 0.65) {
+      // A stopped player on a corner apex needs a tighter passing arc.
+      const bend = p.dx * (next.dz ?? 0) - p.dz * (next.dx ?? 0)
+      lane = next.at - r.at < 10 && Math.abs(bend) > 0.25 ? Math.sign(bend) * 4.25 : r.pass
+      if (Math.abs(lane - r.lane) < 0.25) limit = Math.max(limit, 2.4)
+    }
+  } else r.blocked = 0
+  const change = [3, 4.6, 4.1, 3.8][r.style] * dt
+  if (r.style === 2 && gap === Infinity) lane -= Math.sign(lane) * mistake * 1.1
+  r.lane = clamp(lane, r.lane - change, r.lane + change)
   r.v = clamp(limit, r.v - 14 * dt, r.v + dt * r.accel)
   r.at = Math.min(course.total, r.at + r.v * dt)
   pose(r, course.points)
@@ -303,6 +542,7 @@ export class Events {
     this.profile = progress
     this.persist = persist
     this.difficulty = 1
+    this.quality = 1
     this.bonus = null
     this.wait = 24
     this.last = null
@@ -348,13 +588,32 @@ export class Events {
       recharge,
     })
     this.next = 1
+    this.startDifficulty = this.difficulty
     const scale = [0.78, 1, 1.3][this.difficulty]
-    this.rivals = this.course.race
-      ? [
-          rival(p, -3.3, (32 + this.random() * 2) * scale, 4.7 * scale),
-          rival(p, 3.3, 28 * scale, 5.1 * scale),
-        ]
-      : []
+    const n = entrants(this.course, this.quality)
+    this.rivals = Array.from({ length: n }, (_, i) => {
+      const pace = [30, 34, 37, 35][i % 4] + this.random() * 1.8
+      const car = rival(
+        p,
+        i % 2 ? 3.15 : -3.15,
+        pace * scale,
+        [4.4, 5.25, 4.9, 5][i % 4] * scale,
+        i,
+        this.course,
+      )
+      if (this.course.police) {
+        car.name = 'Экипаж ' + (i + 1)
+        car.at -= 10
+        car.x -= p.dx * 10
+        car.z -= p.dz * 10
+      }
+      if (this.course.duel) {
+        const spec = fleet.find((c) => c.name === this.course.duel)
+        car.pace = (spec.top / 5.9) * scale
+        car.accel = spec.launch * 0.79 * scale
+      }
+      return car
+    })
     this.score = 0
     this.time = -3
     this.phase = 'countdown'
@@ -365,8 +624,24 @@ export class Events {
     const at = from.at + clamp((player.x - from.x) * from.dx + (player.z - from.z) * from.dz, 0, from.length)
     return 1 + this.rivals.filter((r) => r.finish !== null || r.at > at).length
   }
-  grant(id, category) {
-    const keys = award(this.profile, id, category)
+  grant(id, category, event = null) {
+    const p = this.profile,
+      before = p.cash
+    const keys = category ? award(p, id, category) : []
+    if (!event) {
+      p.cash += 450
+      p.stats.income += 450
+      p.rep += 35
+    }
+    const result = pay(
+      p,
+      event,
+      this.startDifficulty,
+      event ? (this.won ? 1 : event.race ? this.rank : 0) : 0,
+    )
+    keys.push(...result.keys)
+    this.payout = money(p.cash - before) + ' · +' + (result.rep + (event ? 0 : 35)) + ' REP'
+    if (result.bonuses.length) this.payout += ' · ' + result.bonuses.join(' / ')
     this.persist(this.profile)
     return [
       ...fleet.filter((c) => keys.includes(c.unlock)).map((c) => c.name),
@@ -390,10 +665,31 @@ export class Events {
         this.noticeTime = 5
       }
     }
+    if (!this.profile.discoveries.includes(barn.name) && near(player, barn, 18)) {
+      const reward = this.grant(barn.name, 'discoveries')
+      this.notice = 'Находка · ' + reward + ' · ' + this.payout
+      this.noticeTime = 7
+    }
+    for (const spot of badges)
+      if (!this.profile.tokens.includes(spot.name) && near(player, spot, 7)) {
+        const reward = this.grant(spot.name, 'tokens')
+        this.notice =
+          'Значок «' +
+          spot.name +
+          '» · ' +
+          this.profile.tokens.length +
+          '/' +
+          badges.length +
+          ' · ' +
+          this.payout +
+          ' ' +
+          reward
+        this.noticeTime = 6
+      }
     for (const spot of secrets)
       if (!this.profile.found.includes(spot.name) && near(player, spot, 21)) {
         const reward = this.grant(spot.name, 'found')
-        this.notice = spot.name + ' · ' + this.profile.found.length + '/4 ' + reward
+        this.notice = spot.name + ' · ' + this.profile.found.length + '/4 · ' + this.payout + ' ' + reward
         this.noticeTime = 6
       }
     if (this.ignored && !near(player, this.ignored, 16)) this.ignored = null
@@ -408,10 +704,12 @@ export class Events {
     if (this.time < 0) return
     this.phase = 'running'
     const c = this.course
-    for (const r of this.rivals) pilot(r, c, this.time, dt, [player, ...this.rivals])
+    const others = [player, ...this.rivals]
+    for (const r of this.rivals) pilot(r, c, this.time, dt, others)
     if (c.id === 'slide' && Math.abs(player.v) > 6 && Math.abs(player.side) > 2)
       this.score += Math.abs(player.side) * dt * 10
-    const expired = c.limit && this.time > c.limit
+    const expired =
+      (c.limit && this.time > c.limit) || (c.police && this.rivals.some((r) => r.finish !== null))
     if (!expired) {
       if (!near(player, this.target, c.race ? 10 : 17)) return
       if (this.next < c.points.length - 1) {
@@ -421,7 +719,7 @@ export class Events {
     }
     this.rank = this.position(player)
     this.won = !expired && this.rank === 1 && (c.id !== 'slide' || this.score >= 80)
-    this.reward = this.won ? this.grant(c.id, c.race ? 'wins' : 'done') : ''
+    this.reward = this.grant(c.id, this.won ? (c.race ? 'wins' : 'done') : null, c)
     this.phase = 'results'
   }
 }

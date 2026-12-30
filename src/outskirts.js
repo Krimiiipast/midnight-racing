@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {
+  highway,
   border,
   bridges,
   river,
@@ -13,7 +14,7 @@ import {
   inCore,
 } from './roads.js'
 import { randomSeed } from './drive.js'
-import { sign } from './textures.js'
+import { sign, paint } from './textures.js'
 
 export function outskirts({
   world,
@@ -53,17 +54,25 @@ export function outskirts({
     box(color, x, y, z, w, h, d)
     world.add(x, z, w, d, true)
   }
-  for (const s of [-1, 1]) {
-    world.add(s * border.x, 0, 2, 3000, true)
-    world.add(0, s * border.z, 3500, 2, true)
-    for (let i = -1720; i <= 1720; i += 12) {
-      for (const [x, z, w, d] of [
-        [i, s * border.z, 12, 0.8],
-        [s * border.x, i, 0.8, 12],
-      ])
-        box(steel, x, elevation(x, z), z, w, 3, d)
+  function fence(x, z, w, d) {
+    world.add(x, z, w, d, true)
+    const length = Math.max(w, d)
+    for (let i = 6; i < length + 6; i += 12) {
+      const a = x + (w > d ? i - w / 2 : 0),
+        b = z + (w > d ? 0 : i - d / 2)
+      box(steel, a, elevation(a, b), b, w > d ? 12 : 0.6, 3, d > w ? 12 : 0.6)
     }
-    for (let z = -1460; z < 1460; z += 4) {
+  }
+  fence(-1700, 0, 1, 2920)
+  fence(0, -1460, 3400, 1)
+  fence(1700, -230, 1, 2460)
+  fence(2145, 1000, 890, 1)
+  fence(2590, 2860, 1, 3720)
+  fence(1695, 4720, 1790, 1)
+  fence(-435, 1460, 2530, 1)
+  for (const s of [-1, 1]) {
+    for (let z = -1460; z < 4730; z += 4) {
+      if (z > 1460 && s < 0) continue
       if (bridges.some((v) => Math.abs(v - z) < 10)) continue
       const x = river(z) + s * 64
       box(0x80766b, x, -1.7, z, 2, 4, 4.2)
@@ -122,7 +131,7 @@ export function outskirts({
     box(0x2d4559, x, 5, z - 31, 84, 8, 0.95)
     for (let i = -40; i <= 40; i += 4) detail(white, x + i, 5, z - 30.5, 0.19, 8, 0.23)
     box(steel, x, 5, z - 29, 52, 0.52, 6)
-    label(l.name.slice(4, -1).toUpperCase(), '#2d3850', x, 10, z - 30, 26)
+    label(l.name.replace(/^ТЦ «(.+)»$/, '$1').toUpperCase(), '#2d3850', x, 10, z - 30, 26)
     const cafe = x + (l.x < 0 ? -40 : 40)
     solid(0xca4230, cafe, 2.4, z + 41, 25, 4.8, 14)
     box(0x212933, cafe, 2.1, z + 34, 23, 3, 0.2)
@@ -159,6 +168,115 @@ export function outskirts({
       box(white, x, y + h + 10, z, 2, 0.19, 0.19)
     }
   })
+  const tileMap = paint(256, 128, (c) => {
+    c.fillStyle = '#eee3ce'
+    c.fillRect(0, 0, 256, 128)
+    for (let i = 0; i < 16; i++) {
+      c.fillStyle = '#806755'
+      c.fillRect(i * 16, 0, 2, 128)
+      c.fillStyle = '#fff4da'
+      c.fillRect(i * 16 + 3, 0, 2, 128)
+      c.fillStyle = '#b59577'
+      c.fillRect(0, i * 16, 256, 1)
+    }
+  })
+  const tiles = new T.MeshLambertMaterial({ map: tileMap })
+  const siding = new T.MeshLambertMaterial({
+    map: paint(128, 128, (c) => {
+      c.fillStyle = '#eee5d7'
+      c.fillRect(0, 0, 128, 128)
+      c.fillStyle = '#b4a799'
+      for (let j = 0; j < 128; j += 6) c.fillRect(0, j, 128, 1)
+    }),
+  })
+  const gable = new T.CylinderGeometry(0.5, 0.5, 1, 3).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2)
+  const parked = (world.parked = [])
+  function park(x, z) {
+    if (closest(x, z).dist < 12) return
+    parked.push({ x, z, id: parked.length, yaw: 0, v: 0 })
+    world.add(x, z, 2, 4.55)
+  }
+  for (const l of lots) {
+    for (let j = 0; j < 6; j++) park(l.x - 15 - j * 3.4, l.z - 13.2)
+    if (![2790, 2290, 3790].includes(l.z)) continue
+    const x = l.x + 28,
+      z = l.z
+    solid(0xa6a7a5, x, 2.1, z, 13, 4.2, 25)
+    box(steel, x - 6.55, 2, z, 0.2, 3.8, 24)
+    for (let dz = -10; dz <= 10; dz += 4) detail(white, x - 6.7, 2, z + dz, 0.26, 3.8, 0.18)
+    const fuel = z === 2790
+    label(
+      fuel ? 'АЗС   95   92' : 'ПРОДУКТЫ',
+      fuel ? '#10508b' : '#276f41',
+      x - 6.8,
+      4.6,
+      z,
+      13,
+      -Math.PI / 2,
+    )
+    if (fuel) {
+      box(steel, x - 13, 5, z, 16, 0.47, 28)
+      neon(0x67cfff, x - 13, 5.1, z, 16.3, 0.24, 28.25)
+      for (const d of [-9, 0, 9]) {
+        solid(0x344c6b, x - 17, 1, z + d, 1, 2, 1.8)
+        box(white, x - 17, 3.5, z + d, 0.36, 3, 0.36)
+        neon(0xffcb76, x - 17.5, 1.51, z + d, 0.09, 0.46, 1.25)
+      }
+    }
+  }
+  function roadside(z) {
+    const i = highway.findIndex(([a, b]) => b > z)
+    const [a, b] = highway[i - 1],
+      [x, d] = highway[i]
+    return a + ((z - b) * (x - a)) / (d - b)
+  }
+  for (const [z, text] of [
+    [864, 'РОСЛАВЛЬ ↓'],
+    [1640, 'СМОЛЕНСК'],
+    [2000, 'БОГОРОДИЦКОЕ →'],
+    [2690, 'АЗС 100 м'],
+    [3690, 'ВЕРБОВКА'],
+    [3960, 'ПРИГОРСКОЕ'],
+  ]) {
+    const x = roadside(z) - 14,
+      y = elevation(x, z)
+    for (const s of [-1, 1]) pole(steel, x + s * 2.7, y + 1.6, z, 0.16, 3.6, 0.16)
+    label(text, '#12568c', x, y + 3.26, z, 8, Math.PI)
+    world.add(x, z, 6, 0.22)
+  }
+  for (const z of [1190, 1870, 2390, 3490, 4160]) {
+    const x = roadside(z) - 15,
+      y = elevation(x, z)
+    solid(0x34425a, x, y + 1.55, z, 0.22, 3.3, 6)
+    box(steel, x + 1, y + 3.1, z, 2.8, 0.3, 6.6)
+    for (const d of [-3, 3]) box(0x92acbc, x + 0.8, y + 1.5, z + d, 1.7, 3, 0.14)
+    box(0xc89156, x + 0.69, y + 0.59, z, 0.83, 0.14, 4)
+    label('А    101', '#1674ac', x + 2.35, y + 3, z, 3, Math.PI / 2)
+  }
+  for (let z = 620; z < 4450; z += 32) {
+    const x = roadside(z)
+    if (Math.abs(x - river(z)) < 100 || Math.abs(z - 1360) < 65) continue
+    for (const s of [-1, 1]) {
+      const a = x + 11 * s,
+        y = elevation(a, z)
+      const r = closest(a, z)
+      if (r.dist < r.w / 2 + 1 || Math.abs(z - 2120) < 47) continue
+      if (z < 1690 || z > 3730 || Math.abs(z - 2790) < 90) {
+        pole(steel, a, y + 3.9, z, 0.215, 8, 0.215)
+        box(steel, a - s, y + 7.82, z, 2, 0.14, 0.23)
+        neon(0xffce84, a - 1.95 * s, y + 7.7, z, 0.97, 0.16, 0.47)
+        world.add(a, z, 0.21, 0.21)
+      } else {
+        detail(white, a, y + 0.34, z, 0.19, 1.06, 0.14)
+        neon(s > 0 ? 0xff5420 : 0xffdd9b, a, y + 0.77, z, 0.2, 0.17, 0.16)
+      }
+    }
+  }
+  const base = elevation(1370, 3035)
+  solid(0x714e3c, 1370, base + 2, 3035, 19, 10, 14)
+  box(steel, 1370, base + 7.2, 3035, 20, 0.5, 15)
+  box(steel, 1370, base + 2, 3042.1, 10, 6, 0.22)
+  label('ДЕПО  67', '#513428', 1370, base + 5.9, 3042.4, 8)
   // Spatial bins avoid testing every tree against the whole road network.
   const bins = new Map()
   for (const seg of segments) {
@@ -177,11 +295,13 @@ export function outskirts({
         bins.get(key).push(seg)
       }
   }
-  for (let a = -1840; a < 1840; a += 21)
-    for (let b = -1550; b < 1550; b += 21) {
+  for (let a = -1840; a < 2730; a += 21)
+    for (let b = -1550; b < 4840; b += 21) {
+      if ((a < 660 && b > 1580) || (a > 1850 && b < 850)) continue
       const x = a + rand() * 6,
         z = b + rand() * 6
       if (
+        Math.hypot(x - 1370, z - 3035) < 22 ||
         inCore(x, z) ||
         Math.max(Math.abs(x), Math.abs(z)) < 588 ||
         Math.abs(x - river(z)) < 70 ||
@@ -191,17 +311,44 @@ export function outskirts({
       )
         continue
       const r = closest(x, z, bins.get(Math.floor(x / 100) * 100 + Math.floor(z / 100)) ?? [])
-      const clear = r.dist - r.w / 2
+      const clear = r.dist - (r.w ?? 0) / 2
       if (clear < 5) continue
       const y = elevation(x, z)
-      if (clear > 12 && clear < 39 && x < -595 && z > -750 && rand() < 0.72) {
+      const village = z > 3740 || (z > 2000 && z < 2550 && x > 1850)
+      const boulevard = z > 646 && z < 1670 && x > 310
+      if (boulevard && clear > 16 && clear < 43 && rand() < (1670 - z) / 1150) {
+        const h = 10 + Math.floor(rand() * 6) * 3
+        add(block, walls, 0xd4bea5, x, y + h / 2 - 2, z, 15, h + 4, 15)
+        box(steel, x, y + h, z, 16, 0.66, 16)
+        for (let j = 3; j < h; j += 3.2) detail(white, x, y + j, z, 15.4, 0.17, 15.4)
+        world.add(x, z, 15, 15, true)
+        continue
+      }
+      if (
+        clear > 12 &&
+        clear < 44 &&
+        rand() < (village ? 0.82 : boulevard ? 0.43 : x < -595 && z > -750 ? 0.7 : z > 1450 ? 0.09 : 0.14)
+      ) {
         const color = [0xeedcb6, 0xa7bab5, 0xc08668, 0x957457][Math.floor(rand() * 4)]
-        solid(color, x, y + 0.55, z, 12, 6, 9)
+        add(block, siding, color, x, y + 0.55, z, 12, 6, 9)
+        world.add(x, z, 12, 9, true)
+        add(gable, siding, color, x, y + 4.41, z, 12, 3.53, 10.48)
+        const roofColor = [0xb35144, 0x597876, 0x725947, 0x55647b][Math.floor(rand() * 4)]
+        if (rand() < 0.38) park(x, z + 7.6)
+        for (let i = -8; i <= 8; i += 2) {
+          const fy = elevation(x + i, z - 8)
+          detail(0x896348, x + i, fy + 0.5, z - 8, 2, 0.96, 0.13)
+          detail(white, x + i, fy + 0.55, z - 8, 0.16, 1.34, 0.19)
+        }
+        world.add(x, z - 8, 17, 0.16)
+
         for (const s of [-1, 1]) {
-          box(s > 0 ? brick : 0x783c32, x, y + 4.75, z + s * 2.35, 13, 0.4, 5.8, 0, s * 0.51)
+          add(block, tiles, roofColor, x, y + 4.75, z + s * 2.35, 13, 0.4, 5.8, 0, s * 0.51)
           for (const dx of [-4, 0, 4]) {
             detail(white, x + dx, y + 2, z + s * 4.54, 2.1, 2.1, 0.18)
             detail(0x283544, x + dx, y + 2, z + s * 4.64, 1.7, 1.74, 0.15)
+            if (dx === 0 && s > 0) add(block, bright, 0xffcb83, x, y + 2, z + 4.73, 1.51, 1.62, 0.06)
+            detail(white, x + dx, y + 2, z + s * 4.77, 1.7, 0.095, 0.15)
             detail(white, x + dx, y + 2, z + s * 4.75, 0.1, 1.8, 0.12)
           }
         }
@@ -224,8 +371,18 @@ export function outskirts({
         }
         continue
       }
+      if (z > 1650 && !village && clear > 26 && Math.sin(x * 0.021 + z * 0.007) > 0.12) {
+        if (rand() < 0.968) continue
+        pole(0xc19846, x, y + 0.74, z, 2.1, 1.48, 2.1)
+        world.add(x, z, 2, 2)
+        continue
+      }
       const h = 8 + rand() * 15
-      if (rand() < 0.25) {
+      if (clear < 25) {
+        for (let n = 0; n < 3; n++)
+          add(species[n], forest, 0x98a44e, x + n - 1, y + 0.69, z + 1, 2.4, 1.67, 1, n * 1.14)
+      }
+      if (rand() < 0.09) {
         pole(0x5a3727, x, y + 1, z, 0.5, 4, 0.5)
         for (let j = 0; j < 3; j++)
           add(
@@ -241,7 +398,7 @@ export function outskirts({
           )
       } else {
         const k = species[Math.floor(rand() * 3)]
-        for (const angle of [0, Math.PI / 2])
+        for (const angle of [0, Math.PI / 2, 2.4])
           add(k, forest, 0xffe6c6, x, y + h / 2 - 0.16, z, h * 0.58, h, 1, angle)
       }
       world.add(x, z, 0.58, 0.58)
