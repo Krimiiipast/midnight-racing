@@ -1036,39 +1036,189 @@ strong {
 #hud:has(#waypoint:not(:empty)) #hint {
   display: none;
 }
-#wallet{position:absolute;top:calc(4% + 3.2em);left:3%;padding:.4em .8em;color:var(--accent);font-size:.86em;letter-spacing:.04em;background:#0a101cd6}
-#payout{color:#61f3dc;margin:.65em auto}
-#funds{font-size:.92em;color:#66efdb;margin-bottom:1em}
-.tabs{display:flex;flex-wrap:wrap;gap:.32em;margin:.5em 0 1em}
-.tabs button{background:#263545;padding:.48em .62em;color:#c5d3dd}
-.tabs .on{background:var(--accent);color:#09121d}
-#difference{color:#8fddcd;line-height:1.5;white-space:pre-line;font-size:.86em;margin-top:.7em}
-#parts:not([hidden]){display:block}
-#parts select{width:63%;font-size:.92em}
-#choose:disabled{color:#08121f}
-#modelName{font-size:clamp(16px,2.35vw,41px)}
-@media(min-aspect-ratio:1/1){#catalog{left:3.5%;width:30%}}
-#areaInfo{padding:.52em 2em;text-align:center;color:#ace4eb;background:#142332}
-.legend a{font-size:.77em;color:#9badbe}
-@media(max-height:520px){.mapbar,.legend,#mapInfo,#areaInfo{padding:.32em;font-size:11px}}
-#wanted{position:absolute;top:23%;left:50%;transform:translateX(-50%);background:linear-gradient(100deg,#184989,#922036);padding:.38em 1em;text-transform:uppercase;letter-spacing:.1em}
-#results{max-height:88vh;overflow-y:auto;touch-action:pan-y}
-#home h1{font-size:min(8.2vw,13.3vh);margin-bottom:.49em}
-#choices{gap:.47em;font-size:clamp(13px,min(1.7vw,2.95vh),32px)}
-#choices button{height:2.61em}
-#records{background:#09111df5;padding:1.35em;border-left:4px solid var(--accent);font-size:clamp(13px,1.96vh,25px);width:min(36em,91vw);left:5vw}
-#recordTabs{margin-top:0}
-#sheet{overflow:auto;max-height:56vh;scrollbar-width:thin;padding-right:.6em;touch-action:pan-y}
-#sheet h3{margin:1.45em 0 .58em}
-#sheet h3:first-child{margin-top:.4em}
-#sheet>div,#sheet button{display:flex;width:100%;justify-content:space-between;border-top:1px solid #354354;gap:1em;padding:.6em .2em;text-align:left}
-#sheet strong{text-align:right;color:#7fe6d4}
-#sheet button:hover{background:#273241}
-#closeRecords{margin-top:1em;font-size:1.2em;color:var(--accent)}
-#saveWarning{position:absolute;bottom:2%;left:30%;color:#ffb775;background:#152239;padding:.5em}
-@media(max-aspect-ratio:1/1){#home h1{font-size:14vw}#choices{font-size:min(5vw,3vh)}}
-@media(max-height:440px){#choices{font-size:3.25vh}#home h1{font-size:11.5vh}#sheet{max-height:48vh}}
-@media(max-width:900px){
- #hud:has(#offer:not([hidden]),#raceInfo:not([hidden])) :is(#wallet,#district){display:none}
- #wanted{top:32%}
+#wallet {
+  position: absolute;
+  top: calc(4% + 3.2em);
+  left: 3%;
+  padding: 0.4em 0.8em;
+  color: var(--accent);
+  font-size: 0.86em;
+  letter-spacing: 0.04em;
+  background: #0a101cd6;
+}
+#payout {
+  color: #61f3dc;
+  margin: 0.65em auto;
+}
+#funds {
+  font-size: 0.92em;
+  color: #66efdb;
+  margin-bottom: 1em;
+}
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.32em;
+  margin: 0.5em 0 1em;
+}
+.tabs button {
+  background: #263545;
+  padding: 0.48em 0.62em;
+  color: #c5d3dd;
+}
+.tabs .on {
+  background: var(--accent);
+  color: #09121d;
+}
+#difference {
+  color: #8fddcd;
+  line-height: 1.5;
+  white-space: pre-line;
+  font-size: 0.86em;
+  margin-top: 0.7em;
+}
+#parts:not([hidden]) {
+  display: block;
+}
+#parts select {
+  width: 63%;
+  font-size: 0.92em;
+}
+#choose:disabled {
+  color: #08121f;
+}
+#modelName {
+  font-size: clamp(16px, 2.35vw, 41px);
+}
+@media (min-aspect-ratio: 1/1) {
+  #catalog {
+    left: 3.5%;
+    width: 30%;
+  }
+}
+#areaInfo {
+  padding: 0.52em 2em;
+  text-align: center;
+  color: #ace4eb;
+  background: #142332;
+}
+.legend a {
+  font-size: 0.77em;
+  color: #9badbe;
+}
+@media (max-height: 520px) {
+  .mapbar,
+  .legend,
+  #mapInfo,
+  #areaInfo {
+    padding: 0.32em;
+    font-size: 11px;
+  }
+}
+#wanted {
+  position: absolute;
+  top: 23%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: linear-gradient(100deg, #184989, #922036);
+  padding: 0.38em 1em;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+#results {
+  max-height: 88vh;
+  overflow-y: auto;
+  touch-action: pan-y;
+}
+#home h1 {
+  font-size: min(8.2vw, 13.3vh);
+  margin-bottom: 0.49em;
+}
+#choices {
+  gap: 0.47em;
+  font-size: clamp(13px, min(1.7vw, 2.95vh), 32px);
+}
+#choices button {
+  height: 2.61em;
+}
+#records {
+  background: #09111df5;
+  padding: 1.35em;
+  border-left: 4px solid var(--accent);
+  font-size: clamp(13px, 1.96vh, 25px);
+  width: min(36em, 91vw);
+  left: 5vw;
+}
+#recordTabs {
+  margin-top: 0;
+}
+#sheet {
+  overflow: auto;
+  max-height: 56vh;
+  scrollbar-width: thin;
+  padding-right: 0.6em;
+  touch-action: pan-y;
+}
+#sheet h3 {
+  margin: 1.45em 0 0.58em;
+}
+#sheet h3:first-child {
+  margin-top: 0.4em;
+}
+#sheet > div,
+#sheet button {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  border-top: 1px solid #354354;
+  gap: 1em;
+  padding: 0.6em 0.2em;
+  text-align: left;
+}
+#sheet strong {
+  text-align: right;
+  color: #7fe6d4;
+}
+#sheet button:hover {
+  background: #273241;
+}
+#closeRecords {
+  margin-top: 1em;
+  font-size: 1.2em;
+  color: var(--accent);
+}
+#saveWarning {
+  position: absolute;
+  bottom: 2%;
+  left: 30%;
+  color: #ffb775;
+  background: #152239;
+  padding: 0.5em;
+}
+@media (max-aspect-ratio: 1/1) {
+  #home h1 {
+    font-size: 14vw;
+  }
+  #choices {
+    font-size: min(5vw, 3vh);
+  }
+}
+@media (max-height: 440px) {
+  #choices {
+    font-size: 3.25vh;
+  }
+  #home h1 {
+    font-size: 11.5vh;
+  }
+  #sheet {
+    max-height: 48vh;
+  }
+}
+@media (max-width: 900px) {
+  #hud:has(#offer:not([hidden]), #raceInfo:not([hidden])) :is(#wallet, #district) {
+    display: none;
+  }
+  #wanted {
+    top: 32%;
+  }
 }

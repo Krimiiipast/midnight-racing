@@ -1,4 +1,4 @@
-import { highway,circles, inCore, closest, outerDistrict } from './roads.js'
+import { highway, circles, inCore, closest, outerDistrict } from './roads.js'
 import { fleet, thrust } from './fleet.js'
 export const roadsX = [-565, -437, -275, -154, 0, 124, 290, 412, 565]
 export const roadsZ = [-565, -415, -303, -132, 0, 163, 267, 425, 565]
@@ -169,8 +169,8 @@ export function drive(p, input, dt, world, traffic = []) {
   }
   // Sample resolved displacement, including lateral slide. Recovery never contributes.
   const dy = world.height ? world.height(p.x, p.z) - world.height(x, z) : 0
-  p.travel=Math.hypot(p.x-x,p.z-z,dy)
-  const measured=3.6*p.travel/dt
+  p.travel = Math.hypot(p.x - x, p.z - z, dy)
+  const measured = (3.6 * p.travel) / dt
   p.kmh = damp(p.kmh, measured, 15, dt)
   if (measured < 0.1 && p.kmh < 0.5) p.kmh = 0
 }
@@ -308,31 +308,39 @@ export function makeTraffic() {
       })
     }
   }
-  function flow(path,count,speed){
-    for(let i=0;i<count;i++){
-      const n=Math.floor(i*path.length/count),step=(n+1)%path.length
-      const [x,z]=path[n],[u,v]=path[step]
-      cars.push({x,z,step,path,rural:true,cruise:true,speed,yaw:Math.atan2(u-x,z-v)})
+  function flow(path, count, speed) {
+    for (let i = 0; i < count; i++) {
+      const n = Math.floor((i * path.length) / count),
+        step = (n + 1) % path.length
+      const [x, z] = path[n],
+        [u, v] = path[step]
+      cars.push({ x, z, step, path, rural: true, cruise: true, speed, yaw: Math.atan2(u - x, z - v) })
     }
   }
-  for(const [x,z] of circles)flow(Array.from({length:48},(_,i)=>{
-    const a=-i*Math.PI/24
-    return [x+27*Math.cos(a),z+27*Math.sin(a)]
-  }),2,8)
-  const spine=highway.filter(([,z])=>z>2220&&z<4320)
-  function lane(points){
-    return points.flatMap(([x,z],i)=>{
-      const [u,v]=points[i+1]??points[i], [a,b]=points[i-1]??points[i]
-      const theta=Math.atan2(v-b,u-a)
+  for (const [x, z] of circles)
+    flow(
+      Array.from({ length: 48 }, (_, i) => {
+        const a = (-i * Math.PI) / 24
+        return [x + 27 * Math.cos(a), z + 27 * Math.sin(a)]
+      }),
+      2,
+      8,
+    )
+  const spine = highway.filter(([, z]) => z > 2220 && z < 4320)
+  function lane(points) {
+    return points.flatMap(([x, z], i) => {
+      const [u, v] = points[i + 1] ?? points[i],
+        [a, b] = points[i - 1] ?? points[i]
+      const theta = Math.atan2(v - b, u - a)
       // Semicircular turnaround in the paved shoulder at either end.
-      return Array.from({length:i===points.length-1?10:1},(_,k)=>{
-        const angle=theta+Math.PI/2-k*Math.PI/10
-        return [x+3*Math.cos(angle),z+3*Math.sin(angle)]
+      return Array.from({ length: i === points.length - 1 ? 10 : 1 }, (_, k) => {
+        const angle = theta + Math.PI / 2 - (k * Math.PI) / 10
+        return [x + 3 * Math.cos(angle), z + 3 * Math.sin(angle)]
       })
     })
   }
-  const route=lane(spine).concat(lane([...spine].reverse()))
-  flow(route,8,18)
+  const route = lane(spine).concat(lane([...spine].reverse()))
+  flow(route, 8, 18)
   cars.forEach((car, id) => {
     car.id = id
     car.v = car.speed
@@ -347,10 +355,13 @@ export function green(vertical, time) {
 }
 
 function allowedSpeed(car, dx, dz, time) {
-  if(car.cruise){
-    const [x,z]=car.path[car.step],[a,b]=car.path[(car.step+1)%car.path.length]
-    const bend=(dx*(a-x)+dz*(b-z))/Math.hypot(a-x,b-z)
-    return bend<.96?Math.min(car.speed,Math.sqrt(16+12*Math.hypot(car.x-x,car.z-z))):car.speed
+  if (car.cruise) {
+    const [x, z] = car.path[car.step],
+      [a, b] = car.path[(car.step + 1) % car.path.length]
+    const bend = (dx * (a - x) + dz * (b - z)) / Math.hypot(a - x, b - z)
+    return bend < 0.96
+      ? Math.min(car.speed, Math.sqrt(16 + 12 * Math.hypot(car.x - x, car.z - z)))
+      : car.speed
   }
   const vertical = Math.abs(dz) > 0.99
   if (!vertical && Math.abs(dx) < 0.99) return 7.5
@@ -379,10 +390,10 @@ export function moveTraffic(cars, player, stepTime, time = 0, frame = 0) {
   for (const car of cars) {
     // Nearby cars run at 30 Hz. Integrate accumulated time at 10 Hz beyond
     // the longest drawing distance, even when crossing the threshold.
-    car.pending=(car.pending??0)+stepTime
-    if(frame%3&&(Math.abs(player.x-car.x)>245||Math.abs(player.z-car.z)>245))continue
-    const dt=car.pending
-    car.pending=0
+    car.pending = (car.pending ?? 0) + stepTime
+    if (frame % 3 && (Math.abs(player.x - car.x) > 245 || Math.abs(player.z - car.z) > 245)) continue
+    const dt = car.pending
+    car.pending = 0
     const [x, z] = car.path[car.step],
       dx = x - car.x,
       dz = z - car.z
@@ -411,8 +422,10 @@ export function moveTraffic(cars, player, stepTime, time = 0, frame = 0) {
         if (group) for (const other of group) yieldTo(other)
       }
     car.v = limit < 0.2 ? 0 : clamp(limit, car.v - 7 * dt, car.v + 3 * dt)
-    const heading=Math.atan2(dx,-dz)
-    car.yaw=car.cruise?car.yaw+Math.atan2(Math.sin(heading-car.yaw),Math.cos(heading-car.yaw))*Math.min(1,dt*12):heading
+    const heading = Math.atan2(dx, -dz)
+    car.yaw = car.cruise
+      ? car.yaw + Math.atan2(Math.sin(heading - car.yaw), Math.cos(heading - car.yaw)) * Math.min(1, dt * 12)
+      : heading
     const step = Math.min(dist, car.v * dt)
     car.x += ux * step
     car.z += uz * step

@@ -1,114 +1,176 @@
-import {roadsX,roadsZ,clamp} from './drive.js'
-import {roads,circles,river,border} from './roads.js'
+import { roadsX, roadsZ, clamp } from './drive.js'
+import { roads, circles, river, border } from './roads.js'
 
-export const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
-const project=(p,s)=>clamp(((p.x-s.a.x)*s.dx+(p.z-s.a.z)*s.dz)/s.len2,0,1)
-const point=(s,t)=>({x:s.a.x+t*s.dx,z:s.a.z+t*s.dz})
-const line=(a,b)=>{
- const dx=b.x-a.x,dz=b.z-a.z
- return {a,b,dx,dz,len2:dx*dx+dz*dz,cuts:[0,1]}
+export const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
+const project = (p, s) => clamp(((p.x - s.a.x) * s.dx + (p.z - s.a.z) * s.dz) / s.len2, 0, 1)
+const point = (s, t) => ({ x: s.a.x + t * s.dx, z: s.a.z + t * s.dz })
+const line = (a, b) => {
+  const dx = b.x - a.x,
+    dz = b.z - a.z
+  return { a, b, dx, dz, len2: dx * dx + dz * dz, cuts: [0, 1] }
 }
 
 // Geometric intersections, including roads that end just inside a wider lane.
 // Remove the spokes through traffic islands, leaving only the circular ring.
-function network(){
- const segments=[],ends=[]
- const paths=[...roads.map(r=>r.path),...roadsX.map(x=>[[x,-565],[x,565]]),...roadsZ.map(z=>[[-565,z],[565,z]])]
- for(const path of paths){
-   const pts=path.map(([x,z])=>({x,z}))
-   ends.push(pts[0],pts.at(-1))
-   for(let i=1;i<pts.length;i++)segments.push(line(pts[i-1],pts[i]))
- }
- for(const [i,s] of segments.entries()){
-   for(let j=0;j<i;j++){
-     const t=segments[j],det=s.dx*t.dz-s.dz*t.dx
-     if(Math.abs(det)<1e-7)continue
-     const x=t.a.x-s.a.x,z=t.a.z-s.a.z
-     const u=(x*t.dz-z*t.dx)/det,v=(x*s.dz-z*s.dx)/det
-     if(u>=0&&u<=1&&v>=0&&v<=1){s.cuts.push(u);t.cuts.push(v)}
-   }
- }
- const nodes=new Map(),edges=[]
- function vertex(p){
-   const k=Math.round(p.x*100)+','+Math.round(p.z*100)
-   if(!nodes.has(k))nodes.set(k,{...p,links:[]})
-   return nodes.get(k)
- }
- function join(a,b){
-   const length=distance(a,b)
-   if(length<.01||circles.some(([x,z])=>Math.hypot((a.x+b.x)/2-x,(a.z+b.z)/2-z)<25.9))return
-   const x=vertex(a),z=vertex(b)
-   if(x===z)return
-   x.links.push([z,length]);z.links.push([x,length])
-   edges.push(line(x,z))
- }
- for(const p of ends)for(const s of segments){
-   const t=project(p,s),q=point(s,t)
-   if(distance(p,q)<8&&distance(p,q)>.02){s.cuts.push(t);join(p,q)}
- }
- for(const s of segments){
-   s.cuts.sort((a,b)=>a-b)
-   for(let i=1;i<s.cuts.length;i++)join(point(s,s.cuts[i-1]),point(s,s.cuts[i]))
- }
- return edges
+function network() {
+  const segments = [],
+    ends = []
+  const paths = [
+    ...roads.map((r) => r.path),
+    ...roadsX.map((x) => [
+      [x, -565],
+      [x, 565],
+    ]),
+    ...roadsZ.map((z) => [
+      [-565, z],
+      [565, z],
+    ]),
+  ]
+  for (const path of paths) {
+    const pts = path.map(([x, z]) => ({ x, z }))
+    ends.push(pts[0], pts.at(-1))
+    for (let i = 1; i < pts.length; i++) segments.push(line(pts[i - 1], pts[i]))
+  }
+  for (const [i, s] of segments.entries()) {
+    for (let j = 0; j < i; j++) {
+      const t = segments[j],
+        det = s.dx * t.dz - s.dz * t.dx
+      if (Math.abs(det) < 1e-7) continue
+      const x = t.a.x - s.a.x,
+        z = t.a.z - s.a.z
+      const u = (x * t.dz - z * t.dx) / det,
+        v = (x * s.dz - z * s.dx) / det
+      if (u >= 0 && u <= 1 && v >= 0 && v <= 1) {
+        s.cuts.push(u)
+        t.cuts.push(v)
+      }
+    }
+  }
+  const nodes = new Map(),
+    edges = []
+  function vertex(p) {
+    const k = Math.round(p.x * 100) + ',' + Math.round(p.z * 100)
+    if (!nodes.has(k)) nodes.set(k, { ...p, links: [] })
+    return nodes.get(k)
+  }
+  function join(a, b) {
+    const length = distance(a, b)
+    if (
+      length < 0.01 ||
+      circles.some(([x, z]) => Math.hypot((a.x + b.x) / 2 - x, (a.z + b.z) / 2 - z) < 25.9)
+    )
+      return
+    const x = vertex(a),
+      z = vertex(b)
+    if (x === z) return
+    x.links.push([z, length])
+    z.links.push([x, length])
+    edges.push(line(x, z))
+  }
+  for (const p of ends)
+    for (const s of segments) {
+      const t = project(p, s),
+        q = point(s, t)
+      if (distance(p, q) < 8 && distance(p, q) > 0.02) {
+        s.cuts.push(t)
+        join(p, q)
+      }
+    }
+  for (const s of segments) {
+    s.cuts.sort((a, b) => a - b)
+    for (let i = 1; i < s.cuts.length; i++) join(point(s, s.cuts[i - 1]), point(s, s.cuts[i]))
+  }
+  return edges
 }
 let edges
-function snap(p){
- let best={dist:Infinity}
- for(const s of edges??=network()){
-   const q=point(s,project(p,s)),dist=distance(p,q)
-   if(dist<best.dist)best={q,s,dist}
- }
- return best
+function snap(p) {
+  let best = { dist: Infinity }
+  for (const s of (edges ??= network())) {
+    const q = point(s, project(p, s)),
+      dist = distance(p, q)
+    if (dist < best.dist) best = { q, s, dist }
+  }
+  return best
 }
 // A* between projections, avoiding detours to the end of the current street.
-export function directions(from,to){
- const start=snap(from),goal=snap(to)
- let path=[start.q,goal.q]
- if(start.s!==goal.s){
-   const costs=new Map(),prev=new Map(),queue=[]
-   function visit(v,cost,parent){
-     if(cost>=(costs.get(v)??Infinity))return
-     costs.set(v,cost);prev.set(v,parent)
-     const score=cost+distance(v,goal.q)
-     let i=queue.length
-     while(i>0&&queue[i-1].score<score)i--
-     queue.splice(i,0,{v,score,cost})
-   }
-   for(const v of [start.s.a,start.s.b])visit(v,distance(v,start.q),null)
-   let found=false
-   while(queue.length){
-     let {v,cost}=queue.pop()
-     if(cost>costs.get(v))continue
-     if(v===goal.s.a||v===goal.s.b){
-       path=[goal.q]
-       while(v){path.push({x:v.x,z:v.z});v=prev.get(v)}
-       path.push(start.q);path.reverse();found=true;break
-     }
-     for(const [u,w] of v.links)visit(u,cost+w,v)
-   }
-   if(!found)return null
- }
- const length=path.slice(1).reduce((sum,p,i)=>sum+distance(path[i],p),start.dist+goal.dist)
- return {path:path.map(p=>[p.x,p.z]),length}
+export function directions(from, to) {
+  const start = snap(from),
+    goal = snap(to)
+  let path = [start.q, goal.q]
+  if (start.s !== goal.s) {
+    const costs = new Map(),
+      prev = new Map(),
+      queue = []
+    function visit(v, cost, parent) {
+      if (cost >= (costs.get(v) ?? Infinity)) return
+      costs.set(v, cost)
+      prev.set(v, parent)
+      const score = cost + distance(v, goal.q)
+      let i = queue.length
+      while (i > 0 && queue[i - 1].score < score) i--
+      queue.splice(i, 0, { v, score, cost })
+    }
+    for (const v of [start.s.a, start.s.b]) visit(v, distance(v, start.q), null)
+    let found = false
+    while (queue.length) {
+      let { v, cost } = queue.pop()
+      if (cost > costs.get(v)) continue
+      if (v === goal.s.a || v === goal.s.b) {
+        path = [goal.q]
+        while (v) {
+          path.push({ x: v.x, z: v.z })
+          v = prev.get(v)
+        }
+        path.push(start.q)
+        path.reverse()
+        found = true
+        break
+      }
+      for (const [u, w] of v.links) visit(u, cost + w, v)
+    }
+    if (!found) return null
+  }
+  const length = path.slice(1).reduce((sum, p, i) => sum + distance(path[i], p), start.dist + goal.dist)
+  return { path: path.map((p) => [p.x, p.z]), length }
 }
 
-export const inMap=(x,z)=>x>=-border.x&&z>=-border.z&&x<=(z>1000?border.east:border.x)&&z<=(x>river(z)+64?border.south:border.z)
-export const zones=[
- ['Пригорское',900,3890,2590,4720],['Вербовка',900,3440,2590,3890],
- ['Богородицкое',1740,1640,2590,2700],['Рославльское шоссе',900,2700,2590,3440],
- ['Южный выезд',900,1450,1740,2700],['Восточный обход',1740,1000,2590,1640],
- ['Заречный',930,-1460,1700,0],['Сосновый бор',930,0,1700,1450],
- ['Набережная',620,-1460,930,1450],['Северные высоты',-1700,-1460,620,-565],
- ['Красный тракт',-1700,-565,-565,370],['Малиновка',-1700,370,-565,1460],
- ['Южные холмы',-565,565,620,1460],['Заднепровье',-565,-565,620,-303],
- ['Ленинский',-565,-303,-154,565],['Промышленный',124,-303,620,565],
- ['Южный бульвар',-154,163,124,565],['Соборная площадь',-154,-303,124,163]
+export const inMap = (x, z) =>
+  x >= -border.x &&
+  z >= -border.z &&
+  x <= (z > 1000 ? border.east : border.x) &&
+  z <= (x > river(z) + 64 ? border.south : border.z)
+export const zones = [
+  ['Пригорское', 900, 3890, 2590, 4720],
+  ['Вербовка', 900, 3440, 2590, 3890],
+  ['Богородицкое', 1740, 1640, 2590, 2700],
+  ['Рославльское шоссе', 900, 2700, 2590, 3440],
+  ['Южный выезд', 900, 1450, 1740, 2700],
+  ['Восточный обход', 1740, 1000, 2590, 1640],
+  ['Заречный', 930, -1460, 1700, 0],
+  ['Сосновый бор', 930, 0, 1700, 1450],
+  ['Набережная', 620, -1460, 930, 1450],
+  ['Северные высоты', -1700, -1460, 620, -565],
+  ['Красный тракт', -1700, -565, -565, 370],
+  ['Малиновка', -1700, 370, -565, 1460],
+  ['Южные холмы', -565, 565, 620, 1460],
+  ['Заднепровье', -565, -565, 620, -303],
+  ['Ленинский', -565, -303, -154, 565],
+  ['Промышленный', 124, -303, 620, 565],
+  ['Южный бульвар', -154, 163, 124, 565],
+  ['Соборная площадь', -154, -303, 124, 163],
 ]
-export const zoneAt=p=>zones.find(([,x,z,a,b])=>p.x>=x&&p.z>=z&&p.x<=a&&p.z<=b)?.[0]??'Окрестности'
-export const streets=[
- ['проспект Гагарина',0,240,Math.PI/2],['ул. Николаева',-321,163,0],['ул. Кирова',-88,425,0],
- ['ул. Крупской',290,350,Math.PI/2],['ул. Дзержинского',-186,-132,0],['ул. Большая Советская',0,-201,Math.PI/2],
- ['Московское шоссе',1260,-565,0],['Краснинское шоссе',-1080,26,-.1],
- ['Рославльское шоссе',1160,1610,1.22],['Р-120 · на Рославль',1680,3350,1.12],['Пригорское',2105,4200,0]
+export const zoneAt = (p) =>
+  zones.find(([, x, z, a, b]) => p.x >= x && p.z >= z && p.x <= a && p.z <= b)?.[0] ?? 'Окрестности'
+export const streets = [
+  ['проспект Гагарина', 0, 240, Math.PI / 2],
+  ['ул. Николаева', -321, 163, 0],
+  ['ул. Кирова', -88, 425, 0],
+  ['ул. Крупской', 290, 350, Math.PI / 2],
+  ['ул. Дзержинского', -186, -132, 0],
+  ['ул. Большая Советская', 0, -201, Math.PI / 2],
+  ['Московское шоссе', 1260, -565, 0],
+  ['Краснинское шоссе', -1080, 26, -0.1],
+  ['Рославльское шоссе', 1160, 1610, 1.22],
+  ['Р-120 · на Рославль', 1680, 3350, 1.12],
+  ['Пригорское', 2105, 4200, 0],
 ]

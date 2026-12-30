@@ -42,7 +42,7 @@ test('rivals finish every route on streets and player must visit gates in order'
   for (const [i, course] of courses.entries()) {
     const e = new Events(() => i / courses.length),
       p = spawn()
-    if (!course.race||i>=8) continue
+    if (!course.race || i >= 8) continue
     award(e.profile, 'win', 'wins')
     arrive(e, p, course)
     e.start(p)
@@ -65,7 +65,7 @@ test('rivals finish every route on streets and player must visit gates in order'
       p.z = point.z
       e.advance(p, 0.01)
     }
-    assert.equal(e.rank, e.rivals.length+1)
+    assert.equal(e.rank, e.rivals.length + 1)
     assert.equal(e.phase, 'results')
     e.clear()
     assert.equal(e.phase, 'free')
@@ -98,54 +98,74 @@ test('visiting distinct secrets grants the exploration achievement', () => {
   assert.equal(e.profile.found.length, 2)
   assert.ok(e.profile.achievements.includes('explore'))
 })
-test('long races and one-on-one rivals finish continuously and can be won only via ordered checkpoints',()=>{
- for(const course of courses.slice(12).filter(c=>c.race)){
-   const e=new Events(()=>.42),p=spawn()
-   Object.assign(e.profile,{wins:['duel1','duel2','sprint0'],rep:2200})
-   arrive(e,p,course)
-   assert.ok(e.start(p),course.id)
-   if(course.duel)assert.equal(e.rivals.length,1)
-   p.x=0;p.z=-2000
-   for(let i=0;i<15000&&e.rivals.some(r=>r.finish===null);i++){
-     const previous=e.rivals.map(r=>[r.x,r.z])
-     e.advance(p,1/30)
-     e.rivals.forEach((r,j)=>assert.ok(Math.hypot(r.x-previous[j][0],r.z-previous[j][1])<2.8,course.name))
-   }
-   assert.ok(e.rivals.every(r=>r.finish>0),course.id)
-   assert.equal(e.next,1)
- }
+test('long races and one-on-one rivals finish continuously and can be won only via ordered checkpoints', () => {
+  for (const course of courses.slice(12).filter((c) => c.race)) {
+    const e = new Events(() => 0.42),
+      p = spawn()
+    Object.assign(e.profile, { wins: ['duel1', 'duel2', 'sprint0'], rep: 2200 })
+    arrive(e, p, course)
+    assert.ok(e.start(p), course.id)
+    if (course.duel) assert.equal(e.rivals.length, 1)
+    p.x = 0
+    p.z = -2000
+    for (let i = 0; i < 15000 && e.rivals.some((r) => r.finish === null); i++) {
+      const previous = e.rivals.map((r) => [r.x, r.z])
+      e.advance(p, 1 / 30)
+      e.rivals.forEach((r, j) =>
+        assert.ok(Math.hypot(r.x - previous[j][0], r.z - previous[j][1]) < 2.8, course.name),
+      )
+    }
+    assert.ok(
+      e.rivals.every((r) => r.finish > 0),
+      course.id,
+    )
+    assert.equal(e.next, 1)
+  }
 })
-import {badges,barn} from '../src/roads.js'
-test('collectibles and hidden car pay only once',()=>{
- const e=new Events(),p=spawn()
- for(const loc of [...badges,barn]){
-   arrive(e,p,loc);const before=e.profile.cash
-   arrive(e,p,loc);assert.equal(e.profile.cash,before)
- }
- for(const id of ['hidden','stamps'])assert.ok(e.profile.achievements.includes(id))
+import { badges, barn } from '../src/roads.js'
+test('collectibles and hidden car pay only once', () => {
+  const e = new Events(),
+    p = spawn()
+  for (const loc of [...badges, barn]) {
+    arrive(e, p, loc)
+    const before = e.profile.cash
+    arrive(e, p, loc)
+    assert.equal(e.profile.cash, before)
+  }
+  for (const id of ['hidden', 'stamps']) assert.ok(e.profile.achievements.includes(id))
 })
-test('patrol can win the event before timeout on the road',()=>{
- const e=new Events(),p=spawn()
- arrive(e,p,courses.find(c=>c.id==='patrol1'))
- e.start(p);p.x=-1500
- for(let i=0;i<5000&&e.phase!=='results';i++)e.advance(p,1/60)
- assert.ok(e.rivals[0].finish>0&&e.time<e.course.limit)
- assert.equal(e.won,false)
+test('patrol can win the event before timeout on the road', () => {
+  const e = new Events(),
+    p = spawn()
+  arrive(
+    e,
+    p,
+    courses.find((c) => c.id === 'patrol1'),
+  )
+  e.start(p)
+  p.x = -1500
+  for (let i = 0; i < 5000 && e.phase !== 'results'; i++) e.advance(p, 1 / 60)
+  assert.ok(e.rivals[0].finish > 0 && e.time < e.course.limit)
+  assert.equal(e.won, false)
 })
-test('large start grids finish, payout uses difficulty at the start',()=>{
- const e=new Events(()=>.42),p=spawn()
- e.quality=2
- e.difficulty=0
- arrive(e,p,courses[0]);e.start(p)
- e.difficulty=2
- assert.equal(e.rivals.length,11)
- e.advance(p,3.01)
- const balance=e.profile.cash
- for(const gate of courses[0].points.slice(1))arrive(e,p,gate)
- assert.equal(e.profile.cash-balance,920+300)
- e.dismiss()
- e.ignored=null
- arrive(e,p,courses[0]);e.start(p);p.x=-1200
- for(let i=0;i<60*60;i++)e.advance(p,1/60)
- assert.ok(e.rivals.every(r=>r.finish>0))
+test('large start grids finish, payout uses difficulty at the start', () => {
+  const e = new Events(() => 0.42),
+    p = spawn()
+  e.quality = 2
+  e.difficulty = 0
+  arrive(e, p, courses[0])
+  e.start(p)
+  e.difficulty = 2
+  assert.equal(e.rivals.length, 11)
+  e.advance(p, 3.01)
+  const balance = e.profile.cash
+  for (const gate of courses[0].points.slice(1)) arrive(e, p, gate)
+  assert.equal(e.profile.cash - balance, 920 + 300)
+  e.dismiss()
+  e.ignored = null
+  arrive(e, p, courses[0])
+  e.start(p)
+  p.x = -1200
+  for (let i = 0; i < 60 * 60; i++) e.advance(p, 1 / 60)
+  assert.ok(e.rivals.every((r) => r.finish > 0))
 })

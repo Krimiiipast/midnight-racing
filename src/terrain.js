@@ -9,21 +9,32 @@ const size = 192
 const paths = roads.map(({ path, w }) => {
   const line = new Path2D()
   path.forEach(([x, z]) => line.lineTo(x, z))
-  const cross=[]
-  if(w>14)for(const side of [-4,4]){
-    const lane=new Path2D()
-    path.forEach(([x,z],i)=>{
-      const [a,b]=path[i-1]??path[i],[u,v]=path[i+1]??path[i]
-      const angle=Math.atan2(v-b,u-a)
-      lane.lineTo(x-side*Math.sin(angle),z+side*Math.cos(angle))
-    })
-    cross.push(lane)
+  const cross = []
+  if (w > 14)
+    for (const side of [-4, 4]) {
+      const lane = new Path2D()
+      path.forEach(([x, z], i) => {
+        const [a, b] = path[i - 1] ?? path[i],
+          [u, v] = path[i + 1] ?? path[i]
+        const angle = Math.atan2(v - b, u - a)
+        lane.lineTo(x - side * Math.sin(angle), z + side * Math.cos(angle))
+      })
+      cross.push(lane)
+    }
+  const xs = path.map((p) => p[0]),
+    zs = path.map((p) => p[1])
+  return {
+    line,
+    w,
+    cross,
+    minX: Math.min(...xs) - 14,
+    maxX: Math.max(...xs) + 14,
+    minZ: Math.min(...zs) - 14,
+    maxZ: Math.max(...zs) + 14,
   }
-  const xs=path.map(p=>p[0]),zs=path.map(p=>p[1])
-  return { line,w,cross,minX:Math.min(...xs)-14,maxX:Math.max(...xs)+14,minZ:Math.min(...zs)-14,maxZ:Math.max(...zs)+14 }
 })
 function surface(x, z, res) {
-  const nearby=paths.filter(p=>p.minX<=x+size&&p.maxX>=x&&p.minZ<=z+size&&p.maxZ>=z)
+  const nearby = paths.filter((p) => p.minX <= x + size && p.maxX >= x && p.minZ <= z + size && p.maxZ >= z)
   const map = paint(res, res, (c, n) => {
     c.scale(n / size, n / size)
     c.translate(-x, -z)
@@ -36,14 +47,17 @@ function surface(x, z, res) {
       c.arc(x + rand() * size, z + rand() * size, rand() * 6, 0, Math.PI * 2)
       c.fill()
     }
-    if(z>1450){
-      c.fillStyle='#c891374a'
-      for(let j=0;j<192;j+=2)for(let k=0;k<192;k+=6)if(Math.sin((x+j)*.021+(z+k)*.007)>.12)c.fillRect(x+j,z+k,1.4,6)
+    if (z > 1450) {
+      c.fillStyle = '#c891374a'
+      for (let j = 0; j < 192; j += 2)
+        for (let k = 0; k < 192; k += 6)
+          if (Math.sin((x + j) * 0.021 + (z + k) * 0.007) > 0.12) c.fillRect(x + j, z + k, 1.4, 6)
     }
     c.lineCap = c.lineJoin = 'round'
     for (const [color, extra] of [
-      ['#857453',5],['#a38865',3.3],
-      ['#e3d8b8', .78],
+      ['#857453', 5],
+      ['#a38865', 3.3],
+      ['#e3d8b8', 0.78],
       ['#4a494c', 0],
     ]) {
       c.strokeStyle = color
@@ -52,15 +66,17 @@ function surface(x, z, res) {
         c.stroke(line)
       }
     }
-    c.strokeStyle='#e3d4b8'
-    for(const {line,w} of nearby)if(w>14){
-      c.lineWidth=.41;c.stroke(line)
-    }
+    c.strokeStyle = '#e3d4b8'
+    for (const { line, w } of nearby)
+      if (w > 14) {
+        c.lineWidth = 0.41
+        c.stroke(line)
+      }
     c.setLineDash([4, 5])
     c.lineWidth = 0.25
     c.strokeStyle = '#e7dcb6'
     for (const { line, w } of nearby) if (w > 8) c.stroke(line)
-    for(const {cross} of nearby)for(const lane of cross)c.stroke(lane)
+    for (const { cross } of nearby) for (const lane of cross) c.stroke(lane)
     c.setLineDash([])
     for (const l of lots) {
       c.fillStyle = '#565558'

@@ -1,9 +1,9 @@
-import { earned,condition,prize,money,profile,buildFor } from './profile.js'
-import { alignSlope, elevation, workshops,badges,barn } from './roads.js'
+import { earned, condition, prize, money, profile, buildFor } from './profile.js'
+import { alignSlope, elevation, workshops, badges, barn } from './roads.js'
 import * as T from 'three'
-import { clock,entrants } from './race.js'
+import { clock, entrants } from './race.js'
 import { fleet } from './fleet.js'
-import { sedan, patrol,buildCar } from './car.js'
+import { sedan, patrol, buildCar } from './car.js'
 
 const $ = (s) => document.querySelector(s)
 export function raceView(scene, events, player, followCam, onShop) {
@@ -26,20 +26,27 @@ export function raceView(scene, events, player, followCam, onShop) {
   stripe.position.y = 0.068
   gate.add(beam, stripe)
   scene.add(gate)
-  const bots=new Map()
-  const tokens=badges.map(spot=>{
-    const mesh=new T.Mesh(new T.OctahedronGeometry(.84),new T.MeshStandardMaterial({color:0xffbc22,emissive:0xd54d00,roughness:.27}))
-    mesh.position.set(spot.x,elevation(spot.x,spot.z)+1.55,spot.z)
-    scene.add(mesh);return mesh
+  const bots = new Map()
+  const tokens = badges.map((spot) => {
+    const mesh = new T.Mesh(
+      new T.OctahedronGeometry(0.84),
+      new T.MeshStandardMaterial({ color: 0xffbc22, emissive: 0xd54d00, roughness: 0.27 }),
+    )
+    mesh.position.set(spot.x, elevation(spot.x, spot.z) + 1.55, spot.z)
+    scene.add(mesh)
+    return mesh
   })
-  function stock(name){
-    const spec=fleet.find(c=>c.name===name)
-    const car=buildCar(spec)
-    car.customize(buildFor(profile(),spec.id))
+  function stock(name) {
+    const spec = fleet.find((c) => c.name === name)
+    const car = buildCar(spec)
+    car.customize(buildFor(profile(), spec.id))
     return car.root
   }
   let hiddenCar
-  const colors=[0xf89120,0x5a4be0,0x017a7f,0xf1edc4,0xa93451,0x60236a,0x0dc76a,0xd2291a,0x4c6a9c,0x9e8352,0x222326]
+  const colors = [
+    0xf89120, 0x5a4be0, 0x017a7f, 0xf1edc4, 0xa93451, 0x60236a, 0x0dc76a, 0xd2291a, 0x4c6a9c, 0x9e8352,
+    0x222326,
+  ]
   const rings = new Map()
   function marker(spot, color) {
     if (!rings.has(spot)) {
@@ -96,40 +103,51 @@ export function raceView(scene, events, player, followCam, onShop) {
     $('#count').hidden = phase !== 'countdown'
     $('#results').hidden = phase !== 'results'
     gate.visible = offer || racing
-    const wanted=racing&&course.police
-    $('#wanted').hidden=!wanted
-    if(wanted)$('#wanted').textContent='Розыск '+'★'.repeat(course.police)
-    tokens.forEach((m,i)=>{
-      m.visible=!events.active&&!events.profile.tokens.includes(badges[i].name)
-      if(m.visible)m.rotation.y=performance.now()*.002
+    const wanted = racing && course.police
+    $('#wanted').hidden = !wanted
+    if (wanted) $('#wanted').textContent = 'Розыск ' + '★'.repeat(course.police)
+    tokens.forEach((m, i) => {
+      m.visible = !events.active && !events.profile.tokens.includes(badges[i].name)
+      if (m.visible) m.rotation.y = performance.now() * 0.002
     })
-    if(!hiddenCar&&Math.hypot(player.x-barn.x,player.z-barn.z)<125){
-      hiddenCar=stock('Nevsky 67');scene.add(hiddenCar)
-      hiddenCar.position.set(barn.x,0,barn.z);alignSlope(hiddenCar,{...barn,yaw:3})
+    if (!hiddenCar && Math.hypot(player.x - barn.x, player.z - barn.z) < 125) {
+      hiddenCar = stock('Nevsky 67')
+      scene.add(hiddenCar)
+      hiddenCar.position.set(barn.x, 0, barn.z)
+      alignSlope(hiddenCar, { ...barn, yaw: 3 })
     }
-    if(hiddenCar)hiddenCar.visible=!events.profile.discoveries.includes(barn.name)
-    for(const car of bots.values())car.visible=false
-    if(offer&&course.duel){
-      const key=course.duel+'0'
-      if(!bots.has(key)){
-        const bot=stock(course.duel)
-        bots.set(key,bot);scene.add(bot)
+    if (hiddenCar) hiddenCar.visible = !events.profile.discoveries.includes(barn.name)
+    for (const car of bots.values()) car.visible = false
+    if (offer && course.duel) {
+      const key = course.duel + '0'
+      if (!bots.has(key)) {
+        const bot = stock(course.duel)
+        bots.set(key, bot)
+        scene.add(bot)
       }
-      const bot=bots.get(key),p=course.points[0]
-      bot.visible=true
-      const x=p.x+p.dx*7+p.dz*3,z=p.z+p.dz*7-p.dx*3
-      bot.position.set(x,0,z)
-      alignSlope(bot,{x,z,yaw:Math.atan2(p.dx,-p.dz)})
+      const bot = bots.get(key),
+        p = course.points[0]
+      bot.visible = true
+      const x = p.x + p.dx * 7 + p.dz * 3,
+        z = p.z + p.dz * 7 - p.dx * 3
+      bot.position.set(x, 0, z)
+      alignSlope(bot, { x, z, yaw: Math.atan2(p.dx, -p.dz) })
     }
-    rivals.forEach((r,i)=>{
-      if(r.finish!==null||Math.hypot(player.x-r.x,player.z-r.z)>190)return
-      const key=course.duel??(course.police?'patrol':'bot')+i
-      if(!bots.has(key)){
-        const bot=course.duel?stock(course.duel):course.police?patrol():sedan(colors[i],[3,0,5,1][i%4])
-        bots.set(key,bot);scene.add(bot)
+    rivals.forEach((r, i) => {
+      if (r.finish !== null || Math.hypot(player.x - r.x, player.z - r.z) > 190) return
+      const key = course.duel ?? (course.police ? 'patrol' : 'bot') + i
+      if (!bots.has(key)) {
+        const bot = course.duel
+          ? stock(course.duel)
+          : course.police
+            ? patrol()
+            : sedan(colors[i], [3, 0, 5, 1][i % 4])
+        bots.set(key, bot)
+        scene.add(bot)
       }
-      const car=bots.get(key)
-      car.visible=true;car.flash?.(time+i)
+      const car = bots.get(key)
+      car.visible = true
+      car.flash?.(time + i)
       car.position.set(r.x, 0, r.z)
       alignSlope(car, r)
     })
@@ -142,12 +160,31 @@ export function raceView(scene, events, player, followCam, onShop) {
     if (offer) {
       const locked = !earned(events.profile, course.unlock)
       $('#join').disabled = locked
-      const reward={duel1:'Bison 440',duel2:'Подвеска «Трек»',duel3:'Fenix XR',express:'Astra L',slide:'Zenit V8',timed:'Пороги «Аэро»'}[course.id]??(course.race&&!events.profile.wins.length?'Vektor R + нитро':'Репутация')
-      const details=[(course.total/1000).toFixed(2)+' км',['Новички','Обычные','Профи'][events.difficulty],course.duel?'1 соперник · '+course.duel:'Соперники '+entrants(course,events.quality)].join(' · ')
+      const reward =
+        {
+          duel1: 'Bison 440',
+          duel2: 'Подвеска «Трек»',
+          duel3: 'Fenix XR',
+          express: 'Astra L',
+          slide: 'Zenit V8',
+          timed: 'Пороги «Аэро»',
+        }[course.id] ?? (course.race && !events.profile.wins.length ? 'Vektor R + нитро' : 'Репутация')
+      const details = [
+        (course.total / 1000).toFixed(2) + ' км',
+        ['Новички', 'Обычные', 'Профи'][events.difficulty],
+        course.duel ? '1 соперник · ' + course.duel : 'Соперники ' + entrants(course, events.quality),
+      ].join(' · ')
       $('#join').textContent =
         course.name +
         ' · ' +
-        course.kind +' · '+details+'\n'+money(prize(course,events.difficulty))+' + '+(course.duel?'Доступ · ':'')+reward+
+        course.kind +
+        ' · ' +
+        details +
+        '\n' +
+        money(prize(course, events.difficulty)) +
+        ' + ' +
+        (course.duel ? 'Доступ · ' : '') +
+        reward +
         '\n' +
         (locked
           ? condition(events.profile, course.unlock)
@@ -155,7 +192,8 @@ export function raceView(scene, events, player, followCam, onShop) {
             ? 'Нажмите E, чтобы начать гонку'
             : 'Нажмите E, чтобы начать · ' +
               course.limit +
-              ' с' + (course.police?' · Финишируйте раньше патруля':'')+
+              ' с' +
+              (course.police ? ' · Финишируйте раньше патруля' : '') +
               (course.id === 'slide' ? ' · 80 очков' : ''))
     } else if (racing) {
       const dx = target.x - player.x,
@@ -163,18 +201,23 @@ export function raceView(scene, events, player, followCam, onShop) {
       $('#count').textContent = Math.ceil(-time)
       $('#goal').textContent = course.race ? 'Позиция' : course.id === 'slide' ? 'Очки' : 'Лимит'
       $('#position').textContent = course.race
-        ? events.position(player) + ' / '+(rivals.length+1)
+        ? events.position(player) + ' / ' + (rivals.length + 1)
         : course.id === 'slide'
           ? Math.floor(events.score) + ' / 80'
           : course.limit + ' с'
       $('#timer').textContent = clock(Math.max(0, time))
-      $('#progress').textContent = next + ' / ' + (course.points.length - 1)+(course.id==='circuit'?' · Круг '+Math.ceil(next/4)+'/2':'')
+      $('#progress').textContent =
+        next +
+        ' / ' +
+        (course.points.length - 1) +
+        (course.id === 'circuit' ? ' · Круг ' + Math.ceil(next / 4) + '/2' : '')
       $('#distance').textContent = Math.round(Math.hypot(dx, dz)) + ' м'
       $('#direction').style.transform = 'rotate(' + (Math.atan2(dx, -dz) - player.yaw) + 'rad)'
     } else if (phase === 'results') {
       $('#raceTitle').textContent = course.name
       $('#rank').textContent = course.race ? events.rank + ' место' : events.won ? 'Успех' : 'Неудача'
-      $('#resultTime').textContent = clock(time);$('#payout').textContent=events.payout
+      $('#resultTime').textContent = clock(time)
+      $('#payout').textContent = events.payout
       $('#reward').textContent = events.reward
         ? 'Открыто · ' + events.reward
         : events.won

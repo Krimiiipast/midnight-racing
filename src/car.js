@@ -145,19 +145,23 @@ export function factoryCar(spec) {
 
 export function buildCar(spec) {
   const mini = spec.id === 'mini',
-    pony=spec.id==='pony',classic=spec.id==='classic',blitz=spec.id==='blitz',kaido=spec.id==='kaido',phantom=spec.id==='phantom',
-    retro = spec.id === 'retro'||pony||classic,
+    pony = spec.id === 'pony',
+    classic = spec.id === 'classic',
+    blitz = spec.id === 'blitz',
+    kaido = spec.id === 'kaido',
+    phantom = spec.id === 'phantom',
+    retro = spec.id === 'retro' || pony || classic,
     arrow = spec.id === 'arrow',
     estate = spec.id === 'tourer'
   const hatch = spec.id === 'hatch' || mini,
-    sport = spec.id === 'sport' || arrow||phantom||kaido,
-    sedan = spec.id === 'sedan' || estate||classic||blitz
+    sport = spec.id === 'sport' || arrow || phantom || kaido,
+    sedan = spec.id === 'sedan' || estate || classic || blitz
   const four = sedan || hatch,
     high = spec.height,
-    nose = pony?.79:kaido?.635:arrow ? 0.48 : retro ? 0.81 : sport ? 0.56 : 0.7
+    nose = pony ? 0.79 : kaido ? 0.635 : arrow ? 0.48 : retro ? 0.81 : sport ? 0.56 : 0.7
   const root = new T.Group(),
     body = new T.Group()
-  root.scale.set(pony?1.035:phantom?1.057:hatch ? 0.9 : sport ? 1 : 0.945, 1, spec.length / 4.6)
+  root.scale.set(pony ? 1.035 : phantom ? 1.057 : hatch ? 0.9 : sport ? 1 : 0.945, 1, spec.length / 4.6)
   root.add(body)
   const paintwork = metal(spec.color, 0.47, 0.235)
   paintwork.map = lacquer()
@@ -181,17 +185,17 @@ export function buildCar(spec) {
   )
   pool.rotation.x = -Math.PI / 2
   pool.position.y = 0.044
-  const belt = pony?1.035:classic?1.095:kaido?.889:sport ? 0.81 : hatch ? 1.01 : 0.95
+  const belt = pony ? 1.035 : classic ? 1.095 : kaido ? 0.889 : sport ? 0.81 : hatch ? 1.01 : 0.95
   shell(
     body,
     paintwork,
     [
-      [-2.32, retro?.934:phantom?.68:.81, nose, nose - 0.115],
+      [-2.32, retro ? 0.934 : phantom ? 0.68 : 0.81, nose, nose - 0.115],
       [-2.25, 0.956, nose + 0.08, nose - 0.04],
       [-2, 0.99, nose + 0.13, nose],
-      [-1.79,1.006,retro?.943:nose+.16,nose+.062],
-      [-1.53, 1.016, retro?1.005:sport ? 0.808 : 0.895, retro?.848:.77],
-      [-1.255,1.009,belt-.04,belt-.131],
+      [-1.79, 1.006, retro ? 0.943 : nose + 0.16, nose + 0.062],
+      [-1.53, 1.016, retro ? 1.005 : sport ? 0.808 : 0.895, retro ? 0.848 : 0.77],
+      [-1.255, 1.009, belt - 0.04, belt - 0.131],
       [-1, 0.986, belt - 0.05, belt - 0.16],
       [0, 0.952, belt - 0.04, belt - 0.15],
       [0.7, 0.986, belt - 0.01, belt - 0.13],
@@ -202,34 +206,70 @@ export function buildCar(spec) {
     ],
     0.172,
   )
-  const front = classic?-.862:pony?-.14:phantom?-.78:mini ? -0.93 : retro ? -0.26 : arrow ? -0.68 : four ? -0.69 : -0.47,
-    back = classic?1.06:pony?.687:phantom?.166:mini
-      ? 1.26
-      : estate
-        ? 1.39
-        : retro
-          ? 0.82
-          : arrow
-            ? 0.26
+  const front = classic
+      ? -0.862
+      : pony
+        ? -0.14
+        : phantom
+          ? -0.78
+          : mini
+            ? -0.93
+            : retro
+              ? -0.26
+              : arrow
+                ? -0.68
+                : four
+                  ? -0.69
+                  : -0.47,
+    back = classic
+      ? 1.06
+      : pony
+        ? 0.687
+        : phantom
+          ? 0.166
+          : mini
+            ? 1.26
+            : estate
+              ? 1.39
+              : retro
+                ? 0.82
+                : arrow
+                  ? 0.26
+                  : hatch
+                    ? 1.61
+                    : sedan
+                      ? 0.79
+                      : sport
+                        ? 0.39
+                        : 0.57
+  const edge = pony
+    ? 1.74
+    : classic
+      ? 1.45
+      : kaido
+        ? 1.35
+        : estate
+          ? 2.12
+          : retro
+            ? 1.24
             : hatch
-              ? 1.61
-              : sedan
-                ? 0.79
-                : sport
-                  ? 0.39
-                  : 0.57
-  const edge = pony?1.74:classic?1.45:kaido?1.35:estate ? 2.12 : retro ? 1.24 : hatch ? 2.16 : sport ? 1.83 : 1.55
+              ? 2.16
+              : sport
+                ? 1.83
+                : 1.55
   const top = sport ? 0.68 : 0.72
-  const windows=glass.clone()
-  windows.transparent=true;windows.opacity=.72;windows.depthWrite=false
+  const windows = glass.clone()
+  windows.transparent = true
+  windows.opacity = 0.72
+  windows.depthWrite = false
   windows.color.setHex(0x294158)
-  const leather=metal(0x241e20,.08,.8)
-  for(const s of [-1,1]){
-    box(body,leather,.4*s,belt+.055,.27,.54,.42,.185,.07).rotation.x=.17
-    box(body,leather,.4*s,Math.min(high-.133,belt+.289),.314,.31,.173,.166,.064)
+  const leather = metal(0x241e20, 0.08, 0.8)
+  for (const s of [-1, 1]) {
+    box(body, leather, 0.4 * s, belt + 0.055, 0.27, 0.54, 0.42, 0.185, 0.07).rotation.x = 0.17
+    box(body, leather, 0.4 * s, Math.min(high - 0.133, belt + 0.289), 0.314, 0.31, 0.173, 0.166, 0.064)
   }
-  box(body,black,0,belt-.026,-.922,1.52,.189,.423,.066)
-  part(body,new T.TorusGeometry(.164,.019,7,28),black,-.4,belt+.064,-.6).rotation.x=-.42
+  box(body, black, 0, belt - 0.026, -0.922, 1.52, 0.189, 0.423, 0.066)
+  part(body, new T.TorusGeometry(0.164, 0.019, 7, 28), black, -0.4, belt + 0.064, -0.6).rotation.x = -0.42
   shell(
     body,
     windows,
@@ -252,15 +292,25 @@ export function buildCar(spec) {
     box(body, rim, 0, nose - 0.32 + i * 0.052, -2.352, sport ? 1.23 : 0.86, 0.012, 0.008)
   box(body, rim, 0, nose - 0.1, -2.341, 0.14, 0.065, 0.028, 0.012)
   box(body, rim, 0, belt - 0.214, 2.325, 0.162, 0.026, 0.014)
-  if(pony||spec.id==='retro'){
-    shell(body,paintwork,[[-2.04,.342,.978,.932],[-1.84,.345,1.032,.941],[-1.32,.293,1.04,.954]],.887)
-    box(body,black,0,.957,-2.047,.58,.047,.03)
-    for(let i=0;i<9;i++)box(body,rim,(i-4)*.105,nose-.245,-2.354,.012,.188,.008)
+  if (pony || spec.id === 'retro') {
+    shell(
+      body,
+      paintwork,
+      [
+        [-2.04, 0.342, 0.978, 0.932],
+        [-1.84, 0.345, 1.032, 0.941],
+        [-1.32, 0.293, 1.04, 0.954],
+      ],
+      0.887,
+    )
+    box(body, black, 0, 0.957, -2.047, 0.58, 0.047, 0.03)
+    for (let i = 0; i < 9; i++) box(body, rim, (i - 4) * 0.105, nose - 0.245, -2.354, 0.012, 0.188, 0.008)
   }
-  if(blitz)for(const x of [-.22,.22])box(body,black,x,nose-.13,-2.355,.38,.258,.06,.05)
-  if(phantom)for(let i=0;i<6;i++)box(body,black,0,belt+.062,1.31+i*.144,1.22,.039,.068)
-  if(kaido)box(body,lamps,0,belt-.165,2.351,1.67,.022,.026)
-  if(classic)box(body,rim,0,.42,-2.367,1.955,.118,.098,.042)
+  if (blitz) for (const x of [-0.22, 0.22]) box(body, black, x, nose - 0.13, -2.355, 0.38, 0.258, 0.06, 0.05)
+  if (phantom)
+    for (let i = 0; i < 6; i++) box(body, black, 0, belt + 0.062, 1.31 + i * 0.144, 1.22, 0.039, 0.068)
+  if (kaido) box(body, lamps, 0, belt - 0.165, 2.351, 1.67, 0.022, 0.026)
+  if (classic) box(body, rim, 0, 0.42, -2.367, 1.955, 0.118, 0.098, 0.042)
   const plate = paint(512, 108, (c) => {
     c.fillStyle = '#11161f'
     c.fillRect(0, 0, 512, 108)
@@ -335,13 +385,16 @@ export function buildCar(spec) {
     b(headlights, 0.65, nose - 0.095, -2.319, 0.474, sport ? 0.063 : 0.096, 0.075, 0.033).rotation.y =
       -side * 0.16
     b(black, 0.73, 0.331, -2.28, 0.262, 0.111, 0.065, 0.026)
-    for(let j=0;j<4;j++)b(rim,.545+j*.074,nose-.093,-2.365,.009,.061,.009)
-    for(let j=0;j<5;j++)b(black,.745,.339+j*.027,-2.318,.211,.009,.015)
-    if(classic)b(rim,.993,.716,0,.03,.046,2.16)
-    if(phantom||kaido)for(let j=0;j<3;j++)b(black,.998,.47+j*.055,.835,.043,.027,.29).rotation.x=-.19
-    if(pony){
-      for(let j=0;j<3;j++)b(lamps,.493+.142*j,belt-.212,2.333,.093,.173,.046,.017).rotation.z=side*-.13
-    }else if (spec.id === 'coupe' || retro) {
+    for (let j = 0; j < 4; j++) b(rim, 0.545 + j * 0.074, nose - 0.093, -2.365, 0.009, 0.061, 0.009)
+    for (let j = 0; j < 5; j++) b(black, 0.745, 0.339 + j * 0.027, -2.318, 0.211, 0.009, 0.015)
+    if (classic) b(rim, 0.993, 0.716, 0, 0.03, 0.046, 2.16)
+    if (phantom || kaido)
+      for (let j = 0; j < 3; j++)
+        b(black, 0.998, 0.47 + j * 0.055, 0.835, 0.043, 0.027, 0.29).rotation.x = -0.19
+    if (pony) {
+      for (let j = 0; j < 3; j++)
+        b(lamps, 0.493 + 0.142 * j, belt - 0.212, 2.333, 0.093, 0.173, 0.046, 0.017).rotation.z = side * -0.13
+    } else if (spec.id === 'coupe' || retro) {
       for (const x of [0.54, 0.789]) {
         part(body, new T.CircleGeometry(0.098, 24), black, x * side, belt - 0.211, 2.32)
         part(body, new T.TorusGeometry(0.082, 0.022, 6, 24), lamps, x * side, belt - 0.211, 2.336)
@@ -539,14 +592,15 @@ export function buildCar(spec) {
     }
     body.rotation.z = T.MathUtils.damp(
       body.rotation.z,
-      p.steer * Math.min(0.053, Math.abs(p.v) * 0.0027)/(1+(p.spec.suspension??0)*.24),
+      (p.steer * Math.min(0.053, Math.abs(p.v) * 0.0027)) / (1 + (p.spec.suspension ?? 0) * 0.24),
       7,
       dt,
     )
     body.rotation.x = T.MathUtils.damp(body.rotation.x, p.accel * 0.003, 9, dt)
     body.position.y = T.MathUtils.damp(
       body.position.y,
-      -(p.spec.suspension??0)*.017+Math.sin(p.z * 1.28 + p.x) * Math.min(0.012, Math.abs(p.v) * 0.00057),
+      -(p.spec.suspension ?? 0) * 0.017 +
+        Math.sin(p.z * 1.28 + p.x) * Math.min(0.012, Math.abs(p.v) * 0.00057),
       18,
       dt,
     )
@@ -592,23 +646,27 @@ export function sedan(color, variant = 0, far = false) {
   return car
 }
 
-export function patrol(){
- const model=sedan(0xf0f6ff)
- const stripe=metal(0x1260a8,.4,.4)
- const lights=[]
- for(const s of [-1,1]){
-   box(model,stripe,s*.934,.68,0,.022,.23,4)
-   const light=new T.MeshBasicMaterial({color:s>0?0x218eff:0xff2727,toneMapped:false})
-   box(model,light,s*.31,1.58,0,.61,.17,.32)
-   lights.push(light)
- }
- model.flash=t=>lights.forEach((m,i)=>m.color.setHex((Math.sin(t*16)>0)===!!i?(i?0x46caff:0xff3737):0x202338))
- return model
+export function patrol() {
+  const model = sedan(0xf0f6ff)
+  const stripe = metal(0x1260a8, 0.4, 0.4)
+  const lights = []
+  for (const s of [-1, 1]) {
+    box(model, stripe, s * 0.934, 0.68, 0, 0.022, 0.23, 4)
+    const light = new T.MeshBasicMaterial({ color: s > 0 ? 0x218eff : 0xff2727, toneMapped: false })
+    box(model, light, s * 0.31, 1.58, 0, 0.61, 0.17, 0.32)
+    lights.push(light)
+  }
+  model.flash = (t) =>
+    lights.forEach((m, i) =>
+      m.color.setHex(Math.sin(t * 16) > 0 === !!i ? (i ? 0x46caff : 0xff3737) : 0x202338),
+    )
+  return model
 }
 export function trafficPool(scene) {
   const palette = [
     0x93321f, 0xe3cc97, 0xb7c4c6, 0x32527a, 0x739788, 0xf4a711, 0x414759, 0x985732, 0x242931, 0xd23934,
-    0x6d83ad, 0xdfe2d7, 0xf3efe3, 0x537056, 0x723845, 0x556b82, 0x86725e, 0x808996,0x535083,0x9b4958,0x91bd8e,0x582e20,0x355d64,0xd78d5a,
+    0x6d83ad, 0xdfe2d7, 0xf3efe3, 0x537056, 0x723845, 0x556b82, 0x86725e, 0x808996, 0x535083, 0x9b4958,
+    0x91bd8e, 0x582e20, 0x355d64, 0xd78d5a,
   ]
   const cache = new Map()
   function acquire(key) {
