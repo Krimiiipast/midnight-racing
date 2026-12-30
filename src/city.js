@@ -1,4 +1,4 @@
-import {outskirts} from './outskirts.js'
+import { outskirts } from './outskirts.js'
 import * as T from 'three'
 import { roadsX, roadsZ, width, green, Obstacles, randomSeed } from './drive.js'
 import { asphalt, facade, haze, sign, maple } from './textures.js'
@@ -77,6 +77,7 @@ export function buildCity(scene, trees, sky) {
   const world = new Obstacles(),
     rand = randomSeed(504)
   const { add, finish } = batches(scene)
+  world.alleys = []
   const box = (...args) => add(block, lit, ...args)
   const pole = (...args) => add(post, lit, ...args)
   const detail = (...args) => add(block, details, ...args)
@@ -242,7 +243,8 @@ export function buildCity(scene, trees, sky) {
         lamp(...coord(side * (half + 1.25), a + ((j + 0.5) * len) / count), axis, side)
       }
       for (let v = a + 7; v < b - 4; v += 10 + rand() * 4) {
-        if (Math.abs(v - mid) > 6 && !(n===0&&!axis&&v>45&&v<61)) tree(...coord(side * (half + 3 + rand() * 1.8), v))
+        if (Math.abs(v - mid) > 6 && !(n === 0 && !axis && v > 45 && v < 61))
+          tree(...coord(side * (half + 3 + rand() * 1.8), v))
       }
       // Benches, bus shelters and route boards sit between the tree rows.
       if (half > 8 && side > 0) {
@@ -340,10 +342,10 @@ export function buildCity(scene, trees, sky) {
   for (const n of roadsZ) for (let i = 0; i < 8; i++) street(1, n, roadsX[i], roadsX[i + 1])
 
   function house(x, z, w, d, floors, palette, front) {
-    if(floors<6){
-       for(const sx of [-1,1])for(const sz of [-1,1])
-         pole(cream,x+sx*w*.497,2,z+sz*d*.497,.75,4,.75)
-       for(let j=1;j<floors;j++)detail(cream,x,j*3.3+.38,z,w+.33,.12,d+.33)
+    if (floors < 6) {
+      for (const sx of [-1, 1])
+        for (const sz of [-1, 1]) pole(cream, x + sx * w * 0.497, 2, z + sz * d * 0.497, 0.75, 4, 0.75)
+      for (let j = 1; j < floors; j++) detail(cream, x, j * 3.3 + 0.38, z, w + 0.33, 0.12, d + 0.33)
     }
     const h = floors * 3.3,
       wall = palette[Math.floor(rand() * palette.length)]
@@ -498,6 +500,7 @@ export function buildCity(scene, trees, sky) {
         }
         continue
       }
+      world.alleys.push({ x, z, w })
       box(0x46494a, x, 0.094, z, w - 0.6, 0.006, 6.7)
       detail(0x575958, x, 0.099, z, 8, 0.006, d * 0.43)
       for (const dir of [-1, 1]) {
@@ -523,6 +526,6 @@ export function buildCity(scene, trees, sky) {
         }
       }
     }
-  outskirts({world,add,box,pole,detail,block,lit,bright,roof,dome,walls,forest,species,lamp})
+  outskirts({ world, add, box, pole, detail, block, lit, bright, roof, dome, walls, forest, species, lamp })
   return { world, chunks: finish(), groundMap, forest, signals, streetLight }
 }

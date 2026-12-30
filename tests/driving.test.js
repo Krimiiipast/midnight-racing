@@ -101,7 +101,8 @@ test('traffic follows the street grid and yields to the player', () => {
     if (i % 20 === 0)
       for (const car of cars) {
         assert.ok(
-          car.rural || roadsX.some((n) => Math.abs(n - car.x) < width(n) / 2) ||
+          car.rural ||
+            roadsX.some((n) => Math.abs(n - car.x) < width(n) / 2) ||
             roadsZ.some((n) => Math.abs(n - car.z) < width(n) / 2),
         )
       }
@@ -190,24 +191,25 @@ test('chase view retains its orbit after release, zooms and resets explicitly', 
   for (let i = 0; i < 60; i++) view.update(c, p, empty, 1 / 60)
   assert.ok(c.position.z < p.z - 5)
   for (let i = 0; i < 250; i++) view.update(c, p, empty, 1 / 60)
-  assert.ok(c.position.z < p.z-5)
+  assert.ok(c.position.z < p.z - 5)
   view.zoom(540)
-  for(let i=0;i<70;i++)view.update(c,p,empty,1/60)
-  assert.ok(c.position.z<p.z-9)
+  for (let i = 0; i < 70; i++) view.update(c, p, empty, 1 / 60)
+  assert.ok(c.position.z < p.z - 9)
   view.reset(0)
-  for(let i=0;i<70;i++)view.update(c,p,empty,1/60)
-  assert.ok(c.position.z>p.z+6)
+  for (let i = 0; i < 70; i++) view.update(c, p, empty, 1 / 60)
+  assert.ok(c.position.z > p.z + 6)
 })
 
-test('nitro needs a kit and throttle, runs out and recharges after cooldown',()=>{
- const p=spawn(),q=spawn()
- p.nitro=1
- for(const car of [p,q])step(car,2,{up:true,boost:true})
- assert.ok(p.v>q.v+9&&Math.abs(p.tank-.5)<.01&&!q.boost)
- step(p,3,{up:true,boost:true})
- assert.ok(!p.boost&&p.tank===0)
- step(p,1,{})
- assert.equal(p.tank,0)
- step(p,20,{})
- assert.equal(p.tank,1)
+test('nitro needs a kit and throttle, runs out and recharges after cooldown', () => {
+  const p = spawn(),
+    q = spawn()
+  p.nitro = 1
+  for (const car of [p, q]) step(car, 2, { up: true, boost: true })
+  assert.ok(p.v > q.v + 9 && Math.abs(p.tank - 0.5) < 0.01 && !q.boost)
+  step(p, 3, { up: true, boost: true })
+  assert.ok(!p.boost && p.tank === 0)
+  step(p, 1, {})
+  assert.equal(p.tank, 0)
+  step(p, 20, {})
+  assert.equal(p.tank, 1)
 })

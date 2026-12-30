@@ -1,4 +1,4 @@
-import {inCore,closest,outerDistrict} from './roads.js'
+import { circles, inCore, closest, outerDistrict } from './roads.js'
 import { fleet, thrust } from './fleet.js'
 export const roadsX = [-565, -437, -275, -154, 0, 124, 290, 412, 565]
 export const roadsZ = [-565, -415, -303, -132, 0, 163, 267, 425, 565]
@@ -6,7 +6,11 @@ export const width = (n) => (!n || Math.abs(n) === 565 || n === -275 || n === 26
 export const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x))
 export const damp = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt))
 export const spawn = (spec = fleet[0]) => ({
-  spec, nitro:0, tank:1, boost:false, recharge:0,
+  spec,
+  nitro: 0,
+  tank: 1,
+  boost: false,
+  recharge: 0,
   damage: 0,
   front: 0,
   rear: 0,
@@ -23,15 +27,17 @@ export const spawn = (spec = fleet[0]) => ({
   impact: 0,
 })
 export const district = (x, z) =>
-  !inCore(x,z)?outerDistrict(x,z):z < -303
-    ? 'Заднепровье'
-    : x < -154
-      ? 'Крепостная стена'
-      : x > 124
-        ? 'Промышленный район'
-        : z > 163
-          ? 'Южный бульвар'
-          : 'Соборная площадь'
+  !inCore(x, z)
+    ? outerDistrict(x, z)
+    : z < -303
+      ? 'Заднепровье'
+      : x < -154
+        ? 'Крепостная стена'
+        : x > 124
+          ? 'Промышленный район'
+          : z > 163
+            ? 'Южный бульвар'
+            : 'Соборная площадь'
 
 export function randomSeed(seed) {
   return () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
@@ -117,16 +123,18 @@ export function drive(p, input, dt, world, traffic = []) {
   p.brake = !!input.hand || gas * p.v < 0
   p.impact = 0
   const rolling = 1.12 + 0.00075 * speed * speed
-  p.boost=!!(p.nitro&&input.boost&&gas>0&&!p.brake&&p.v>=0&&p.tank>0)
-  if(p.boost){p.tank=Math.max(0,p.tank-dt/(p.nitro===2?6:4));p.recharge=3}
-  else if(p.recharge>0)p.recharge-=dt
-  else if(!input.boost)p.tank=Math.min(1,p.tank+dt/17)
+  p.boost = !!(p.nitro && input.boost && gas > 0 && !p.brake && p.v >= 0 && p.tank > 0)
+  if (p.boost) {
+    p.tank = Math.max(0, p.tank - dt / (p.nitro === 2 ? 6 : 4))
+    p.recharge = 3
+  } else if (p.recharge > 0) p.recharge -= dt
+  else if (!input.boost) p.tank = Math.min(1, p.tank + dt / 17)
   const effort = input.hand
     ? -Math.sign(p.v) * 13
     : p.brake
       ? gas * spec.braking
       : gas > 0
-        ? thrust(spec, speed) * (1 - 0.24 * p.damage)+(p.boost?7:0)
+        ? thrust(spec, speed) * (1 - 0.24 * p.damage) + (p.boost ? 7 : 0)
         : gas < 0
           ? -4.8
           : -Math.sign(p.v) * rolling
@@ -135,7 +143,7 @@ export function drive(p, input, dt, world, traffic = []) {
     p.v = Math.sign(p.v) * Math.max(0, speed - Math.abs(p.accel) * dt)
     if (!p.v) p.accel = 0
   } else {
-    p.v = clamp(p.v + p.accel * dt, -13, Math.max(speed,spec.top / 3.6*(p.boost?1.18:1)))
+    p.v = clamp(p.v + p.accel * dt, -13, Math.max(speed, (spec.top / 3.6) * (p.boost ? 1.18 : 1)))
   }
   const angle =
     ((p.steer * Math.tanh(p.v / 6) * spec.turn) / (1 + speed * 0.026)) * dt * (input.hand ? 1.7 : 1)
@@ -144,9 +152,9 @@ export function drive(p, input, dt, world, traffic = []) {
   const forward = p.v * Math.cos(angle) + p.side * Math.sin(angle)
   p.side = damp(p.side * Math.cos(angle) - p.v * Math.sin(angle), 0, input.hand ? 1.55 : spec.grip, dt)
   p.v = forward
-  if(world.height && !inCore(p.x,p.z)){
-    const rise=world.height(p.x+Math.sin(p.yaw),p.z-Math.cos(p.yaw))-world.height(p.x,p.z)
-    if(speed>.4)p.v-=9.81*rise*dt
+  if (world.height && !inCore(p.x, p.z)) {
+    const rise = world.height(p.x + Math.sin(p.yaw), p.z - Math.cos(p.yaw)) - world.height(p.x, p.z)
+    if (speed > 0.4) p.v -= 9.81 * rise * dt
   }
   const x = p.x,
     z = p.z
@@ -160,8 +168,8 @@ export function drive(p, input, dt, world, traffic = []) {
     p.accel = 0
   }
   // Sample resolved displacement, including lateral slide. Recovery never contributes.
-  const dy=world.height?world.height(p.x,p.z)-world.height(x,z):0
-  const measured = (3.6 * Math.hypot(p.x - x, p.z - z,dy)) / dt
+  const dy = world.height ? world.height(p.x, p.z) - world.height(x, z) : 0
+  const measured = (3.6 * Math.hypot(p.x - x, p.z - z, dy)) / dt
   p.kmh = damp(p.kmh, measured, 15, dt)
   if (measured < 0.1 && p.kmh < 0.5) p.kmh = 0
 }
@@ -177,10 +185,15 @@ export function resetToRoad(p, traffic) {
   const vertical = Math.abs(p.x - x) < Math.abs(p.z - z)
   const dir = (vertical ? Math.cos(p.yaw) : Math.sin(p.yaw)) >= 0 ? 1 : -1
   const spot = spawn(p.spec)
-  for (const key of ['damage','front','rear','sideDamage','nitro','tank','recharge']) spot[key] = p[key]
-  if(!inCore(p.x,p.z)){
-    const r=closest(p.x,p.z)
-    Object.assign(p,spot,{x:r.x,z:r.z,yaw:r.yaw+(Math.cos(r.yaw-p.yaw)<0?Math.PI:0)})
+  for (const key of ['damage', 'front', 'rear', 'sideDamage', 'nitro', 'tank', 'recharge']) spot[key] = p[key]
+  if (!inCore(p.x, p.z)) {
+    let r = closest(p.x, p.z)
+    for (const [x, z] of circles)
+      if (Math.hypot(r.x - x, r.z - z) < 22) {
+        const a = Math.atan2(p.z - z, p.x - x)
+        r = { x: x + 27 * Math.cos(a), z: z + 27 * Math.sin(a), yaw: a }
+      }
+    Object.assign(p, spot, { x: r.x, z: r.z, yaw: r.yaw + (Math.cos(r.yaw - p.yaw) < 0 ? Math.PI : 0) })
     return
   }
   spot.yaw = vertical ? (dir > 0 ? 0 : Math.PI) : (dir * Math.PI) / 2
@@ -272,12 +285,26 @@ export function makeTraffic() {
     cars.push({ path, step, x, z, yaw: Math.atan2(x1 - x0, z0 - z1), speed: 8 + rand() * 6 })
   }
   // Less frequent shuttles along the river, across the bridges and on the western bypass.
-  for(const [l,r,t,b] of [[-861,-568,-562,-306],[568,692,-562,-3],[568,692,3,562],[698,997,-562,-3]]){
-    const path=loop(l,r,t,b)
-    for (let n=0;n<4;n++){
-      const step=n*7
-      const [a,c]=path[(step+27)%28],[b,d]=path[step]
-      cars.push({path,step,x:(a+b)/2,z:(c+d)/2,yaw:Math.atan2(b-a,c-d),speed:12+rand()*5,rural:true})
+  for (const [l, r, t, b] of [
+    [-861, -568, -562, -306],
+    [568, 692, -562, -3],
+    [568, 692, 3, 562],
+    [698, 997, -562, -3],
+  ]) {
+    const path = loop(l, r, t, b)
+    for (let n = 0; n < 4; n++) {
+      const step = n * 7
+      const [a, c] = path[(step + 27) % 28],
+        [b, d] = path[step]
+      cars.push({
+        path,
+        step,
+        x: (a + b) / 2,
+        z: (c + d) / 2,
+        yaw: Math.atan2(b - a, c - d),
+        speed: 12 + rand() * 5,
+        rural: true,
+      })
     }
   }
   cars.forEach((car, id) => {
