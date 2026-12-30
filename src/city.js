@@ -141,10 +141,17 @@ export function buildCity(scene, trees, sky) {
     blending: T.AdditiveBlending,
     depthWrite: false,
   })
-  function streetLight(night, wet) {
-    amber.opacity = night ? 0.59 : 0.19
-    glow.opacity = night ? 0.77 : 0.54
-    road.material.reflectivity = (night ? 0.049 : 0.072) + wet * 0.17
+  const streak=amber.clone()
+  streak.userData.detail=true
+  function streetLight(day, wet,reflections) {
+    const night=1-T.MathUtils.smoothstep(day,.14,.76)
+    streak.opacity=reflections?(.24+.65*night)*wet:0
+    streak.visible=streak.opacity>.015
+    bright.color.setScalar(.76+.24*night)
+
+    amber.opacity = .12+.52*night
+    glow.opacity = .22+.59*night
+    road.material.reflectivity = reflections?.04+.029*day+wet*.17:0
     road.material.color.setScalar(1 - 0.24 * wet)
     road.material.shininess = 28 + 38 * wet
   }
@@ -193,7 +200,20 @@ export function buildCity(scene, trees, sky) {
     }
   }
 
+  const place=add
+  function lightPool(x,z,axis,col){
+    const y=elevation(x,z)+.082
+    const rx=-Math.PI/2+Math.atan((elevation(x,z-2)-elevation(x,z+2))/4)
+    const rz=Math.atan((elevation(x+2,z)-elevation(x-2,z))/4)
+    const stamp=(mat,w,d)=>add(flat,mat,col,x,y,z,axis?d:w,axis?w:d,1,0,rx,0)
+    stamp(amber,11,15)
+    stamp(streak,1.32,14)
+    if(Math.abs(rz)>.02)add(flat,streak,col,x,y+.015,z,6,.52,1,0,-Math.PI/2,rz)
+  }
   function lamp(x, z, axis, side) {
+    const y=elevation(x,z)
+    const add=(shape,m,c,u,h,v,...rest)=>place(shape,m,c,u,h+y,v,...rest)
+    const box=(...args)=>add(block,lit,...args),pole=(...args)=>add(post,lit,...args),detail=(...args)=>add(block,details,...args)
     const dx = axis ? 0 : -side,
       dz = axis ? -side : 0
     pole(iron, x, 4.2, z, 0.17, 8.4, 0.17)
@@ -218,9 +238,8 @@ export function buildCity(scene, trees, sky) {
       axis ? 0 : -side * 0.57,
     )
     detail(0x887558, x, 0.35, z, 0.45, 0.6, 0.45)
-    add(flat, amber, 0xff9f40, lx, 0.038, lz, axis ? 15 : 11, axis ? 11 : 15, 1, 0, -Math.PI / 2)
-    add(flat, glow, 0xffbb60, lx, 0.039, lz, axis ? 8 : 0.58, axis ? 0.58 : 8, 1, 0, -Math.PI / 2)
-    world.add(x, z, 0.26, 0.26)
+    lightPool(lx,lz,axis,0xffac55)
+    world.add(x,z,.26,.26)
   }
   glow.side = T.DoubleSide
   glow.forceSinglePass = true
@@ -687,7 +706,7 @@ export function buildCity(scene, trees, sky) {
         }
       }
     }
-  outskirts({ world, add, box, pole, detail, block, lit, bright, roof, dome, walls, forest, species, lamp })
+  outskirts({ world, add, box, pole, detail, block, lit, bright, roof, dome, walls, forest, species, lamp,lightPool })
   for (const [i, l] of world.alleys.entries())
     if (i % 3 !== 0) {
       const x = l.x + 2.6,

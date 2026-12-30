@@ -151,12 +151,14 @@ export function raceView(scene, events, player, followCam, onShop) {
       alignSlope(bot, { x, z, yaw: Math.atan2(p.dx, -p.dz) })
     }
     rivals.forEach((r, i) => {
-      if (r.finish !== null || Math.hypot(player.x - r.x, player.z - r.z) > 190) return
-      const key = course.police?'patrol'+i:[r.spec.id,r.color,r.kit].join('-')
+      const dist=Math.hypot(player.x-r.x,player.z-r.z)
+      if(r.finish!==null||dist>[100,152,190][events.quality])return
+      const far=dist>53
+      const key = course.police?'patrol'+i:[r.spec.id,r.color,r.kit,far].join('-')
       if (!bots.has(key)) {
         const bot = course.police
             ? patrol()
-            : roadCar(r.spec,r.color,r.kit)
+            : roadCar(r.spec,r.color,r.kit,far)
         bots.set(key, bot)
         scene.add(bot)
       }

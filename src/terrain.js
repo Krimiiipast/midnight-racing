@@ -48,7 +48,7 @@ function surface(x, z, res) {
       c.arc(x + rand() * size, z + rand() * size, rand() * 6, 0, Math.PI * 2)
       c.fill()
     }
-    if (z > 1450) {
+    if (z > 1450||x < -1610) {
       c.fillStyle = '#c891374a'
       for (let j = 0; j < 192; j += 2)
         for (let k = 0; k < 192; k += 6)
@@ -66,6 +66,14 @@ function surface(x, z, res) {
         c.strokeStyle = extra === 0 || (w <= 8 && extra < 1) ? surfaces[surface ?? 'asphalt'][4] : color
         c.lineWidth = w + extra
         c.stroke(line)
+      }
+    }
+    for(const p of nearby){
+      if(p.w<9)continue
+      for(const [ratio,color] of [[.72,'#090f171b'],[.47,'#d0cfc40e']]){
+        c.strokeStyle=color
+        c.lineWidth=p.w*ratio
+        c.stroke(p.line)
       }
     }
     c.strokeStyle = '#e3d4b8'
@@ -99,7 +107,7 @@ function surface(x, z, res) {
   map.wrapS = map.wrapT = T.ClampToEdgeWrapping
   return map
 }
-function tile(x, z, grain, res) {
+function tile(x, z, grain, res,sky) {
   const g = new T.PlaneGeometry(size, size, 48, 48).rotateX(-Math.PI / 2)
   const p = g.attributes.position
   for (let i = 0; i < p.count; i++) {
@@ -111,7 +119,7 @@ function tile(x, z, grain, res) {
   const mat = new T.MeshPhongMaterial({
     map: surface(x, z, res),
     bumpMap: grain,
-    bumpScale: 0.044,
+    bumpScale: 0.044,envMap:sky,combine:T.MixOperation,reflectivity:.03,
     shininess: 14,
     specular: 0x303030,
   })
@@ -120,7 +128,12 @@ function tile(x, z, grain, res) {
       '#include <map_fragment>',
       `#include <map_fragment>
     diffuseColor.rgb *= .78 + texture2D(bumpMap,vMapUv * 13.).rgb * 2.45;`,
-    )
+    ).replace('#include <envmap_fragment>',`
+      vec3 base=outgoingLight;
+      #include <envmap_fragment>
+      float mask=1.-smoothstep(.013,.073,abs(diffuseColor.r-diffuseColor.b));
+      outgoingLight=mix(base,outgoingLight,mask);
+    `)
   }
   const mesh = new T.Mesh(g, mat)
   mesh.receiveShadow = true
@@ -144,9 +157,10 @@ export function terrain(scene, grain, sky) {
   scene.add(water)
   const loaded = new Map()
   let lastX, lastZ, lastRange
-  return (p, range, night, wet) => {
+  return (p, range, night, wet,reflections) => {
     for (const tile of loaded.values()) {
-      tile.material.shininess = 14 + wet * 25
+      tile.material.reflectivity=reflections===0?0:wet*.19+.016
+      tile.material.shininess = 14 + wet * 49
       tile.material.color.setScalar(1 - wet * 0.21)
       tile.material.specular.setScalar(0.032 + wet * 0.17)
     }
@@ -171,7 +185,7 @@ export function terrain(scene, grain, sky) {
           z = (Math.floor(p.z / size) + j) * size
         const key = x * 10000 + z
         if (inCore(x + 96, z + 96) || loaded.has(key) || near(x + 96, z + 96) > range + 45) continue
-        const mesh = tile(x, z, grain, range < 200 ? 384 : range < 300 ? 512 : 768)
+        const mesh = tile(x, z, grain, range < 200 ? 384 : range < 300 ? 512 : 768,sky)
         mesh.userData.range = range
         loaded.set(key, mesh)
         scene.add(mesh)

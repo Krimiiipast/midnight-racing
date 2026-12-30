@@ -29,6 +29,7 @@ export function atmosphere(scene, ambient, sun, forest, streetLight) {
     day = 0,
     quality = 1,
     first = true
+  let glossy=true
   function illuminate() {
     const warm = 1 - Math.abs(2 * day - 1)
     scene.backgroundIntensity = 0.142 + day * (1.3 - cloud * 0.5 - wet * 0.3)
@@ -46,10 +47,11 @@ export function atmosphere(scene, ambient, sun, forest, streetLight) {
       .lerp(sky.setHex(0xffefd7), day)
       .lerp(light.setHex(0xff9958), warm * 0.81)
     forest.color.setHex(0xb8aa98).lerp(sky.setHex(0xffffff), day)
-    streetLight(day < 0.49, wet)
+    streetLight(day,wet,glossy)
   }
   return {
-    configure(q) {
+    configure(q,reflections) {
+      glossy=reflections!==0
       quality = q
     },
     update(camera, dt, time, lighting, weather, drops = 1) {

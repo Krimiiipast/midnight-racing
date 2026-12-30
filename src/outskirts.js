@@ -34,10 +34,11 @@ export function outskirts({
   walls,
   forest,
   species,
-  lamp,
+  lamp,lightPool=()=>{},
 }) {
   const rand = randomSeed(821)
   world.height = elevation
+  const shrub=new T.IcosahedronGeometry(.5,0)
   const pine = new T.ConeGeometry(0.52, 1, 11, 5)
   const vertices = pine.attributes.position
   for (let i = 0; i < vertices.count; i++) {
@@ -220,6 +221,14 @@ export function outskirts({
     }
   })
   const tiles = new T.MeshLambertMaterial({ map: tileMap })
+  const masonry=new T.MeshLambertMaterial({map:paint(256,128,c=>{
+    c.fillStyle='#ffede2'
+    c.fillRect(0,0,256,128)
+    for(let j=0;j<18;j++)for(let i=-1;i<13;i++){
+      c.fillStyle=(j*i)%4?'#dca187':'#bf8263'
+      c.fillRect(i*20+(j%2)*10,j*7,19,6)
+    }
+  })})
   const siding = new T.MeshLambertMaterial({
     map: paint(128, 128, (c) => {
       c.fillStyle = '#eee5d7'
@@ -263,6 +272,8 @@ export function outskirts({
     solid(0xa6a7a5, x, 2.1, z, 13, 4.2, 25)
     box(steel, x - 6.55, 2, z, 0.2, 3.8, 24)
     for (let dz = -10; dz <= 10; dz += 4) detail(white, x - 6.7, 2, z + dz, 0.26, 3.8, 0.18)
+    lightPool(x-10,z,0,0x71ddff)
+    neon(0xffe6af,x-6.7,3.8,z,.12,.19,22)
     const fuel = l.kind === 'fuel'
     label(
       fuel ? 'АЗС   95   92' : z === 7280 ? 'РЫНОК' : 'ПРОДУКТЫ',
@@ -305,6 +316,8 @@ export function outskirts({
     box(steel, x, y + 2.85, z, 3, 0.2, 6)
     box(0x386483, x - 1.4, y + 1.35, z, 0.12, 3, 6)
     detail(white, x, y + 0.55, z, 1, 0.22, 4)
+    neon(0xffefb7,x,y+2.7,z,.51,.1,5.5)
+    lightPool(x,z,0,0xffba70)
     label('А  ·  7', '#165493', x + 1.5, y + 2.6, z, 3, Math.PI / 2)
   }
   for (let z = 7410; z < 7740; z += 26)
@@ -336,6 +349,8 @@ export function outskirts({
     box(steel, x + 1, y + 3.1, z, 2.8, 0.3, 6.6)
     for (const d of [-3, 3]) box(0x92acbc, x + 0.8, y + 1.5, z + d, 1.7, 3, 0.14)
     box(0xc89156, x + 0.69, y + 0.59, z, 0.83, 0.14, 4)
+    neon(0xffefb7,x+1,y+2.9,z,.51,.1,5.5)
+    lightPool(x+1,z,0,0xffba70)
     label('А    101', '#1674ac', x + 2.35, y + 3, z, 3, Math.PI / 2)
   }
   for (let z = 620; z < 4450; z += 32) {
@@ -347,14 +362,37 @@ export function outskirts({
       const r = closest(a, z)
       if (r.dist < r.w / 2 + 1 || Math.abs(z - 2120) < 47) continue
       if (z < 1690 || z > 3730 || Math.abs(z - 2790) < 90) {
-        pole(steel, a, y + 3.9, z, 0.215, 8, 0.215)
-        box(steel, a - s, y + 7.82, z, 2, 0.14, 0.23)
-        neon(0xffce84, a - 1.95 * s, y + 7.7, z, 0.97, 0.16, 0.47)
-        world.add(a, z, 0.21, 0.21)
+        lamp(a,z,0,s)
       } else {
         detail(white, a, y + 0.34, z, 0.19, 1.06, 0.14)
         neon(s > 0 ? 0xff5420 : 0xffdd9b, a, y + 0.77, z, 0.2, 0.17, 0.16)
       }
+    }
+  }
+  // Space lights by distance along occupied roads. Dark gaps remain in the forest.
+  const poles=[]
+  function lantern(x,z){
+    const hit=closest(x,z)
+    if(hit.dist<hit.w*.5+1||poles.some(([u,v])=>(x-u)**2+(z-v)**2<26**2))return
+    if(world.near(x,z).some(b=>Math.abs(x-b.x)<b.w+1&&Math.abs(z-b.z)<b.d+1))return
+    const axis=Number(Math.abs(hit.x-x)<Math.abs(hit.z-z))
+    lamp(x,z,axis,Math.sign(axis?z-hit.z:x-hit.x)||1)
+    poles.push([x,z])
+  }
+  for(const l of lots){
+    for(const k of [-1,1])lantern(l.x+k*17,l.z+24)
+  }
+  for(const [x,z] of circles)for(let k=0;k<6;k++)
+    lantern(x+36*Math.sin(k*Math.PI/3),z+36*Math.cos(k*Math.PI/3))
+  for(const {a,b,c,d,w,length} of segments){
+    if(w<7)continue
+    for(let i=8;i<length;i+=34){
+      const x=a+(b-a)*i/length,z=c+(d-c)*i/length
+      if(inCore(x,z)||Math.abs(x-river(z))<100||z>6910&&x>4080)continue
+      const village=lots.some(l=>(x-l.x)**2+(z-l.z)**2<185**2)
+      const crossing=i===8&&length>115&&segments.some(s=>s.b===a&&s.d===c)
+      if(!village&&!crossing)continue
+      lantern(x+(d-c)*(w/2+1.9)/length,z-(b-a)*(w/2+1.9)/length)
     }
   }
   const base = elevation(1370, 3035)
@@ -427,9 +465,10 @@ export function outskirts({
         rand() < (village ? 0.82 : boulevard ? 0.43 : x < -595 && x>-1700 && z > -750 ? 0.7 : z > 1450 ? 0.09 : 0.14)
       ) {
         const color = [0xeedcb6, 0xa7bab5, 0xc08668, 0x957457][Math.floor(rand() * 4)]
-        add(block, siding, color, x, y + 0.55, z, 12, 6, 9)
+        const trim=(Math.floor(x+z)%4===0)?masonry:siding
+        add(block, trim, color, x, y + 0.55, z, 12, 6, 9)
         world.add(x, z, 12, 9, true)
-        add(gable, siding, color, x, y + 4.41, z, 12, 3.53, 10.48)
+        add(gable, trim, color, x, y + 4.41, z, 12, 3.53, 10.48)
         const roofColor = [0xb35144, 0x597876, 0x725947, 0x55647b][Math.floor(rand() * 4)]
         if (village && clear > 19) {
           for (let k = 0; k < 4; k++)
@@ -450,11 +489,13 @@ export function outskirts({
           for (const dx of [-4, 0, 4]) {
             detail(white, x + dx, y + 2, z + s * 4.54, 2.1, 2.1, 0.18)
             detail(0x283544, x + dx, y + 2, z + s * 4.64, 1.7, 1.74, 0.15)
-            if (dx === 0 && s > 0) add(block, bright, 0xffcb83, x, y + 2, z + 4.73, 1.51, 1.62, 0.06)
+            if(Math.sin(x+z+dx*s)>.025 || dx===0&&s>0) add(block,bright, dx===0?0xffcb83:0xffe1b5,x+dx,y+2,z+s*4.73, 1.51, 1.62, 0.06)
             detail(white, x + dx, y + 2, z + s * 4.77, 1.7, 0.095, 0.15)
             detail(white, x + dx, y + 2, z + s * 4.75, 0.1, 1.8, 0.12)
           }
         }
+        detail(steel,x,y+6.21,z,13.4,.28,.42)
+        for(const k of [-1,1])detail(white,x,y+3.46,z+k*4.96,13.2,.19,.22)
         box(brick, x + 3, y + 5.9, z, 1.1, 3, 1)
         for (const s of [-1, 1]) {
           detail(0x754e40, x + 6 * s, y + 1.47, z, 0.22, 3.3, 1.79)
@@ -484,6 +525,12 @@ export function outskirts({
       if (clear < 25) {
         for (let n = 0; n < 3; n++)
           add(species[n], forest, 0x98a44e, x + n - 1, y + 0.69, z + 1, 2.4, 1.67, 1, n * 1.14)
+      }
+      if(clear<19&&clear>7){
+        for(let i=0;i<3;i++){
+          const u=x+Math.sin(z+i*2)*2.3,v=z+Math.cos(x+i)*2.3
+          add(shrub,lit,[0x948134,0x86622a,0x596331][i],u,elevation(u,v)+.42,v,2.4,1.3,1.75)
+        }
       }
       if (rand() < 0.09) {
         pole(0x5a3727, x, y + 1, z, 0.5, 4, 0.5)

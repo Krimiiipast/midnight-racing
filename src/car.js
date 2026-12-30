@@ -722,7 +722,8 @@ export function buildCar(spec,forTraffic=false) {
       18,
       dt,
     )
-    halo.opacity = p.brake ? 1 : 0.54
+    halo.opacity = (p.brake ? 1 : 0.54)*(.46+.54*(p.wet??0))
+    for(const beam of beams)beam.material.opacity=.31+.23*(p.wet??0)
     lamps.color.setHex(p.brake ? 0xff6542 : 0xff1d0b)
   }
   return { root, update, customize }
@@ -741,7 +742,7 @@ function bake(nodes,paintwork,far){
    const mat=m.material
    const emissive=mat.isMeshBasicMaterial&&!mat.map
    if(far&&!emissive&&!m.userData.shell){
-     if(mat!==paintwork&&m.geometry.type!=='CylinderGeometry')continue
+     if(mat!==paintwork&&mat!==glass&&m.geometry.type!=='CylinderGeometry')continue
      if(m.position.y<.15||m.geometry.type==='TorusGeometry')continue
    }
    m.updateMatrix()
@@ -788,13 +789,23 @@ export function roadCar(spec,color,kit=0,far=false){
   const raw=buildCar(spec,true)
   const nodes=raw.body.children.filter(n=>n.isMesh)
   for(const a of raw.extras)if(a.n===(['wing','front','rear','skirts'].includes(a.key)?kit:0))nodes.push(...a.group.children)
-  shells.set(key,{scale:raw.root.scale.clone(),batches:bake(nodes,raw.paintwork,far)})
+  const batches=bake(nodes,raw.paintwork,far)
+  if(far){
+    // Bake static wheels into the common trim batch beyond steering range.
+    const trim=[batches[1]]
+    for(const x of [-.921,.921])for(const z of [-1.47,1.48]){
+      trim.push(wheelBatch(kit,true)[1].clone().scale(1,1,4.6/spec.length).translate(x,.367,z))
+    }
+    batches[1]=mergeGeometries(trim.filter(Boolean))
+  }
+  shells.set(key,{scale:raw.root.scale.clone(),batches})
  }
  if(!finishes.has(color))finishes.set(color,metal(color,.53,.27))
  const root=new T.Group(),data=shells.get(key)
  root.scale.copy(data.scale)
  attach(root,data.batches,finishes.get(color))
  for(const x of [-.921,.921])for(const z of [-1.47,1.48]){
+   if(far)continue
    const hub=new T.Group()
    hub.name=z<0?'frontHub':'rearHub'
    hub.position.set(x,.367,z)
@@ -893,7 +904,7 @@ export function trafficPool(scene) {
         model:
           typeof key === 'string'
             ? coach(key.split('/')[0], key.endsWith('/1'))
-            : roadCar(fleet[[1,2,4,0,5,1,7,9,2,10,6,3][key%12]],color,key%5===0?1:0,key>=palette.length),
+            : roadCar(fleet[[1,2,4,0,5,1,7,9,2,10,6,3][key%12]],color,(key%palette.length)%5===0?1:0,key>=palette.length),
       })
     }
     const group = cache.get(key)

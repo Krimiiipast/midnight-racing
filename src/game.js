@@ -11,7 +11,7 @@ import { atlas } from './atlas.js'
 import { career, buildFor, save, tuned, level, money, repairCost } from './profile.js'
 import { raceView } from './event-view.js'
 import { maple } from './textures.js'
-import { puddles } from './puddles.js'
+import { puddles,lightTrails } from './puddles.js'
 import { buildCity } from './city.js'
 import { chase } from './camera.js'
 
@@ -96,6 +96,7 @@ export async function createGame(onShop) {
   const stream = terrain(scene, groundMap, sky)
   const water = puddles(groundMap)
   scene.add(water)
+  const reflectLights=lightTrails(scene)
   const player = spawn(),
     followCam = chase(),
     allTraffic = makeTraffic().concat(municipal())
@@ -146,12 +147,15 @@ export async function createGame(onShop) {
     config = settings
     mirror(config.mirror)
     displayTraffic(allTraffic, player, 0, 0)
-    currentGrid=undefined; freeTraffic = allTraffic.filter((t) => t.type || t.id % 10 < [4, 8, 10][config.density ?? 1])
+    if(!events.active)currentGrid=undefined
+    freeTraffic = allTraffic.filter((t) => t.type || t.id % 10 < [4, 8, 10][config.density ?? 1])
     events.difficulty = difficulty
     events.quality = q
     lighting = light
     weather = sky
-    skyEffects.configure(q, lighting, weather)
+    skyEffects.configure(q,config.reflection)
+    const high=config.reflection===2
+    water.getRenderTarget().setSize(high?720:448,high?405:252)
     quality = q
     range = [160, [160, 235, 335][q], 350][config.distance ?? 1]
     for (const m of chunks)
@@ -194,7 +198,7 @@ export async function createGame(onShop) {
     const { x, z } = player
     sun.target.position.set(Math.round(x), elevation(x, z), Math.round(z))
     sun.position.copy(sun.target.position).add(new T.Vector3(-42, 65, -40))
-    stream(player, range, ambient.intensity < 1.24, player.wet)
+    stream(player, range, ambient.intensity < 1.24, player.wet,config.reflection)
     if (range === lastRange && lastEye.distanceToSquared(camera.position) < 36) return
     lastRange = range
     lastEye.copy(camera.position)
@@ -292,6 +296,7 @@ export async function createGame(onShop) {
     signals(trafficTime)
     displayTraffic(traffic, player, events.active ? [74,135,202][config.raceDensity??1] : [126, 174, 220][quality], trafficStep * step,dt)
     displayTraffic(world.parked, player, quality === 0 ? 78 : 122, 0)
+    reflectLights(player,field,quality,config.reflection)
     car.update(player, dt)
     const onRoad =
       roadsX.some((n) => Math.abs(n - player.x) < width(n) / 2) ||
@@ -306,13 +311,13 @@ export async function createGame(onShop) {
     water.visible =
       (config.reflection === 2 || (config.reflection !== 0 && quality === 2)) &&
       player.wet > 0.12 &&
-      Math.max(Math.abs(player.x), Math.abs(player.z)) < 686
+      Math.max(Math.abs(player.x), Math.abs(player.z)) < 600
     follow(dt)
 
     leaves(player, time)
     dust(player, time, car.root.position.y)
     shadowAge += dt
-    if (renderer.shadowMap.enabled && (shadowAge >= 0.04 || player.kmh > 45 || player.impact > 0)) {
+    if (renderer.shadowMap.enabled && (shadowAge >= (player.kmh>45?.025:.063) || player.impact > 0)) {
       renderer.shadowMap.needsUpdate = true
       shadowAge = 0
     }
