@@ -218,9 +218,9 @@ $('#models').onchange = async (e) => {
   }
 }
 $('#about').onclick = () => {
-  const body = panel('Midnight Racing 0.6')
+  const body = panel('Midnight Racing 0.7')
   body.innerHTML =
-    '<p>CARBON Evolution · Смоленск и южные трассы</p><p>Выбери профиль и автомобиль. На карте M отметь событие, доедь до флага и нажми E. Победы открывают новые машины и детали для мастерских.</p><p>Карьера хранится в этом браузере. Экспорт JSON доступен в сохранениях.</p><button>Авторы и модели</button>'
+    '<p>CARBON · Custom &amp; World · Смоленск и южные трассы</p><p>Выбери профиль и автомобиль. На карте M отметь событие, доедь до флага и нажми E. Победы открывают новые машины и детали для мастерских.</p><p>Карьера хранится в этом браузере. Экспорт JSON доступен в сохранениях.</p><button>Авторы и модели</button>'
   body.querySelector('button').onclick = () => $('#authors').click()
 }
 document.addEventListener('click', (e) => {

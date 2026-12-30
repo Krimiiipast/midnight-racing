@@ -19,11 +19,22 @@ export async function importedCar(spec) {
     if (!o.isMesh) return
     o.castShadow = true
     o.receiveShadow = true
-    const m = o.material
-    const key = m.name.split('_')[0]
+    const key = o.material.name.split('_')[0]
+    if(key==='paint'){
+      const paint=new T.MeshPhysicalMaterial()
+      T.MeshStandardMaterial.prototype.copy.call(paint,o.material)
+      paint.defines={STANDARD:'',PHYSICAL:''}
+      paint.clearcoat=.88
+      paint.clearcoatRoughness=.14
+      o.material=paint
+    }
+    const m=o.material
+    for(const map of [m.map,m.normalMap])if(map)map.anisotropy=4
+    if(key==='lens'||key==='glass'){m.depthWrite=false;m.transparent=true;m.side=T.FrontSide}
+
     if (!materials.has(key)) materials.set(key, new Set())
     materials.get(key).add(m)
-    if (key === 'glass') m.depthWrite = false
+
     if (key === 'paint') {
       m.envMapIntensity = 1.38
       const pos = o.geometry.attributes.position
