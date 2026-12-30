@@ -605,15 +605,16 @@ export function buildCar(spec,forTraffic=false) {
   }
   const panel = body.children.find((m) => m.material === paintwork).geometry.attributes.position
   const original = panel.array.slice()
-  const scratches = new T.Group()
+  const scratches = new T.Group(),scuffs=new T.Group(),noseChips=new T.Group()
   for (const side of [-1, 1])
     for (let i = 0; i < 6; i++) {
       const y = 0.42 + i * 0.028
       rod(scratches, rim, [side * 0.991, y, 0.73], [side * 0.968, y + 0.067, 0.11 + i * 0.057], 0.013)
-      rod(scratches, rim, [side * 0.37, y, 2.329], [side * 0.83, y - 0.045, 2.302], 0.009)
+      rod(noseChips,rim,[side*.42,y,-2.337],[side*.79,y+.03,-2.318],.011)
+      rod(scuffs, rim, [side * 0.37, y, 2.329], [side * 0.83, y - 0.045, 2.302], 0.009)
     }
   weld(scratches)
-  body.add(scratches)
+  weld(scuffs);weld(noseChips);body.add(scratches,scuffs,noseChips)
   const cracks = new T.Group()
   body.add(cracks)
   const shard = new T.LineBasicMaterial({ color: 0xddfaff, transparent: true, opacity: 0.73 })
@@ -654,8 +655,9 @@ export function buildCar(spec,forTraffic=false) {
   let time = 0,
     previous = -1
   function damage(p) {
-    if (previous === p.damage) return
-    previous = p.damage
+    const stamp=p.front+3*p.rear+7*p.sideDamage+11*p.damage
+    if(previous===stamp)return
+    previous=stamp
     for (let i = 0; i < original.length; i += 3) {
       const x = original[i],
         y = original[i + 1],
@@ -676,10 +678,12 @@ export function buildCar(spec,forTraffic=false) {
         group.rotation.z = p[key] * 0.13
         group.position.y = -p[key] * 0.087
       }
-    scratches.visible = p.damage > 0.1
+    scratches.visible = p.sideDamage > 0.06
+    scuffs.visible=p.rear>.065
+    noseChips.visible=p.front>.065
     smoke.visible = p.damage >= 0.72
-    headlights.color.setHex(p.front > 0.38 ? 0x343338 : 0xfff3d9)
-    for (const beam of beams) beam.visible = p.front <= 0.38
+    headlights.color.setHex(p.front > 0.54 ? 0x343338 : 0xfff3d9)
+    beams.forEach((beam,i)=>beam.visible=p.front<(i?.55:.24))
   }
   function update(p, dt) {
     time += dt
@@ -703,16 +707,13 @@ export function buildCar(spec,forTraffic=false) {
         s.material.opacity = 0.85 * (1 - age)
       })
     for (const wheel of wheels) {
+      wheel.userData.rest??=wheel.position.y
+      wheel.position.y=wheel.userData.rest+(p.bounce??0)*Math.sign(wheel.position.z)*.46-Math.min(.06,p.lift??0)
       wheel.children[0].rotation.x -= (p.v * dt) / 0.365
       if (wheel.position.z < 0) wheel.rotation.y = -p.steer * 0.4
     }
-    body.rotation.z = T.MathUtils.damp(
-      body.rotation.z,
-      (p.steer * Math.min(0.053, Math.abs(p.v) * 0.0027)) / (1 + (p.spec.suspension ?? 0) * 0.24),
-      7,
-      dt,
-    )
-    body.rotation.x = T.MathUtils.damp(body.rotation.x, p.accel * 0.003, 9, dt)
+    body.rotation.z=p.roll??0
+    body.rotation.x=p.pitch??0
     body.position.y = T.MathUtils.damp(
       body.position.y,
       (p.bounce ?? 0) -

@@ -41,3 +41,21 @@ test('fixed starting positions with clear lanes, preserved on retry even after s
  assert.ok(dense.every(t=>Math.hypot(t.x-course.x,t.z-course.z)>55))
  assert.equal(raceTraffic(traffic,courses.find(c=>c.id==='autodrome'),before).length,0)
 })
+test('a hard side impact rolls the car, settles and permits recovery without repairs',()=>{
+ const p={...spawn(),side:53}
+ const wall=new Obstacles()
+ wall.add(5,92,.2,50)
+ let peak=0
+ for(let i=0;i<240;i++){
+  drive(p,{up:false,down:false,left:false,right:false},1/120,wall)
+  peak=Math.max(peak,p.lift)
+  assert.ok(p.x<4)
+ }
+ assert.ok(peak>.25&&peak<1)
+ assert.equal(p.upsideDown,true)
+ assert.equal(p.lift,0)
+ resetToRoad(p,[])
+ assert.equal(p.flip,0)
+ assert.equal(p.upsideDown,false)
+ assert.ok(p.sideDamage>0)
+})

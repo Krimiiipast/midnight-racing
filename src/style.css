@@ -1522,3 +1522,5 @@ strong {
 #startingGrid span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #startingGrid .mine{background:#d2ff28;color:#0c1320;font-weight:800}
 @media(max-width:950px){#startingGrid span:last-child{display:none}#startingGrid div{grid-template-columns:2em 6em 8em 5em}}
+#inverted{position:absolute;top:31%;left:50%;transform:translateX(-50%);background:#d2ff28;padding:12px 22px;color:#0c1320;font-weight:bold}
+#hud:has(#startingGrid:not([hidden])) #map{visibility:hidden}

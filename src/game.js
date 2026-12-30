@@ -296,10 +296,13 @@ export async function createGame(onShop) {
     const onRoad =
       roadsX.some((n) => Math.abs(n - player.x) < width(n) / 2) ||
       roadsZ.some((n) => Math.abs(n - player.z) < width(n) / 2)
-    const previous = car.root.position.y
+    const previous = player.curb??0
     alignSlope(car.root, player)
     if (inCore(player.x, player.z))
-      car.root.position.y = damp(Math.min(0.13, previous), onRoad ? 0 : 0.126, 20, dt)
+      car.root.position.y = player.curb=damp(previous, onRoad ? 0 : 0.126, 20, dt)
+    car.root.rotation.z+=player.flip
+    car.root.position.y+=player.lift+Math.abs(Math.sin(player.flip))*.88+player.spec.height*Math.max(0,-Math.cos(player.flip))
+    $('#inverted').hidden=!player.upsideDown
     water.visible =
       (config.reflection === 2 || (config.reflection !== 0 && quality === 2)) &&
       player.wet > 0.12 &&
@@ -404,7 +407,7 @@ export async function createGame(onShop) {
     repair: quickRepair,
     reset() {
       if (events.phase === 'countdown' || events.phase === 'results') return
-      resetToRoad(player, events.active ? events.rivals.filter((r) => r.finish === null) : traffic)
+      resetToRoad(player, events.active ? [...events.rivals.filter(r=>r.finish===null),...traffic] : traffic)
       followCam.reset(player.yaw)
     },
     swap(spec) {
