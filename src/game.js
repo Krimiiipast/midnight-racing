@@ -1,3 +1,4 @@
+import {raceTraffic} from './competition.js'
 import { municipal } from './transit.js'
 import { rearView } from './mirror.js'
 import { atmosphere, spray } from './weather.js'
@@ -98,7 +99,7 @@ export async function createGame(onShop) {
   const player = spawn(),
     followCam = chase(),
     allTraffic = makeTraffic().concat(municipal())
-  let traffic = allTraffic
+  let traffic=allTraffic, currentGrid, freeTraffic=allTraffic
   const displayTraffic = trafficPool(scene)
   let trafficTime = 0,
     trafficStep = 0,
@@ -145,7 +146,7 @@ export async function createGame(onShop) {
     config = settings
     mirror(config.mirror)
     displayTraffic(allTraffic, player, 0, 0)
-    traffic = allTraffic.filter((t) => t.type || t.id % 10 < [4, 8, 10][config.density ?? 1])
+    currentGrid=undefined; freeTraffic = allTraffic.filter((t) => t.type || t.id % 10 < [4, 8, 10][config.density ?? 1])
     events.difficulty = difficulty
     events.quality = q
     lighting = light
@@ -226,6 +227,13 @@ export async function createGame(onShop) {
 
   function tick(dt, input) {
     const raceConditions = events.active ? events.course : null
+    const grid=events.active?events.rivals:null
+    if(currentGrid!==grid){
+      currentGrid=grid
+      displayTraffic(allTraffic,player,0,0)
+      traffic=grid?raceTraffic(allTraffic,events.course,grid):freeTraffic
+    }
+    const field=grid?[...grid.filter(r=>r.finish===null),...traffic]:traffic
     player.wet = skyEffects.update(
       camera,
       dt,
@@ -245,9 +253,9 @@ export async function createGame(onShop) {
     const step = 1 / 120
     let impact = 0
     while (elapsed >= step) {
-      if (!events.active && ++trafficStep === 4) {
+      if ((!events.active||events.phase==="running") && ++trafficStep === 4) {
         trafficTime += step * 4
-        moveTraffic(traffic, player, step * 4, trafficTime, ++trafficFrame)
+        moveTraffic(traffic, player, step * 4, trafficTime, ++trafficFrame,grid)
         trafficStep = 0
       }
       if (!events.active || events.phase === 'running')
@@ -256,7 +264,7 @@ export async function createGame(onShop) {
           input,
           step,
           world,
-          events.active ? events.rivals.filter((r) => r.finish === null) : traffic,
+          field,
         )
       else player.impact = 0
       if (!events.active || events.phase === 'running') {
@@ -275,14 +283,14 @@ export async function createGame(onShop) {
         if (player.impact > 2.5) career.panels[id] = [player.front, player.rear, player.sideDamage]
         if (player.impact > 2.5) save()
       }
-      events.advance(player, step)
+      events.advance(player,step,traffic)
       impact = Math.max(impact, player.impact)
       elapsed -= step
     }
     if (events.phase === 'results') player.boost = false
     race.update(dt)
     signals(trafficTime)
-    displayTraffic(traffic, player, events.active ? 0 : [126, 174, 220][quality], trafficStep * step,dt)
+    displayTraffic(traffic, player, events.active ? [74,135,202][config.raceDensity??1] : [126, 174, 220][quality], trafficStep * step,dt)
     displayTraffic(world.parked, player, quality === 0 ? 78 : 122, 0)
     car.update(player, dt)
     const onRoad =
@@ -350,7 +358,7 @@ export async function createGame(onShop) {
           Math.hypot(player.x - x, player.z - z) < 202,
       )
       area.textContent = avenue ? avenue[0] : districtName
-      chart.small(events.active ? [] : traffic)
+      chart.small(traffic)
       hudTime = 0.045
     }
     return {
@@ -360,7 +368,7 @@ export async function createGame(onShop) {
       police: events.phase === 'running' && events.course.police,
       rain: player.wet,
       rural: !inCore(player.x, player.z),
-      traffic: events.active ? events.rivals : traffic,
+      traffic: field,
     }
   }
   return {

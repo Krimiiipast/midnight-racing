@@ -455,6 +455,8 @@ export const courses = [
     'rival',
     { duel: 'Adler M', weather: 'drizzle' },
   ),
+  itinerary('banks','Огни набережной','Спринт',[[-437,-415],[124,-415],[124,-303],[-275,-303],[-275,0],[412,0]],'first',{minimum:535,weather:'drizzle'}),
+  itinerary('carbon','Кубок CARBON','Спринт',[[565,267],[565,-415],[0,-415],[0,565],[290,565],[290,267],[565,267]],'series',{minimum:630,lighting:'night'}),
   route('autodrome', 'Южный автодром', 'Два круга', [...circuitSouth, ...circuitSouth.slice(1)], 'series'),
 ]
 const surprise = [
@@ -492,26 +494,9 @@ export function clock(seconds) {
 }
 import { services, circuitSouth, secrets, badges, barn } from './roads.js'
 import { award, earned, profile, parts, pay, money } from './profile.js'
-import { fleet } from './fleet.js'
+import {match,gridSlot,eligibility} from './competition.js'
+import { fleet, thrust } from './fleet.js'
 
-function rival(p, lane, pace, accel, i, course) {
-  return {
-    x: p.x - p.dz * lane - p.dx * Math.floor(i / 2) * 7,
-    z: p.z + p.dx * lane - p.dz * Math.floor(i / 2) * 7,
-    yaw: Math.atan2(p.dx, -p.dz),
-    lane,
-    home: lane,
-    pace,
-    accel,
-    v: 0,
-    at: -Math.floor(i / 2) * 7,
-    style: i % 4,
-    seed: i * 0.956,
-    name: course.duel ? course.name : driverNames[i],
-    segment: 0,
-    finish: null,
-  }
-}
 // Blend incoming and outgoing tangents across a 16 m quadratic bend.
 function pose(r, points) {
   const i = r.segment,
@@ -542,20 +527,20 @@ function pilot(r, course, time, dt, others) {
   if (r.finish !== null) return
   const p = course.points[r.segment],
     next = course.points[r.segment + 1]
-  let limit = r.pace
+  let limit = r.pace*(1-.12*r.damage)
   for (let i = r.segment; i < course.points.length - 2; i++) {
     const a = course.points[i],
       b = course.points[i + 1],
       remaining = b.at - r.at
-    if (remaining > 130) break
+    if (remaining > 240) break
     const bend = Math.max(0, 1 - a.dx * b.dx - a.dz * b.dz)
     if (bend > 0.003) {
-      const target = [8.5, 11, 9.5, 11.5][r.style] / Math.pow(bend, 0.25)
-      limit = Math.min(limit, Math.sqrt(target ** 2 + 16 * Math.max(0, remaining - 6)))
+      const target = [8.5, 11, 9.5, 11.5][r.style] * r.skill*Math.sqrt(r.spec.grip/8) / Math.pow(bend, 0.25)
+      limit = Math.min(limit, Math.sqrt(target ** 2 + 1.75*r.spec.braking * Math.max(0, remaining - 6)))
     }
   }
   const mistake = Math.max(0, Math.sin(time * 0.57 + r.seed) - 0.91) / 0.09
-  if (r.style === 2) limit *= 1 - 0.37 * mistake
+  limit *= 1 - (1-r.skill)*(r.style===2?1.6:.85)*mistake
   r.passTime = (r.passTime ?? 0) - dt
   let lane = r.passTime > 0 ? r.pass : r.home,
     gap = Infinity
@@ -597,9 +582,9 @@ function pilot(r, course, time, dt, others) {
     }
   } else r.blocked = 0
   const change = [3, 4.6, 4.1, 3.8][r.style] * dt
-  if (r.style === 2 && gap === Infinity) lane -= Math.sign(lane) * mistake * 1.1
+  if(gap===Infinity)lane -= Math.sign(lane)*mistake*(1-r.skill)*4
   r.lane = clamp(lane, r.lane - change, r.lane + change)
-  r.v = clamp(limit, r.v - 14 * dt, r.v + dt * r.accel)
+  r.v = clamp(limit, r.v - r.spec.braking*1.1 * dt, r.v + dt * Math.max(0,thrust(r.spec,r.v))*r.skill*(1-.18*r.damage))
   r.at = Math.min(course.total, r.at + r.v * dt)
   pose(r, course.points)
   if (r.at >= next.at) {
@@ -644,59 +629,32 @@ export class Events {
   }
   retry(player){
     if(!['countdown','running'].includes(this.phase))return false
-    const {x,z}=this.course
-    this.phase='offer'
-    Object.assign(player,{x,z})
-    return this.start(player)
+    return this.launch(player)
   }
   start(player) {
-    if (this.phase !== 'offer' || !near(player, this.course) || !earned(this.profile, this.course.unlock))
-      return false
-    const p = this.course.points[0]
-    const { damage, dirt, front, rear, sideDamage, nitro, tank, recharge } = player
-    Object.assign(player, spawn(player.spec), {
-      x: p.x,
-      z: p.z,
-      yaw: Math.atan2(p.dx, -p.dz),
-      damage,
-      dirt,
-      front,
-      rear,
-      sideDamage,
-      nitro,
-      tank,
-      recharge,
+    const c=this.course
+    if(this.phase!=='offer'||!near(player,c)||eligibility(this.profile,c,player.spec))return false
+    this.startDifficulty=this.difficulty
+    const n=entrants(c,this.quality)
+    this.playerSlot=c.police?0:c.duel?1:Math.min(n,Math.floor(n/2)+(c.kind==='Кольцо'?1:0))
+    this.grid=Object.freeze(match(player.spec,c,n,this.difficulty,this.random).map((driver,i)=>Object.freeze({
+      ...driver,slot:i>=this.playerSlot?i+1:i,name:c.duel?c.name:c.police?'Экипаж '+(i+1):driverNames[i]
+    })))
+    return this.launch(player)
+  }
+  launch(player){
+    const c=this.course,n=this.grid.length+1
+    const {damage,dirt,front,rear,sideDamage,nitro,tank,recharge}=player
+    const {x,z,yaw}=gridSlot(c,n,this.playerSlot)
+    Object.assign(player,spawn(player.spec),{x,z,yaw,damage,dirt,front,rear,sideDamage,nitro,tank,recharge})
+    this.rivals=this.grid.map(d=>{
+      const pos=gridSlot(c,n,d.slot)
+      return {...d,...pos,home:pos.lane,segment:0,finish:null,v:0,damage:0,length:d.spec.length}
     })
-    this.next = 1
-    this.startDifficulty = this.difficulty
-    const scale = [0.78, 1, 1.3][this.difficulty]
-    const n = entrants(this.course, this.quality)
-    this.rivals = Array.from({ length: n }, (_, i) => {
-      const pace = [30, 34, 37, 35][i % 4] + this.random() * 1.8
-      const car = rival(
-        p,
-        i % 2 ? 3.15 : -3.15,
-        pace * scale,
-        [4.4, 5.25, 4.9, 5][i % 4] * scale,
-        i,
-        this.course,
-      )
-      if (this.course.police) {
-        car.name = 'Экипаж ' + (i + 1)
-        car.at -= 10
-        car.x -= p.dx * 10
-        car.z -= p.dz * 10
-      }
-      if (this.course.duel) {
-        const spec = fleet.find((c) => c.name === this.course.duel)
-        car.pace = (spec.top / 5.9) * scale
-        car.accel = spec.launch * 0.79 * scale
-      }
-      return car
-    })
-    this.score = 0
-    this.time = -3
-    this.phase = 'countdown'
+    this.next=1
+    this.score=0
+    this.time=-3
+    this.phase='countdown'
     return true
   }
   position(player) {
@@ -777,14 +735,14 @@ export class Events {
     this.course = this.available.find((c) => c !== this.ignored && near(player, c))
     this.phase = this.shop ? 'shop' : this.course ? 'offer' : 'free'
   }
-  advance(player, dt) {
+  advance(player, dt, traffic=[]) {
     if (this.phase === 'results') return
     if (!this.active) return this.explore(player, dt)
     this.time += dt
     if (this.time < 0) return
     this.phase = 'running'
     const c = this.course
-    const others = [player, ...this.rivals]
+    const others = [player, ...this.rivals,...traffic]
     for (const r of this.rivals) pilot(r, c, this.time, dt, others)
     if (c.id === 'slide' && Math.abs(player.v) > 6 && Math.abs(player.side) > 2)
       this.score += Math.abs(player.side) * dt * 10

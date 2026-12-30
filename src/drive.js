@@ -427,7 +427,7 @@ function allowedSpeed(car, dx, dz, time) {
   return limit
 }
 
-export function moveTraffic(cars, player, stepTime, time = 0, frame = 0) {
+export function moveTraffic(cars, player, stepTime, time = 0, frame = 0,rivals=null) {
   // Spatial buckets prevent quadratic work as traffic density grows.
   const cells = new Map()
   for (const car of cars) {
@@ -472,6 +472,7 @@ export function moveTraffic(cars, player, stepTime, time = 0, frame = 0) {
       limit = Math.min(limit, Math.sqrt(Math.max(0, gap * 10)))
     }
     yieldTo(player)
+    if(rivals)for(const r of rivals)if(r.finish===null)yieldTo(r)
     for (let i = -1; i <= 1; i++)
       for (let j = -1; j <= 1; j++) {
         const group = cells.get(car.cell + i * 512 + j)

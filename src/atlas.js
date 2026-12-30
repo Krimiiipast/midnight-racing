@@ -1,3 +1,4 @@
+import {eligibility} from './competition.js'
 import { stops } from './transit.js'
 import { directions, zoneAt, zones, streets, distance, inMap } from './navigation.js'
 import { roads, places, services, river, circles, lots, border } from './roads.js'
@@ -119,7 +120,7 @@ export function atlas(world, p, events) {
   function areaText() {
     const area = zone ?? zoneAt(p)
     const all = events.available.filter((e) => zoneAt(e) === area)
-    const open = all.filter((e) => earned(profile, e.unlock))
+    const open = all.filter((e) => !eligibility(profile,e,p.spec))
     const finished = all.filter((e) => profile.done.includes(e.id)).length
     const tasks = all.length + 1,
       done = finished + Number(profile.visited.includes(area))
@@ -160,7 +161,7 @@ export function atlas(world, p, events) {
         icon: l.kind === 'fuel' ? 'А' : l.kind === 'wash' ? 'М' : 'С',
       })),
       ...events.available.map((c) => {
-        const locked = !earned(profile, c.unlock)
+        const locked = eligibility(profile,c,p.spec)
         const done = profile.done.includes(c.id)
         return {
           ...c,
@@ -170,7 +171,7 @@ export function atlas(world, p, events) {
             c.name +
             ' · ' +
             c.kind +
-            (locked ? ' · ' + condition(profile, c.unlock) : done ? ' · Пройдено' : ''),
+            (locked ? ' · ' + locked : done ? ' · Пройдено' : ''),
         }
       }),
     ]

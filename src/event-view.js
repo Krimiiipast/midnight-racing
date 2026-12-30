@@ -1,3 +1,5 @@
+import {badge} from './performance.js'
+import {eligibility} from './competition.js'
 import { earned, condition, prize, money, profile, buildFor } from './profile.js'
 import { alignSlope, elevation, services, badges, barn } from './roads.js'
 import * as T from 'three'
@@ -43,10 +45,7 @@ export function raceView(scene, events, player, followCam, onShop) {
     return car.root
   }
   let hiddenCar
-  const colors = [
-    0xf89120, 0x5a4be0, 0x017a7f, 0xf1edc4, 0xa93451, 0x60236a, 0x0dc76a, 0xd2291a, 0x4c6a9c, 0x9e8352,
-    0x222326,
-  ]
+  let lastGrid
   const rings = new Map()
   function marker(spot, color) {
     if (!rings.has(spot)) {
@@ -90,7 +89,7 @@ export function raceView(scene, events, player, followCam, onShop) {
     if (!events.active) {
       for (const s of services) marker(s, 0x52edce)
       for (const s of events.available)
-        marker(s, !earned(events.profile, s.unlock) ? 0x858796 : s.race ? 0xff9635 : 0xca94ff)
+        marker(s, eligibility(events.profile,s,player.spec) ? 0x858796 : s.race ? 0xff9635 : 0xca94ff)
     }
     $('#offer').hidden = !offer && phase !== 'shop'
     $('#notice').hidden = events.noticeTime <= 0 || events.active
@@ -100,6 +99,24 @@ export function raceView(scene, events, player, followCam, onShop) {
       $('#join').textContent = 'E　·　' + events.shop.name
     }
     $('#raceInfo').hidden = !racing
+    const grid=$('#startingGrid')
+    grid.hidden=phase!=='countdown'||!rivals.length
+    if(!grid.hidden && lastGrid!==rivals){
+      lastGrid=rivals
+      grid.replaceChildren()
+      const rows=[...rivals]
+      rows.splice(events.playerSlot,0,{spec:player.spec,name:'ВЫ',character:'Старт'})
+      for(const [i,r] of rows.entries()){
+        const line=document.createElement('div')
+        if(i===events.playerSlot)line.className='mine'
+        for(const value of [i+1,r.name,r.spec.name,badge(r.spec),r.character]){
+          const item=document.createElement('span')
+          item.textContent=value
+          line.append(item)
+        }
+        grid.append(line)
+      }
+    }
     $('#count').hidden = phase !== 'countdown'
     $('#results').hidden = phase !== 'results'
     gate.visible = offer || racing
@@ -135,13 +152,11 @@ export function raceView(scene, events, player, followCam, onShop) {
     }
     rivals.forEach((r, i) => {
       if (r.finish !== null || Math.hypot(player.x - r.x, player.z - r.z) > 190) return
-      const key = course.duel ?? (course.police ? 'patrol' : 'bot') + i
+      const key = course.police?'patrol'+i:[r.spec.id,r.color,r.kit].join('-')
       if (!bots.has(key)) {
-        const bot = course.duel
-          ? stock(course.duel)
-          : course.police
+        const bot = course.police
             ? patrol()
-            : roadCar(r.spec??fleet[i%12],colors[i],i%3)
+            : roadCar(r.spec,r.color,r.kit)
         bots.set(key, bot)
         scene.add(bot)
       }
@@ -159,7 +174,7 @@ export function raceView(scene, events, player, followCam, onShop) {
       color.color.setHex(offer ? 0xff9635 : 0xd2ff28)
     }
     if (offer) {
-      const locked = !earned(events.profile, course.unlock)
+      const locked = eligibility(events.profile,course,player.spec)
       $('#join').disabled = locked
       const reward =
         {
@@ -170,7 +185,7 @@ export function raceView(scene, events, player, followCam, onShop) {
           slide: 'Zenit V8',
           timed: 'Пороги «Аэро»',
         }[course.id] ?? (course.race && !events.profile.wins.length ? 'Vektor R + нитро' : 'Репутация')
-      const details = [
+      const details = [badge(player.spec),
         (course.total / 1000).toFixed(2) + ' км',
         ['Новички', 'Обычные', 'Профи'][events.difficulty],
         course.duel ? '1 соперник · ' + course.duel : 'Соперники ' + entrants(course, events.quality),
@@ -188,7 +203,7 @@ export function raceView(scene, events, player, followCam, onShop) {
         reward +
         '\n' +
         (locked
-          ? condition(events.profile, course.unlock)
+          ? locked
           : course.race
             ? 'Нажмите E, чтобы начать гонку'
             : 'Нажмите E, чтобы начать · ' +
@@ -227,7 +242,7 @@ export function raceView(scene, events, player, followCam, onShop) {
             ? 'Нужно 80 очков за 72 с · набрано ' + Math.floor(events.score)
             : ''
       $('#opponents').textContent = rivals
-        .map((r, i) => r.name + '  ' + (r.finish === null ? 'на трассе' : clock(r.finish)))
+        .map((r, i) => r.name + ' · '+r.spec.name+' · '+badge(r.spec)+'  ' + (r.finish === null ? 'на трассе' : clock(r.finish)))
         .join('   ·   ')
     }
   }
