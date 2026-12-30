@@ -125,7 +125,7 @@ export async function createGame(onShop) {
     renderer.setSize(innerWidth, innerHeight)
   }
   function configure(q, lighting = 'night', difficulty = 1) {
-    events.difficulty = difficulty
+    events.difficulty = difficulty;events.quality=q
     const night = lighting === 'night'
     scene.backgroundIntensity = night ? 0.115 : 1
     scene.environmentIntensity = night ? 0.7 : 1.08

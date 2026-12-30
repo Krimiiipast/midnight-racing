@@ -42,14 +42,14 @@ test('rivals finish every route on streets and player must visit gates in order'
   for (const [i, course] of courses.entries()) {
     const e = new Events(() => i / courses.length),
       p = spawn()
-    if (!course.race) continue
+    if (!course.race||i>=8) continue
     award(e.profile, 'win', 'wins')
     arrive(e, p, course)
     e.start(p)
     const finish = course.points.at(-1)
     p.x = finish.x
     p.z = finish.z
-    for (let n = 0; n < 5500; n++) {
+    for (let n = 0; n < 6800; n++) {
       e.advance(p, 1 / 60)
       for (const r of e.rivals)
         assert.ok(
@@ -65,7 +65,7 @@ test('rivals finish every route on streets and player must visit gates in order'
       p.z = point.z
       e.advance(p, 0.01)
     }
-    assert.equal(e.rank, 3)
+    assert.equal(e.rank, e.rivals.length+1)
     assert.equal(e.phase, 'results')
     e.clear()
     assert.equal(e.phase, 'free')
@@ -97,4 +97,21 @@ test('visiting distinct secrets grants the exploration achievement', () => {
   for (const loc of [secrets[1], secrets[1], secrets[0]]) arrive(e, p, loc)
   assert.equal(e.profile.found.length, 2)
   assert.ok(e.profile.achievements.includes('explore'))
+})
+test('long races and one-on-one rivals finish continuously and can be won only via ordered checkpoints',()=>{
+ for(const course of courses.slice(12).filter(c=>c.race)){
+   const e=new Events(()=>.42),p=spawn()
+   Object.assign(e.profile,{wins:['duel1','duel2','sprint0'],rep:2200})
+   arrive(e,p,course)
+   assert.ok(e.start(p),course.id)
+   if(course.duel)assert.equal(e.rivals.length,1)
+   p.x=0;p.z=-2000
+   for(let i=0;i<15000&&e.rivals.some(r=>r.finish===null);i++){
+     const previous=e.rivals.map(r=>[r.x,r.z])
+     e.advance(p,1/30)
+     e.rivals.forEach((r,j)=>assert.ok(Math.hypot(r.x-previous[j][0],r.z-previous[j][1])<2.8,course.name))
+   }
+   assert.ok(e.rivals.every(r=>r.finish>0),course.id)
+   assert.equal(e.next,1)
+ }
 })

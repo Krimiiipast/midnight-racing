@@ -1,7 +1,7 @@
-import { earned, condition } from './profile.js'
+import { earned, condition,prize,money } from './profile.js'
 import { alignSlope, elevation, workshops } from './roads.js'
 import * as T from 'three'
-import { clock } from './race.js'
+import { clock,entrants } from './race.js'
 import { sedan } from './car.js'
 
 const $ = (s) => document.querySelector(s)
@@ -25,8 +25,8 @@ export function raceView(scene, events, player, followCam, onShop) {
   stripe.position.y = 0.068
   gate.add(beam, stripe)
   scene.add(gate)
-  const bots = [sedan(0xf89120, 1), sedan(0x5a4be0, 3)]
-  scene.add(...bots)
+  const bots=[]
+  const colors=[0xf89120,0x5a4be0,0x017a7f,0xf1edc4,0xa93451,0x60236a,0x0dc76a,0xd2291a,0x4c6a9c,0x9e8352,0x222326]
   const rings = new Map()
   function marker(spot, color) {
     if (!rings.has(spot)) {
@@ -83,9 +83,14 @@ export function raceView(scene, events, player, followCam, onShop) {
     $('#count').hidden = phase !== 'countdown'
     $('#results').hidden = phase !== 'results'
     gate.visible = offer || racing
+    while(bots.length<rivals.length){
+      const i=bots.length
+      const bot=sedan(colors[i],[3,0,5,1][i%4])
+      bots.push(bot);scene.add(bot)
+    }
     bots.forEach((car, i) => {
       const r = rivals[i]
-      car.visible = !!r && r.finish === null
+      car.visible = !!r && r.finish === null&&Math.hypot(player.x-r.x,player.z-r.z)<190
       if (!car.visible) return
       car.position.set(r.x, 0, r.z)
       alignSlope(car, r)
@@ -99,10 +104,12 @@ export function raceView(scene, events, player, followCam, onShop) {
     if (offer) {
       const locked = !earned(events.profile, course.unlock)
       $('#join').disabled = locked
+      const reward={duel1:'Bison 440',duel2:'Подвеска «Трек»',duel3:'Fenix XR',express:'Astra L',slide:'Zenit V8',timed:'Пороги «Аэро»'}[course.id]??(course.race&&!events.profile.wins.length?'Vektor R + нитро':'Репутация')
+      const details=[(course.total/1000).toFixed(2)+' км',['Новички','Обычные','Профи'][events.difficulty],course.duel??('Соперники '+entrants(course,events.quality))].join(' · ')
       $('#join').textContent =
         course.name +
         ' · ' +
-        course.kind +
+        course.kind +' · '+details+'\n'+money(prize(course,events.difficulty))+' + '+reward+
         '\n' +
         (locked
           ? condition(events.profile, course.unlock)
@@ -118,12 +125,12 @@ export function raceView(scene, events, player, followCam, onShop) {
       $('#count').textContent = Math.ceil(-time)
       $('#goal').textContent = course.race ? 'Позиция' : course.id === 'slide' ? 'Очки' : 'Лимит'
       $('#position').textContent = course.race
-        ? events.position(player) + ' / 3'
+        ? events.position(player) + ' / '+(rivals.length+1)
         : course.id === 'slide'
           ? Math.floor(events.score) + ' / 80'
           : course.limit + ' с'
       $('#timer').textContent = clock(Math.max(0, time))
-      $('#progress').textContent = next + ' / ' + (course.points.length - 1)
+      $('#progress').textContent = next + ' / ' + (course.points.length - 1)+(course.id==='circuit'?' · Круг '+Math.ceil(next/4)+'/2':'')
       $('#distance').textContent = Math.round(Math.hypot(dx, dz)) + ' м'
       $('#direction').style.transform = 'rotate(' + (Math.atan2(dx, -dz) - player.yaw) + 'rad)'
     } else if (phase === 'results') {
@@ -138,7 +145,7 @@ export function raceView(scene, events, player, followCam, onShop) {
             ? 'Нужно 80 очков за 72 с · набрано ' + Math.floor(events.score)
             : ''
       $('#opponents').textContent = rivals
-        .map((r, i) => ['Янтарь', 'Индиго'][i] + '  ' + (r.finish === null ? 'на трассе' : clock(r.finish)))
+        .map((r, i) => r.name + '  ' + (r.finish === null ? 'на трассе' : clock(r.finish)))
         .join('   ·   ')
     }
   }
