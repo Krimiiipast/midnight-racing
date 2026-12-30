@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Midnight Racing — Смоленск</title>
+    <title>Midnight Racing 0.5 CARBON — Смоленск</title>
     <link rel="icon" href="./icon.svg" />
     <link rel="preload" href="./midnight.webp" as="image" />
   </head>
@@ -52,30 +52,13 @@
         </div>
       </header>
       <section id="home">
-        <h1>
-          Midnight<span><b></b>Racing</span>
-        </h1>
-        <nav id="choices">
-          <button id="play" class="selected">
-            <svg><use href="#flag" /></svg><span>Продолжить игру</span><svg><use href="#arrows" /></svg>
-          </button>
-          <button id="cars">
-            <svg><use href="#vehicle" /></svg><span>Выбор автомобиля</span><svg><use href="#arrows" /></svg>
-          </button>
-          <button id="settings">
-            <svg><use href="#gear" /></svg><span>Настройки</span><svg><use href="#arrows" /></svg>
-          </button>
-          <button id="stats">
-            <svg><use href="#arrows" /></svg><span>Статистика и серии</span><svg><use href="#arrows" /></svg>
-          </button>
-          <button id="fresh">
-            <svg><use href="#pin" /></svg><span>Новая игра</span><svg><use href="#arrows" /></svg>
-          </button>
-          <button id="exit" hidden><span>В главное меню</span></button>
-        </nav>
+        <h1>Midnight<span>Racing</span><em>Carbon</em></h1>
+<div id="identity"></div><nav id="choices"><button id="play" data-mode="hpa"><svg><use href="#flag" /></svg><span>Продолжить игру</span><svg><use href="#arrows"/></svg></button><button id="fresh" data-mode="h"><svg><use href="#arrows" /></svg><span>Новая игра</span><svg><use href="#arrows"/></svg></button><button id="slots" data-mode="ha"><svg><use href="#vehicle" /></svg><span>Сохранения</span><svg><use href="#arrows"/></svg></button><button id="cars" data-mode="p"><svg><use href="#vehicle" /></svg><span>Выбор автомобиля</span><svg><use href="#arrows"/></svg></button><button id="mapPause" data-mode="a"><svg><use href="#pin" /></svg><span>Глобальная карта</span><svg><use href="#arrows"/></svg></button><button id="owned" data-mode="pa"><svg><use href="#vehicle" /></svg><span>Гараж</span><svg><use href="#arrows"/></svg></button><button id="manual" data-mode="pa"><svg><use href="#arrows" /></svg><span>Сохранить игру</span><svg><use href="#arrows"/></svg></button><button id="settings" data-mode="ha"><svg><use href="#gear" /></svg><span>Настройки</span><svg><use href="#arrows"/></svg></button><button id="stats" data-mode="hpa"><svg><use href="#flag" /></svg><span>Статистика</span><svg><use href="#arrows"/></svg></button><button id="controls" data-mode="a"><svg><use href="#gear" /></svg><span>Управление</span><svg><use href="#arrows"/></svg></button><button id="about" data-mode="h"><svg><use href="#pin" /></svg><span>Информация об игре</span><svg><use href="#arrows"/></svg></button><button id="exit" data-mode="pa"><svg><use href="#arrows" /></svg><span>В главное меню</span><svg><use href="#arrows"/></svg></button></nav>
         <div id="status" role="status" hidden></div>
       </section>
-      <section id="records" hidden>
+      <section id="panel" hidden><h2 id="panelTitle"></h2><div id="panelBody"></div><button id="panelBack">‹　Назад</button></section>
+<input id="models" type="file" accept=".glb" multiple hidden>
+<section id="records" hidden>
         <div class="tabs" id="recordTabs">
           <button id="summary">Статистика</button><button id="cup">Серии</button
           ><button id="awards">Достижения</button>
@@ -84,7 +67,7 @@
         <button id="closeRecords">‹　Назад</button>
       </section>
       <section id="options" hidden>
-        <h2>Настройки</h2>
+        <div class="tabs"><button class="on">Настройки</button><button id="authors">Авторы</button></div>
         <label
           >Графика<select id="quality">
             <option value="0">Низкая</option>
@@ -119,7 +102,7 @@
             <option value="2">Профи</option>
           </select></label
         >
-        <h3>Управление</h3>
+        <h3 id="bindings">Управление</h3><div class="line">Зеркало <strong>V</strong></div>
         <label
           >Чувствительность мыши<input id="sensitivity" type="range" min="25" max="200" value="100"
         /></label>
@@ -142,7 +125,7 @@
       </div>
       <footer>
         <div class="help"><kbd>↑</kbd><kbd>↓</kbd> Выбор <kbd>Enter ↵</kbd> Подтвердить</div>
-        <div class="version">v0.4 <b></b></div>
+        <div class="version">0.5 CARBON <b></b></div>
       </footer>
     </main>
     <div id="garage" hidden>
@@ -157,7 +140,7 @@
           <button id="next" aria-label="Следующий автомобиль">›</button>
         </div>
         <div id="specs"></div>
-        <div id="lock"></div>
+        <div id="condition"></div><div id="lock"></div>
         <div id="parts" hidden></div>
         <button id="choose">Выбрать и выехать　»</button>
       </div>
@@ -211,7 +194,7 @@
     </aside>
     <div id="atlas" hidden>
       <div class="mapbar">
-        <strong>СМОЛЕНСК　/　04</strong><span id="statistics"></span><button id="closeMap">Закрыть　×</button>
+        <strong>СМОЛЕНСК　/　05</strong><span id="statistics"></span><button id="closeMap">Закрыть　×</button>
       </div>
       <div class="paper">
         <canvas id="chart"></canvas>

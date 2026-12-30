@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { profile, buildFor, save, award, earned } from '../src/profile.js'
+import { profile, buildFor, storeSlot, award, earned } from '../src/profile.js'
 import { fleet } from '../src/fleet.js'
 test('career persists unique victories, missions, achievements and equipped parts per car', () => {
   const p = profile()
@@ -14,7 +14,7 @@ test('career persists unique victories, missions, achievements and equipped part
   award(p, 'express', 'done')
   award(p, 'three', 'wins')
   let stored
-  assert.ok(save(p, { setItem: (k, v) => (stored = v) }))
+  storeSlot(1,p, { getItem:()=>null,setItem: (k, v) => (stored = v) })
   const q = profile(JSON.parse(stored))
   assert.deepEqual(p, q)
   assert.ok(q.achievements.includes('courier') && earned(q, 'series'))

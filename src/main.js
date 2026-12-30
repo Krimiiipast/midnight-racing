@@ -1,8 +1,10 @@
 import { sound } from './audio.js'
 import { records } from './records.js'
-import { career, earned, save, replaceCareer } from './profile.js'
+import { career, earned, save, active } from './profile.js'
 import './style.css'
-import { findCar } from './fleet.js'
+import {profiles,download,hasLegacy} from './slots.js'
+import {installModels} from './imports.js'
+import { findCar,extras } from './fleet.js'
 
 const $ = (s) => document.querySelector(s)
 const menu = $('#menu'),
@@ -94,76 +96,112 @@ function select(n) {
   buttons.forEach((b, i) => b.classList.toggle('selected', i === n))
 }
 buttons.forEach((b, i) => (b.onpointerenter = () => select(i)))
-window.addEventListener('pagehide', () => save())
-function showMenu(pause) {
-  $('#saveWarning').hidden = save()
-  $('#records').hidden = true
-  $('#fresh').hidden = pause
-  cancelAnimationFrame(animation)
-  mode = 'menu'
-  paused = pause
-  menu.hidden = home.hidden = false
-  options.hidden = hud.hidden = true
-  $('#play span').textContent = paused ? 'Продолжить' : 'Продолжить игру'
-  $('#exit').hidden = !paused
-  $('#cars').hidden = paused
-  $('#garage').hidden = true
-  keys.clear()
-  select(0)
-  preferences()
+let inside=false,back,clickAudio
+const refresh=()=>showMenu(paused)
+function panel(title,close=refresh){
+ mode='panel'
+ back=close
+ home.hidden=options.hidden=true
+ menu.hidden=$('#panel').hidden=false
+ $('#panelTitle').textContent=title
+ const body=$('#panelBody')
+ body.replaceChildren()
+ $('#panel').scrollTop=0
+ return body
+}
+$('#panelBack').onclick=()=>back()
+const profilesUI=profiles(panel,()=>{
+ destination=null
+ inside=!!active
+ const current=findCar(career.selected)
+ selectedId=career.owned.includes(current.id)&&earned(career,current.unlock)?current.id:'coupe'
+ showMenu(false)
+},refresh)
+window.addEventListener('pagehide',()=>{if(inside)save()})
+function showMenu(pause){
+ if(inside&&active)$('#saveWarning').hidden=save()
+ for(const id of ['panel','options','records','garage','hud','status'])$('#'+id).hidden=true
+ cancelAnimationFrame(animation)
+ mode='menu'
+ paused=pause
+ menu.hidden=home.hidden=false
+ const page=paused?'a':inside?'p':'h'
+ home.dataset.page=page
+ for(const b of buttons)b.hidden=!b.dataset.mode.includes(page)
+ $('#play span').textContent=paused?'Продолжить':inside?'Свободная езда':'Продолжить игру'
+ $('#slots span').textContent=paused?'Загрузить сохранение':'Сохранения'
+ $('#owned').disabled=!!(paused&&game.events.active)
+ $('#identity').textContent=(paused?'Пауза　/　':'')+(active?career.name+'　·　'+findCar(selectedId).name:'')
+ $('#garage').hidden=true
+ keys.clear()
+ select(buttons.findIndex(b=>!b.hidden))
+ preferences()
 }
 let destination
 $('#stats').onclick = () => {
-  mode = 'records'
-  home.hidden = true
-  $('#records').hidden = false
-  records((spot) => {
-    destination = spot
-    showMenu(paused)
-    $('#play').click()
-  }, paused && game.events.active)
+ if(!active)return profilesUI.list()
+ mode='records'; home.hidden=true;$('#records').hidden=false
+ records(spot=>{destination=spot;inside=true;refresh();$('#play').click()},paused&&game.events.active)
 }
-$('#closeRecords').onclick = () => showMenu(paused)
-function replace(raw) {
-  try {
-    replaceCareer(raw)
-    location.reload()
-  } catch (e) {
-    alert('Не удалось изменить карьеру. ' + e.message)
-  }
+$('#closeRecords').onclick=refresh
+$('#fresh').onclick=()=>profilesUI.fresh()
+$('#slots').onclick=profilesUI.list
+$('#manual').onclick=()=>{
+ $('#saveWarning').hidden=save()
+ if($('#saveWarning').hidden)$('#identity').textContent=career.name+' · Сохранено '+new Date().toLocaleTimeString()
 }
-$('#fresh').onclick = () => {
-  if (confirm('Начать новую игру? Текущий прогресс будет сброшен. Копию можно скачать в настройках.'))
-    replace(null)
+$('#export').onclick=()=>active?download(career):profilesUI.list()
+$('#import').onclick=()=>$('#file').click()
+$('#authors').onclick=()=>{
+ const body=panel('Авторы',()=>{$('#panel').hidden=true;$('#settings').click()})
+ body.innerHTML='<p>Midnight Racing · Krimiiipast</p><p>Карта · <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a> · ODbL</p><p>Пользовательские модели · Sketchfab<br><a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">Creative Commons Attribution (CC BY)</a> по данным игрока. Авторство и версия лицензии требуют подтверждения.</p>'
+ for(const c of extras){
+   const el=document.createElement('article')
+   el.textContent=c.name+' · автор не указан · '+(findCar(c.id).id===c.id?'подключено':c.id+'.glb')
+   body.append(el)
+ }
+ const b=document.createElement('button')
+ b.textContent='Подключить локальные GLB'
+ b.onclick=()=>$('#models').click()
+ body.append(b)
 }
-$('#export').onclick = () => {
-  const link = document.createElement('a')
-  link.href = URL.createObjectURL(new Blob([JSON.stringify(career, null, 2)], { type: 'application/json' }))
-  link.download = 'Midnight-Racing-v4.json'
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(link.href), 5000)
+$('#models').onchange=async e=>{
+ const files=[...e.target.files];e.target.value=''
+ if(!files.length||!confirm('Подключить модели на этом устройстве и перезагрузить игру?'))return
+ try{
+ if(inside&&!save())throw Error('Сначала экспортируйте карьеру')
+ await installModels(files)
+ location.reload()
+ }catch(e){alert(e.message)}
 }
-$('#import').onclick = () => $('#file').click()
-$('#file').onchange = async (e) => {
-  const file = e.target.files[0]
-  e.target.value = ''
-  if (!file) return
-  if (file.size > 500000) return alert('Слишком большой файл')
-  try {
-    const raw = await file.text()
-    if (confirm('Заменить текущую карьеру сохранением из файла?')) replace(raw)
-  } catch {
-    alert('Файл недоступен')
-  }
+$('#about').onclick=()=>{
+ const body=panel('Midnight Racing 0.5')
+ body.innerHTML='<p>CARBON · Смоленск и южные трассы</p><p>Выбери профиль и автомобиль. На карте M отметь событие, доедь до флага и нажми E. Победы открывают новые машины и детали для мастерских.</p><p>Карьера хранится в этом браузере. Экспорт JSON доступен в сохранениях.</p><button>Авторы и модели</button>'
+ body.querySelector('button').onclick=()=>$('#authors').click()
 }
+document.addEventListener('click',e=>{
+ if(muted||!window.AudioContext||!e.target.closest('button'))return
+ try{
+ const a=clickAudio??=new AudioContext(),osc=a.createOscillator(),gain=a.createGain()
+ osc.frequency.setValueAtTime(740,a.currentTime)
+ osc.frequency.exponentialRampToValueAtTime(340,a.currentTime+.06)
+ gain.gain.value=volume.value*$('#effects').value/100000
+ gain.gain.setTargetAtTime(0,a.currentTime,.018)
+ osc.connect(gain).connect(a.destination)
+ osc.start();osc.stop(a.currentTime+.085)
+ }catch{}
+})
+$('#owned').onclick=()=>openGarage(false,true)
+$('#mapPause').onclick=()=>{mode='drive';menu.hidden=true;toggleMap()}
+$('#controls').onclick=()=>{$('#settings').click();$('#bindings').scrollIntoView()}
 $('#cars').onclick = () => openGarage(false)
-async function openGarage(workshop) {
+async function openGarage(workshop,ownedOnly=false) {
   if (workshop) {
     if (mode !== 'drive') return
     cancelAnimationFrame(animation)
     keys.clear()
     hud.hidden = true
-  } else if (mode !== 'menu' || paused) return
+  } else if (mode !== 'menu') return
   mode = 'loading'
   $('#status').hidden = false
   preferences()
@@ -176,16 +214,17 @@ async function openGarage(workshop) {
         career.selected = id
         save()
         preferences()
-        showMenu(false)
+        if(paused)game.swap(findCar(id))
+        refresh()
         $('#play').click()
       })
     }
     menu.hidden = true
-    garage(selectedId, workshop ? { player: game.player, close: closeWorkshop } : null)
+    garage(selectedId, workshop ? { player: game.player, close: closeWorkshop } : null,ownedOnly)
     mode = workshop ? 'workshop' : 'garage'
   } catch (error) {
     console.error(error)
-    showMenu(workshop)
+    showMenu(workshop||paused)
     $('#status').textContent = 'Гараж недоступен. Проверьте WebGL 2.'
     return
   }
@@ -205,7 +244,7 @@ function closeWorkshop(fix = false) {
   game.player.v = game.player.side = game.player.accel = game.player.kmh = 0
   resume()
 }
-$('#leave').onclick = () => (mode === 'workshop' ? closeWorkshop() : showMenu(false))
+$('#leave').onclick = () => (mode === 'workshop' ? closeWorkshop() : refresh())
 function toggleMap() {
   if (mode === 'drive') {
     cancelAnimationFrame(animation)
@@ -227,7 +266,10 @@ $('#settings').onclick = () => {
   options.hidden = false
 }
 $('#back').onclick = () => showMenu(paused)
-$('#exit').onclick = () => showMenu(false)
+$('#exit').onclick = () => {
+ if(!save()&&!confirm('Не удалось сохранить прогресс. Всё равно выйти?'))return
+ inside=false;destination=null;showMenu(false)
+}
 $('#pauseBtn').onclick = () => showMenu(true)
 
 function frame(now) {
@@ -249,6 +291,10 @@ function frame(now) {
 $('#play').onclick = async () => {
   if (mode !== 'menu') return
   mode = 'loading'
+  if(!inside){
+    if(!active)return profilesUI.list()
+    inside=true;return showMenu(false)
+  }
   $('#choices').hidden = true
   $('#status').hidden = false
   $('#status').textContent = 'Загрузка города…'
@@ -267,6 +313,7 @@ $('#play').onclick = async () => {
       Number($('#difficulty').value),
       $('#weather').value,
     )
+    if(paused)game.applyBuild(false)
     if (!paused) {
       if(findCar(selectedId).local)await (await import('./car.js')).prepareCar(findCar(selectedId))
       game.restart(findCar(selectedId))
@@ -315,16 +362,17 @@ window.addEventListener('keydown', (e) => {
   } else if (mode === 'workshop') {
     if (code === 'Escape') closeWorkshop()
   } else if (mode === 'garage') {
-    if (code === 'Escape') showMenu(false)
+    if (code === 'Escape') refresh()
     if (code === 'ArrowLeft') $('#previous').click()
     if (code === 'ArrowRight') $('#next').click()
     if (code === 'Enter') {
       e.preventDefault()
       $('#choose').click()
     }
-  } else if ((mode === 'settings' || mode === 'records') && code === 'Escape') showMenu(paused)
+  } else if(mode==='panel'&&code==='Escape')back()
+  else if ((mode === 'settings' || mode === 'records') && code === 'Escape') showMenu(paused)
   else if (mode === 'menu') {
-    const visible = buttons.filter((b) => !b.hidden)
+    const visible = buttons.filter((b) => !b.hidden&&!b.disabled)
     const count = visible.length
     if (['ArrowDown', 'KeyS', 'ArrowUp', 'KeyW'].includes(code)) {
       e.preventDefault()
@@ -378,3 +426,6 @@ for (const b of document.querySelectorAll('[data-key]')) {
   b.onlostpointercapture = () => keys.delete(b.dataset.key)
   b.oncontextmenu = (e) => e.preventDefault()
 }
+
+showMenu(false)
+if(hasLegacy()&&!active)profilesUI.list()

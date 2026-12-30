@@ -19,7 +19,7 @@ import {
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
-import { fleet, sprint } from './fleet.js'
+import { fleet as allCars, sprint } from './fleet.js'
 import { factoryCar,prepareCar } from './car.js'
 import { spawn } from './drive.js'
 import { paint } from './textures.js'
@@ -264,7 +264,7 @@ export function showroom(onChoose) {
     model = factoryCar(car)
     draft = buildFor(career, car.id)
     model.customize(draft)
-    model.update(workshop ? { ...workshop.player, boost: false, steer: 0, v: 0, accel: 0 } : spawn(car), 1)
+    model.update(workshop ? { ...workshop.player, boost: false, steer: 0, v: 0, accel: 0 } : {...spawn(car),damage:career.damage[car.id],dirt:career.dirt[car.id],front:career.panels[car.id][0],rear:career.panels[car.id][1],sideDamage:career.panels[car.id][2]}, 1)
     model.root.rotation.set(0, 0, 0)
     const locked = !earned(career, car.unlock)
     $('#lock').textContent = locked ? condition(career, car.unlock) : ''
@@ -291,6 +291,7 @@ export function showroom(onChoose) {
     $('#modelName').textContent = car.name
     $('#className').textContent = car.type
     $('#specs').replaceChildren()
+    $('#condition').textContent=workshop?'':'Состояние '+Math.round(100-career.damage[car.id]*100)+'%　·　Грязь '+Math.round(100*career.dirt[car.id])+'%　·　'+(Object.entries(draft).filter(([,n])=>n).map(([k,n])=>parts[k][1+n][0]).join(' · ')||'Заводская сборка')
     const stats = [
       ['Мощность', car.power + ' л. с.', car.power / 400],
       ['Масса', car.mass + ' кг', car.mass / 2000],
@@ -321,7 +322,9 @@ export function showroom(onChoose) {
       workshop.close(fix)
     } else if (buyCar(career, car.id)) onChoose(car.id)
   }
-  return (id, service) => {
+  let fleet=allCars
+  return (id, service,ownedOnly) => {
+    fleet=ownedOnly?allCars.filter(c=>career.owned.includes(c.id)):allCars
     workshop = service
     fix = false
     $('#catalog').scrollTop = 0

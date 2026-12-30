@@ -72,7 +72,12 @@ export function profile(data = {}) {
       )
   }
   return {
-    version: 4,
+    version:5,
+    name:typeof data.name==='string'&&data.name.trim()?data.name.trim().slice(0,30):'Пилот',
+    savedAt:value(data.savedAt),
+    dirt:Object.fromEntries(catalog.map(c=>[c.id,Math.min(1,value(data.dirt?.[c.id]))])),
+    fuel:Object.fromEntries(catalog.map(c=>[c.id,Math.min(1,value(data.fuel?.[c.id],1))])),
+    panels:Object.fromEntries(catalog.map(c=>[c.id,['front','rear','sideDamage'].map((k,i)=>Math.min(1,value(data.panels?.[c.id]?.[i],i?0:value(data.damage?.[c.id]))))])),
     cash: Math.floor(value(data.cash, 1800)),
     rep: Math.floor(value(data.rep)),
     stats,
@@ -97,10 +102,10 @@ export function condition(p, id) {
   const [label, goal, count] = challenges[id]
   return label + ' · ' + Math.min(goal, count(p)) + '/' + goal
 }
-function parse(raw) {
+export function parse(raw) {
   const data = JSON.parse(raw)
   if (
-    data?.version !== 4 ||
+    ![4,5].includes(data?.version) ||
     !Number.isSafeInteger(data.cash) ||
     data.cash < 0 ||
     !Array.isArray(data.owned) ||
@@ -114,7 +119,7 @@ function parse(raw) {
   if (!p.owned.includes(p.selected)) p.selected = 'coupe'
   return p
 }
-export function load(storage) {
+export function legacy(storage) {
   try {
     const db = storage ?? localStorage
     for (const k of [key, key + '-backup']) {
@@ -138,34 +143,55 @@ export function load(storage) {
   } catch {}
   return profile()
 }
-export function save(p = career, storage) {
-  try {
-    const db = storage ?? localStorage
-    const old = db.getItem?.(key)
-    if (old) {
-      let data = {}
-      try {
-        data = JSON.parse(old) ?? {}
-      } catch {}
-      if (data.version > 4) return false
-      if (data.version === 4) {
-        let valid = false
-        try {
-          valid = !!parse(old)
-        } catch {}
-        if (valid) db.setItem(key + '-backup', old)
-      }
-    }
-    db.setItem(key, JSON.stringify(p))
-    return true
-  } catch {
-    return false
-  }
+const slotKey=i=>'mr-carbon-slot-'+i
+export const slots=[1,2,3,4,5]
+export let active=0
+let revision
+export function readSlot(i,db=localStorage){
+ const k=slotKey(i)
+ const raw=db.getItem(k)
+ if(raw===null)return null
+ try{return parse(raw)}catch(error){
+   try{if(JSON.parse(raw)?.version>5)throw new RangeError('Более новая версия профиля')}catch(e){if(e instanceof RangeError)throw e}
+   const backup=db.getItem(k+'-backup')
+   if(!backup)throw error
+   return parse(backup)
+ }
 }
-export function replaceCareer(raw, storage) {
-  const next = raw == null ? profile() : parse(raw)
-  if (!save(next, storage)) throw new Error('Сохранение недоступно')
-  Object.assign(career, next)
+export function selectSlot(i,db=localStorage){
+ const next=readSlot(i,db)
+ if(!next||!slots.includes(i))return false
+ db.setItem('mr-active',String(i))
+ active=i;revision=db.getItem(slotKey(i))
+ Object.assign(career,next)
+ return true
+}
+export function storeSlot(i,p,db=localStorage){
+ if(!slots.includes(i))throw Error('Слот не выбран')
+ const k=slotKey(i),old=db.getItem(k)
+ if(i===active&&old!==revision)throw Error('Профиль изменён в другой вкладке')
+ if(old){
+   readSlot(i,db)
+   let valid=false
+   try{valid=!!parse(old)}catch{}
+   if(valid)db.setItem(k+'-backup',old)
+ }
+ const written=Date.now(),raw=JSON.stringify({...p,savedAt:written})
+ db.setItem(k,raw)
+ if(i===active)revision=raw
+ p.savedAt=written
+}
+export function removeSlot(i,db=localStorage){
+ if(i===active){db.removeItem('mr-active');active=0;revision=null;Object.assign(career,profile())}
+ db.removeItem(slotKey(i)+'-backup')
+ db.removeItem(slotKey(i))
+}
+export function save(p=career,storage){
+ try{
+   if(!active)return false
+   storeSlot(active,p,storage)
+   return true
+ }catch{return false}
 }
 export const item = (id, k, n) => [id, k, n].join('/')
 export function buyCar(p, id) {
@@ -277,7 +303,8 @@ export const parts = {
   suspension: ['Подвеска', ['Штатная'], ['Спорт', 'first'], ['Трек', 'veteran']],
   nitro: ['Нитро', ['Нет'], ['Баллон 4 с', 'first'], ['Баллон 6 с', 'series']],
 }
-export const career = load()
+export const career=profile()
+try{const id=Number(localStorage.getItem('mr-active'));if(slots.includes(id))selectSlot(id)}catch{}
 export function buildFor(p, id) {
   const saved = p.builds[id] ?? {}
   return Object.fromEntries(

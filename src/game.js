@@ -311,6 +311,16 @@ export async function createGame(onShop) {
       resetToRoad(player, events.active ? events.rivals.filter((r) => r.finish === null) : traffic)
       followCam.reset(player.yaw)
     },
+    swap(spec){
+     if(spec.id===player.spec.id)return
+     const {x,z,yaw}=player
+     scene.remove(car.root)
+     car=factoryCar(spec)
+     Object.assign(player,spawn(spec),{x,z,yaw})
+     player.damage=career.damage[spec.id]
+     this.applyBuild(false)
+     followCam.reset(yaw)
+    },
     restart(spec = player.spec) {
       scene.remove(car.root)
       car = factoryCar(spec)
