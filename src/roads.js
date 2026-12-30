@@ -1,9 +1,15 @@
-export const border = { x: 1700, z: 1460, east: 4800, south: 8350 }
+export const border = { x: 3100, z: 1460, east: 4800, south: 8350 }
 export const bridges = [-565, 0, 565, 1360, -1000]
 export const river = (z) => 833 + 41 * Math.sin(z * 0.004) + 20 * Math.sin(z * 0.009)
 export const inCore = (x, z) => Math.max(Math.abs(x), Math.abs(z)) <= 576
 const smooth = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x))
+export const quay = -359
+export function arch(z) {
+  const t = (z - quay) / 32
+  return Math.abs(t) < 1 ? 0.87 * (1 + Math.cos(Math.PI * t)) : 0
+}
 export function elevation(x, z) {
+  if (Math.abs(x) < 577 && Math.abs(z - quay) < 32) return arch(z)
   const edge = smooth((Math.max(Math.abs(x), Math.abs(z)) - 580) / 260)
   const valley = smooth((Math.abs(x - river(z)) - 103) / 210)
   if (!edge || !valley) return 0
@@ -43,12 +49,18 @@ export const washes = [
   [192, 215],
   [2000, 4110],
 ].map(([x, z]) => ({ x: x - 25, z: z + 20, kind: 'wash', name: 'Автомойка' }))
-export const services = [...workshops, ...stations, ...washes]
+export const dealers = [
+  { x: -1035, z: -451, name: 'Автосалон · Орбита' },
+  { x: 1325, z: -581, name: 'Автосалон · Пассаж' },
+].map((d) => ({ ...d, kind: 'dealer' }))
+export const services = [...workshops, ...stations, ...washes, ...dealers]
 export const ponds = [
   { x: 1260, z: 4480, w: 95, d: 82, name: 'Пруд' },
   { x: 2920, z: 5450, w: 98, d: 92, name: 'Лесной пруд' },
 ]
 export const lots = [
+  { x: -2680, z: 165, w: 86, d: 80, name: 'Гнёздово' },
+  { x: -1850, z: 1130, w: 90, d: 82, name: 'Михновка' },
   { x: 2000, z: 4110, w: 95, d: 84, name: 'Пригорское' },
   { x: 1510, z: 2790, w: 90, d: 76, name: 'АЗС · Рославльское шоссе' },
   { x: 2210, z: 2290, w: 80, d: 76, name: 'Богородицкое' },
@@ -79,7 +91,10 @@ export const places = [
   { x: 1790, z: 3780, name: 'Вербовка' },
   { x: 1170, z: 1700, name: 'Южный выезд' },
   ...lots.filter((l) => l.w > 100),
-  { x: 36, z: -49, name: 'Собор' },
+  { x: 0, z: -359, name: 'Успенский мост' },
+  { x: 44, z: -215, name: 'Успенский собор' },
+  { x: -2680, z: 165, name: 'Гнёздово' },
+  { x: -1850, z: 1130, name: 'Михновка' },
   { x: -340, z: 60, name: 'Крепость' },
   { x: 697, z: 315, name: 'Набережная' },
 ]
@@ -88,6 +103,15 @@ export const places = [
 // These junctions also serve as road endpoints. Keep them on both
 // centrelines instead of rounding one branch away from the other.
 const junctions = new Set([
+  '-2300,760',
+  '-1480,100',
+  '-1350,325',
+  '-1270,540',
+  '-2130,10',
+  '-2350,550',
+  '-1850,1130',
+  '-2680,165',
+  '-1020,760',
   '705,-1000',
   '1000,-1000',
   '1190,4140',
@@ -154,7 +178,17 @@ function curve(nodes) {
   path.push(nodes.at(-1))
   return path
 }
-export const roads = []
+export const diagonals = [
+  [
+    [-437, 163],
+    [-275, 0],
+  ],
+  [
+    [-275, 0],
+    [-154, -132],
+  ],
+]
+export const roads = diagonals.map((path) => ({ path, w: 11 }))
 function road(w, ...points) {
   roads.push({
     w,
@@ -162,6 +196,16 @@ function road(w, ...points) {
     surface: { 5: 'mud', 6: 'sand', 7: 'dirt', 8: 'gravel', 9: 'old' }[w] ?? 'asphalt',
   })
 }
+// West of Smolensk, the Gnezdovo branch stays north of the Krasninsky exit.
+road(14, [-1510, -200], [-1810, -155], [-2130, 10], [-2440, 49], [-2680, 165])
+export const westHighway = roads.at(-1).path
+road(12, [-1480, 100], [-1760, 152], [-1940, 122], [-2130, 10])
+road(12, [-1350, 325], [-1690, 382], [-1950, 510], [-2350, 550], [-2570, 415], [-2680, 165])
+road(9, [-2680, 165], [-2840, 345], [-2790, 555], [-2570, 670], [-2350, 550])
+road(8, [-2130, 10], [-2280, 198], [-2350, 550])
+road(13, [-1270, 540], [-1470, 710], [-1640, 820], [-1850, 1130])
+road(11, [-2350, 550], [-2300, 760], [-2050, 905], [-1850, 1130], [-1530, 1210], [-1150, 990], [-1020, 760])
+road(7, [-1850, 1130], [-1950, 1190], [-2080, 1080], [-2220, 1100], [-2300, 760])
 for (const z of bridges.slice(0, 3)) road(17, [565, z], [1050, z], [1510, z])
 road(
   12,
@@ -394,6 +438,7 @@ export function closest(x, z, list = segments) {
   return best
 }
 export function outerDistrict(x, z) {
+  if (x < -1700) return z < 450 ? 'Гнёздово' : z < 840 ? 'Краснинский выезд' : 'Михновка'
   if (z > 6500) return x > 4080 ? 'Южный автодром' : 'Починок'
   if (z > 4720) return 'Р-120'
   if (z > 3890 && x < 1550) return 'Цыбульники'

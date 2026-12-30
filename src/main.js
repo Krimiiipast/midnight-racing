@@ -30,6 +30,7 @@ const graphics = [
   'drops',
   'distance',
   'density',
+  'raceDensity',
   'consumption',
 ]
 const settings = () => Object.fromEntries(graphics.map((id) => [id, Number($('#' + id).value)]))
@@ -116,7 +117,7 @@ const refresh = () => showMenu(paused)
 function panel(title, close = refresh) {
   mode = 'panel'
   back = close
-  home.hidden = options.hidden = true
+  home.hidden = options.hidden = $('#records').hidden = true
   menu.hidden = $('#panel').hidden = false
   $('#panelTitle').textContent = title
   const body = $('#panelBody')
@@ -150,7 +151,10 @@ function showMenu(pause) {
   home.dataset.page = page
   for (const b of buttons) b.hidden = !b.dataset.mode.includes(page)
   $('#play span').textContent = paused ? 'Продолжить' : inside ? 'Свободная езда' : 'Продолжить игру'
-  $('#slots span').textContent = paused ? 'Загрузить сохранение' : 'Сохранения'
+  $('#retry').hidden = !(paused && ['running', 'countdown'].includes(game.events.phase))
+  $('#skyMenu').hidden = !paused || game.events.active
+  $('#manual').hidden = !active
+  $('#slots').title = paused ? 'Загрузить или сохранить' : 'Сохранения'
   $('#owned').disabled = !!(paused && game.events.active)
   $('#identity').textContent =
     (paused ? 'Пауза　/　' : '') + (active ? career.name + '　·　' + findCar(selectedId).name : '')
@@ -176,7 +180,8 @@ $('#closeRecords').onclick = refresh
 $('#fresh').onclick = () => profilesUI.fresh()
 $('#slots').onclick = profilesUI.list
 $('#manual').onclick = () => {
-  $('#saveWarning').hidden = save()
+  $('#manual').textContent = save() ? 'Сохранено · ' + new Date().toLocaleTimeString() : 'Ошибка сохранения'
+  $('#saveWarning').hidden = !$('#manual').textContent.startsWith('Ошибка')
   if ($('#saveWarning').hidden)
     $('#identity').textContent = career.name + ' · Сохранено ' + new Date().toLocaleTimeString()
 }
@@ -213,9 +218,9 @@ $('#models').onchange = async (e) => {
   }
 }
 $('#about').onclick = () => {
-  const body = panel('Midnight Racing 0.5')
+  const body = panel('Midnight Racing 0.6')
   body.innerHTML =
-    '<p>CARBON · Смоленск и южные трассы</p><p>Выбери профиль и автомобиль. На карте M отметь событие, доедь до флага и нажми E. Победы открывают новые машины и детали для мастерских.</p><p>Карьера хранится в этом браузере. Экспорт JSON доступен в сохранениях.</p><button>Авторы и модели</button>'
+    '<p>CARBON Evolution · Смоленск и южные трассы</p><p>Выбери профиль и автомобиль. На карте M отметь событие, доедь до флага и нажми E. Победы открывают новые машины и детали для мастерских.</p><p>Карьера хранится в этом браузере. Экспорт JSON доступен в сохранениях.</p><button>Авторы и модели</button>'
   body.querySelector('button').onclick = () => $('#authors').click()
 }
 document.addEventListener('click', (e) => {
@@ -233,15 +238,11 @@ document.addEventListener('click', (e) => {
     osc.stop(a.currentTime + 0.085)
   } catch {}
 })
-$('#owned').onclick = () => openGarage(false, true)
+$('#owned').onclick = () => (active ? openGarage(false, true) : profilesUI.list())
 $('#mapPause').onclick = () => {
   mode = 'drive'
   menu.hidden = true
   toggleMap()
-}
-$('#controls').onclick = () => {
-  $('#settings').click()
-  $('#bindings').scrollIntoView()
 }
 $('#cars').onclick = () => openGarage(false)
 function service(shop) {
@@ -251,6 +252,10 @@ function service(shop) {
   keys.clear()
   hud.hidden = true
   paused = true
+  if (shop.kind === 'dealer') {
+    mode = 'menu'
+    return openGarage(false)
+  }
   const close = () => {
     menu.hidden = $('#panel').hidden = true
     resume()
@@ -318,6 +323,12 @@ async function openGarage(workshop, ownedOnly = false) {
     if (!garage) {
       const { showroom } = await import('./garage.js')
       garage = showroom((id) => {
+        if (!active) {
+          $('#garage').hidden = true
+          profilesUI.fresh()
+          return
+        }
+        inside = true
         selectedId = id
         career.selected = id
         save()
@@ -370,7 +381,22 @@ function toggleMap() {
   }
 }
 $('#closeMap').onclick = $('#map').onclick = toggleMap
+function settingsPage(tab) {
+  for (const el of options.querySelectorAll('[data-section]')) el.hidden = el.dataset.section !== tab
+  for (const el of options.querySelectorAll('[data-tab]'))
+    el.setAttribute('aria-pressed', String(el.dataset.tab === tab))
+  options.scrollTop = 0
+}
+for (const btn of options.querySelectorAll('[data-tab]')) btn.onclick = () => settingsPage(btn.dataset.tab)
+$('#skyMenu').onclick = () => {
+  $('#settings').click()
+  settingsPage('environment')
+}
+$('#retry').onclick = () => {
+  if (paused && game.retry()) $('#play').click()
+}
 $('#settings').onclick = () => {
+  settingsPage('graphics')
   mode = 'settings'
   home.hidden = true
   options.hidden = false
@@ -484,10 +510,11 @@ window.addEventListener('keydown', (e) => {
   } else if (mode === 'workshop') {
     if (code === 'Escape') closeWorkshop()
   } else if (mode === 'garage') {
+    if (e.target.matches('select') && code !== 'Escape') return
     if (code === 'Escape') refresh()
     if (code === 'ArrowLeft') $('#previous').click()
     if (code === 'ArrowRight') $('#next').click()
-    if (code === 'Enter') {
+    if (code === 'Enter' && !e.target.matches('button')) {
       e.preventDefault()
       $('#choose').click()
     }

@@ -62,12 +62,15 @@ export async function importedCar(spec) {
     root.position.x = p.x
     root.position.z = p.z
     for (const w of wheels) {
+      w.userData.rest ??= w.position.y
+      w.position.y =
+        w.userData.rest + (p.bounce ?? 0) * Math.sign(w.position.z) * 0.46 - Math.min(0.06, p.lift ?? 0)
       w.rotation.order = 'YXZ'
       w.rotation.x -= (p.v * dt) / Math.max(0.26, w.position.y)
       if (w.position.z < 0) w.rotation.y = -p.steer * 0.43
     }
-    body.rotation.z = p.steer * Math.min(0.046, Math.abs(p.v) * 0.002)
-    body.rotation.x = p.accel * 0.0028
+    body.rotation.z = p.roll ?? 0
+    body.rotation.x = p.pitch ?? 0
     body.position.y = -(p.spec.suspension ?? 0) * 0.016 + (p.bounce ?? 0)
     fire.visible = !!p.boost
     smoke.visible = p.damage > 0.72

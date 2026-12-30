@@ -1,6 +1,7 @@
 import {
   surfaceAt,
   surfaces,
+  westHighway,
   southernHighway,
   highway,
   circles,
@@ -23,6 +24,17 @@ export const spawn = (spec = fleet[0]) => ({
   damage: 0,
   dirt: 0,
   bounce: 0,
+  roll: 0,
+  pitch: 0,
+  rollRate: 0,
+  pitchRate: 0,
+  stroke: 0,
+  flip: 0,
+  spin: 0,
+  lift: 0,
+  vertical: 0,
+  upsideDown: false,
+  impactSide: 0,
   wet: 0,
   grit: 0,
   front: 0,
@@ -76,21 +88,29 @@ export class Obstacles {
   }
 }
 
-function resolve(p, nx, nz, depth) {
+function resolve(p, nx, nz, depth, car) {
   p.x += nx * depth
   p.z += nz * depth
   const s = Math.sin(p.yaw),
     c = Math.cos(p.yaw)
   const forward = nx * s - nz * c,
     lateral = nx * c + nz * s
-  const hit = forward * p.v + lateral * p.side
+  const moving = Number.isFinite(car?.v)
+  const relative = moving ? car.v * (nx * Math.sin(car.yaw) - nz * Math.cos(car.yaw)) : 0
+  const hit = forward * p.v + lateral * p.side - relative
   if (hit < 0) {
     if (-hit > p.impact) {
       p.impact = -hit
+      p.impactSide = lateral
       p.contact = Math.abs(forward) < 0.55 ? 'sideDamage' : forward < 0 ? 'front' : 'rear'
     }
-    p.v -= 1.12 * hit * forward
-    p.side -= 1.12 * hit * lateral
+    const impulse = hit * (moving ? 0.57 : 1.12)
+    p.v -= impulse * forward
+    p.side -= impulse * lateral
+    if (moving) {
+      car.v = Math.max(0, car.v + impulse * (nx * Math.sin(car.yaw) - nz * Math.cos(car.yaw)))
+      if (car.at != null) car.damage = Math.min(1, car.damage + Math.max(0, -hit - 3) * 0.016)
+    }
   }
 }
 
@@ -116,6 +136,7 @@ function collide(p, world, traffic) {
       } else resolve(p, 0, z >= 0 ? 1 : -1, box.d - Math.abs(z) + 0.96)
     }
     for (const car of traffic) {
+      if (car.finish != null) continue
       if (Math.abs(p.x - car.x) > 10 || Math.abs(p.z - car.z) > 10) continue
       const half = (car.length ?? 4.1) * 0.5 - 0.95
       const end = clamp(
@@ -127,13 +148,55 @@ function collide(p, world, traffic) {
         const x = p.x + s * offset - car.x - end * Math.sin(car.yaw)
         const z = p.z - c * offset - car.z + end * Math.cos(car.yaw)
         const d = Math.hypot(x, z)
-        if (d > 0 && d < 1.92) resolve(p, x / d, z / d, 1.92 - d)
+        if (d > 0 && d < 1.92) resolve(p, x / d, z / d, 1.92 - d, car)
       }
     }
   }
 }
 
+// Damped suspension, advanced at the same fixed frequency as tyre forces.
+function suspension(p, dt, angle, rough) {
+  const k = 1 + (p.spec.suspension ?? 0) * 0.22
+  const roll = (clamp((angle * p.v) / dt, -19, 19) * 0.0042) / k
+  const pitch = (clamp(p.accel, -15, 12) * 0.004) / k
+  p.rollRate += ((roll - p.roll) * 122 * k - p.rollRate * 13) * dt
+  p.pitchRate += ((pitch - p.pitch) * 146 * k - p.pitchRate * 15) * dt
+  p.roll = clamp(p.roll + p.rollRate * dt, -0.14, 0.14)
+  p.pitch = clamp(p.pitch + p.pitchRate * dt, -0.12, 0.12)
+  const excitation =
+    rough *
+    Math.min(0.072, Math.abs(p.v) * 0.004) *
+    (Math.sin(0.81 * p.x + 1.6 * p.z) + 0.42 * Math.cos(2.4 * p.x - 0.72 * p.z))
+  p.stroke += ((excitation - p.bounce) * 390 * k - 21 * p.stroke) * dt
+  p.bounce = clamp(p.bounce + p.stroke * dt, -0.085, 0.095)
+  if (p.impact > 12 && !p.lift && !p.spin && !p.upsideDown) {
+    p.vertical = Math.min(4.4, (p.impact - 12) * 0.113)
+    p.pitchRate = p.contact === 'front' ? -1.35 : 0.9
+    p.rollRate = p.impactSide * 1.6
+    if (p.impact > 33 && Math.abs(p.impactSide) > 0.46)
+      p.spin = -Math.sign(p.impactSide) * Math.min(5.2, p.impact * 0.117)
+  }
+  if (p.lift > 0 || p.vertical > 0) {
+    p.vertical -= 9.81 * dt
+    p.lift = Math.max(0, p.lift + p.vertical * dt)
+    if (!p.lift) {
+      p.stroke = -0.6
+      p.vertical = 0
+    }
+  }
+  if (p.spin) {
+    p.flip += p.spin * dt
+    if (Math.abs(p.flip) >= Math.PI) {
+      p.flip = Math.sign(p.spin) * Math.PI
+      p.upsideDown = true
+      p.spin = 0
+    }
+  }
+}
 export function drive(p, input, dt, world, traffic = []) {
+  if (p.spin || p.upsideDown || p.lift > 0.08)
+    input = { up: false, down: false, left: false, right: false, hand: p.upsideDown }
+
   const spec = p.spec
   if (
     !p.surface ||
@@ -149,13 +212,6 @@ export function drive(p, input, dt, world, traffic = []) {
   const inertia = clamp(1350 / spec.mass, 0.76, 1.26)
   const grip = (p.gripFactor = damp(p.gripFactor ?? traction, traction * (1 - 0.055 * p.wet), 12, dt))
   p.grit = damp(p.grit, rough, 12, dt)
-  p.bounce = damp(
-    p.bounce,
-    (rough * Math.min(0.086, Math.abs(p.v) * 0.005) * Math.sin(2.4 * p.x + 1.6 * p.z)) /
-      (1 + (spec.suspension ?? 0) * 0.15),
-    24,
-    dt,
-  )
   const gas = Number(input.up) - Number(input.down)
   const speed = Math.abs(p.v)
   const turn = Number(input.right) - Number(input.left)
@@ -192,9 +248,16 @@ export function drive(p, input, dt, world, traffic = []) {
   p.yaw += angle
   // Rotate momentum into the new body frame before applying tyre grip.
   const forward = p.v * Math.cos(angle) + p.side * Math.sin(angle)
-  p.side = damp(p.side * Math.cos(angle) - p.v * Math.sin(angle), 0, input.hand ? 1.55 : spec.grip * grip, dt)
+  p.side = damp(
+    p.side * Math.cos(angle) - p.v * Math.sin(angle),
+    0,
+    input.hand
+      ? 1.55
+      : spec.grip * grip * (1 - 0.18 * p.sideDamage) * (1 - Math.min(0.14, Math.abs(p.pitch) * 2)),
+    dt,
+  )
   p.v = forward
-  if (world.height && !inCore(p.x, p.z)) {
+  if (world.height) {
     const rise = world.height(p.x + Math.sin(p.yaw), p.z - Math.cos(p.yaw)) - world.height(p.x, p.z)
     if (speed > 0.4) p.v -= 9.81 * rise * dt
   }
@@ -209,6 +272,7 @@ export function drive(p, input, dt, world, traffic = []) {
     p[p.contact] = Math.min(1, p[p.contact] + severity)
     p.accel = 0
   }
+  suspension(p, dt, angle, rough)
   // Sample resolved displacement, including lateral slide. Recovery never contributes.
   const dy = world.height ? world.height(p.x, p.z) - world.height(x, z) : 0
   p.travel = Math.hypot(p.x - x, p.z - z, dy)
@@ -386,6 +450,7 @@ export function makeTraffic() {
   const route = lane(spine).concat(lane([...spine].reverse()))
   flow(route, 8, 18)
   flow(lane(southernHighway).concat(lane([...southernHighway].reverse())), 14, 19)
+  flow(lane(westHighway).concat(lane([...westHighway].reverse())), 6, 15)
   cars.forEach((car, id) => {
     if (id % 19 === 9) {
       car.type = 'truck'
@@ -427,7 +492,7 @@ function allowedSpeed(car, dx, dz, time) {
   return limit
 }
 
-export function moveTraffic(cars, player, stepTime, time = 0, frame = 0) {
+export function moveTraffic(cars, player, stepTime, time = 0, frame = 0, rivals = null) {
   // Spatial buckets prevent quadratic work as traffic density grows.
   const cells = new Map()
   for (const car of cars) {
@@ -472,6 +537,7 @@ export function moveTraffic(cars, player, stepTime, time = 0, frame = 0) {
       limit = Math.min(limit, Math.sqrt(Math.max(0, gap * 10)))
     }
     yieldTo(player)
+    if (rivals) for (const r of rivals) if (r.finish === null) yieldTo(r)
     for (let i = -1; i <= 1; i++)
       for (let j = -1; j <= 1; j++) {
         const group = cells.get(car.cell + i * 512 + j)

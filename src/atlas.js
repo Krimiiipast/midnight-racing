@@ -1,8 +1,8 @@
+import { eligibility } from './competition.js'
 import { stops } from './transit.js'
 import { directions, zoneAt, zones, streets, distance, inMap } from './navigation.js'
 import { roads, places, services, river, circles, lots, border } from './roads.js'
 import { roadsX, roadsZ, width, clamp } from './drive.js'
-import { earned, condition } from './profile.js'
 
 const $ = (s) => document.querySelector(s)
 const green = '#d2ff28',
@@ -40,6 +40,8 @@ function base(world) {
     123,
     '#184c68',
   )
+  c.fillStyle = '#17587c'
+  c.fillRect(-565, -381, 1130, 44)
   for (const { path: line, w } of roads) path(c, line, w, w <= 8 ? '#dca360' : '#8f9ea3')
   c.fillStyle = '#66767f'
   for (const l of lots) c.fillRect(l.x - l.w / 2, l.z - l.d / 2, l.w, l.d)
@@ -119,7 +121,7 @@ export function atlas(world, p, events) {
   function areaText() {
     const area = zone ?? zoneAt(p)
     const all = events.available.filter((e) => zoneAt(e) === area)
-    const open = all.filter((e) => earned(profile, e.unlock))
+    const open = all.filter((e) => !eligibility(profile, e, p.spec))
     const finished = all.filter((e) => profile.done.includes(e.id)).length
     const tasks = all.length + 1,
       done = finished + Number(profile.visited.includes(area))
@@ -131,6 +133,8 @@ export function atlas(world, p, events) {
       open.filter((e) => e.race).length +
       '　Задания ' +
       open.filter((e) => !e.race).length +
+      '　Сервисы ' +
+      services.filter((l) => zoneAt(l) === area).length +
       '　Пройдено ' +
       finished +
       '/' +
@@ -157,20 +161,16 @@ export function atlas(world, p, events) {
       ...services.map((l) => ({
         ...l,
         color: l.kind === 'fuel' ? amber : cyan,
-        icon: l.kind === 'fuel' ? 'А' : l.kind === 'wash' ? 'М' : 'С',
+        icon: l.kind === 'dealer' ? 'Д' : l.kind === 'fuel' ? 'А' : l.kind === 'wash' ? 'М' : 'С',
       })),
       ...events.available.map((c) => {
-        const locked = !earned(profile, c.unlock)
+        const locked = eligibility(profile, c, p.spec)
         const done = profile.done.includes(c.id)
         return {
           ...c,
           color: locked ? '#8a8d98' : c.race ? amber : violet,
           icon: locked ? '×' : done ? '✓' : c.race ? '⚑' : '!',
-          name:
-            c.name +
-            ' · ' +
-            c.kind +
-            (locked ? ' · ' + condition(profile, c.unlock) : done ? ' · Пройдено' : ''),
+          name: c.name + ' · ' + c.kind + (locked ? ' · ' + locked : done ? ' · Пройдено' : ''),
         }
       }),
     ]

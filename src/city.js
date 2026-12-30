@@ -1,3 +1,4 @@
+import { diagonals, quay, arch, closest, elevation } from './roads.js'
 import { outskirts } from './outskirts.js'
 import * as T from 'three'
 import { roadsX, roadsZ, width, green, Obstacles, randomSeed } from './drive.js'
@@ -140,10 +141,17 @@ export function buildCity(scene, trees, sky) {
     blending: T.AdditiveBlending,
     depthWrite: false,
   })
-  function streetLight(night, wet) {
-    amber.opacity = night ? 0.59 : 0.19
-    glow.opacity = night ? 0.77 : 0.54
-    road.material.reflectivity = (night ? 0.049 : 0.072) + wet * 0.17
+  const streak = amber.clone()
+  streak.userData.detail = true
+  function streetLight(day, wet, reflections) {
+    const night = 1 - T.MathUtils.smoothstep(day, 0.14, 0.76)
+    streak.opacity = reflections ? (0.24 + 0.65 * night) * wet : 0
+    streak.visible = streak.opacity > 0.015
+    bright.color.setScalar(0.76 + 0.24 * night)
+
+    amber.opacity = 0.12 + 0.52 * night
+    glow.opacity = 0.22 + 0.59 * night
+    road.material.reflectivity = reflections ? 0.04 + 0.029 * day + wet * 0.17 : 0
     road.material.color.setScalar(1 - 0.24 * wet)
     road.material.shininess = 28 + 38 * wet
   }
@@ -192,7 +200,26 @@ export function buildCity(scene, trees, sky) {
     }
   }
 
+  const place = add
+  function lightPool(x, z, axis, col) {
+    const y = elevation(x, z) + 0.082
+    const rx = -Math.PI / 2 + Math.atan((elevation(x, z - 2) - elevation(x, z + 2)) / 4)
+    const rz = Math.atan((elevation(x + 2, z) - elevation(x - 2, z)) / 4)
+    const slope = new T.Euler().setFromRotationMatrix(
+      new T.Matrix4().makeRotationZ(rz).multiply(new T.Matrix4().makeRotationX(rx)),
+      'YXZ',
+    )
+    const stamp = (mat, w, d) =>
+      add(flat, mat, col, x, y, z, axis ? d : w, axis ? w : d, 1, slope.y, slope.x, slope.z)
+    stamp(amber, 11, 15)
+    stamp(streak, 1.32, 14)
+  }
   function lamp(x, z, axis, side) {
+    const y = elevation(x, z)
+    const add = (shape, m, c, u, h, v, ...rest) => place(shape, m, c, u, h + y, v, ...rest)
+    const box = (...args) => add(block, lit, ...args),
+      pole = (...args) => add(post, lit, ...args),
+      detail = (...args) => add(block, details, ...args)
     const dx = axis ? 0 : -side,
       dz = axis ? -side : 0
     pole(iron, x, 4.2, z, 0.17, 8.4, 0.17)
@@ -217,15 +244,98 @@ export function buildCity(scene, trees, sky) {
       axis ? 0 : -side * 0.57,
     )
     detail(0x887558, x, 0.35, z, 0.45, 0.6, 0.45)
-    add(flat, amber, 0xff9f40, lx, 0.038, lz, axis ? 15 : 11, axis ? 11 : 15, 1, 0, -Math.PI / 2)
-    add(flat, glow, 0xffbb60, lx, 0.039, lz, axis ? 8 : 0.58, axis ? 0.58 : 8, 1, 0, -Math.PI / 2)
+    lightPool(lx, lz, axis, 0xffac55)
     world.add(x, z, 0.26, 0.26)
   }
   glow.side = T.DoubleSide
   glow.forceSinglePass = true
 
   // Axis 0 runs north to south, axis 1 runs west to east.
+  // Build arched decks on the same height curve used for suspension and GPS gates.
+  function bridge(x) {
+    const w = width(x),
+      half = w / 2
+    const shape = new T.PlaneGeometry(w + 3.6, 64, 1, 32)
+    const { position, uv } = shape.attributes
+    for (let i = 0; i < position.count; i++) {
+      position.setZ(i, arch(quay - position.getY(i)) + 0.006)
+      uv.setXY(i, (uv.getX(i) * (w + 3.6)) / 1152, (uv.getY(i) * 64) / 1152)
+    }
+    shape.computeVertexNormals()
+    const deck = new T.Mesh(shape, road.material)
+    deck.rotation.x = -Math.PI / 2
+    deck.position.set(x, 0, quay)
+    deck.receiveShadow = true
+    scene.add(deck)
+    for (const side of [-1, 1]) {
+      const a = x + side * (half + 1.53)
+      world.add(a, quay, 0.41, 64)
+      for (let t = -30; t < 32; t += 4) {
+        const z = quay + t,
+          h = arch(z),
+          r = Math.atan((arch(z - 2) - arch(z + 2)) / 4)
+        pole(iron, a, h + 0.59, z, 0.16, 1.27, 0.16)
+        box(iron, a, h + 1.14, z, 0.18, 0.16, 4.1, 0, r)
+        box(0x998e81, a, h - 0.89, z, 0.5, 2.4, 4.08, 0, r)
+        for (const offset of [0.15, half - 0.39])
+          detail(cream, x + side * offset, h + 0.039, z, 0.13, 0.021, 4.04, 0, r)
+        if (t % 8 === -2 || t % 8 === 6) add(block, bright, 0xffcb76, a, h + 1.27, z, 0.2, 0.13, 0.2)
+      }
+    }
+  }
+  const spans = new T.MeshPhongMaterial({
+    color: 0x37536b,
+    envMap: sky,
+    reflectivity: 0.42,
+    combine: T.MixOperation,
+    shininess: 85,
+    bumpMap: groundMap,
+    bumpScale: 0.18,
+  })
+  for (const x of roadsX) bridge(x)
+  function embankment(i, x, w) {
+    const span = w - 3.1
+    add(block, spans, 0xaccfe8, x, 0.014, quay, span, 0.06, 44)
+    world.add(x, quay, span, 44)
+    for (const side of [-1, 1]) {
+      const a = quay + side * 22.2
+      box(0x998f82, x, 0.12, a + side * 12.7, w - 3, 0.23, 25.4)
+      box(0xbab5a6, x, 0.4, a, span, 0.65, 0.55)
+      box(iron, x, 1.22, a, span, 0.13, 0.17)
+      for (let u = -span / 2 + 1; u < span / 2; u += 3) detail(iron, x + u, 0.95, a, 0.11, 0.73, 0.11)
+      for (let u = -span / 2 + 11; u < span / 2 - 9; u += 23) {
+        const px = x + u
+        pole(iron, px, 2.4, a + side * 1.6, 0.18, 4.8, 0.18)
+        add(dome, bright, 0xffdf96, px, 4.94, a + side * 1.6, 0.67, 0.91, 0.67)
+        add(flat, glow, 0xffba57, px, 4.94, a + side * 1.6, 3, 3, 1)
+        add(flat, amber, 0xffab48, px, 0.066, a - side * 7, 2.6, 14, 1, 0, -Math.PI / 2)
+        world.add(px, a + side * 1.6, 0.28, 0.28)
+        if (side < 0 || i !== 4) tree(px + 3, a + side * 13, 8 + rand() * 5)
+        detail(0x874329, px + 5, 0.67, a + side * 3, 3.8, 0.21, 0.65)
+        for (const d of [4, 6]) detail(iron, px + d, 0.44, a + side * 3, 0.22, 0.46, 0.54)
+      }
+    }
+    if (i === 4) fort(x, quay + 36, w - 32)
+    if (i === 2 || i === 5) {
+      box(iron, x, 0.55, quay + 14, 21, 1.02, 6)
+      box(cream, x, 1.69, quay + 14, 17, 1.31, 5.4)
+      box(0x226281, x, 2.62, quay + 14, 18, 0.59, 5.9)
+      for (let u = -7; u <= 7; u += 2)
+        for (const d of [-1, 1])
+          add(block, bright, 0xffce81, x + u, 1.84, quay + 14 + d * 2.73, 1.48, 0.67, 0.08)
+    }
+  }
+  const shortcuts = diagonals.map(([[a, c], [b, d]]) => ({
+    a,
+    b,
+    c,
+    d,
+    w: 11,
+    length: Math.hypot(a - b, c - d),
+  }))
+  const onShortcut = (x, z) => closest(x, z, shortcuts).dist < 6.4
   function street(axis, n, start, end) {
+    const crossing = !axis && start === -415
     const a = start + width(start) / 2,
       b = end - width(end) / 2,
       len = b - a,
@@ -234,6 +344,7 @@ export function buildCity(scene, trees, sky) {
     const coord = (u, v) => (axis ? [v, n + u] : [n + u, v])
     function line(u, v, w, d, color = 0xccc6b3, y = 0.014) {
       const [x, z] = coord(u, v)
+      if (crossing && Math.abs(z - quay) < 32) return
       add(flat, markings, color, x, y, z, axis ? d : w, axis ? w : d, 1, 0, -Math.PI / 2)
     }
     for (const side of [-1, 1]) {
@@ -242,13 +353,20 @@ export function buildCity(scene, trees, sky) {
       if (half > 8) for (let v = a + 9; v < b - 7; v += 8) line(side * 5.25, v, 0.17, 3.5)
       const count = Math.ceil(len / 36)
       for (let j = 0; j < count; j++) {
-        lamp(...coord(side * (half + 1.25), a + ((j + 0.5) * len) / count), axis, side)
+        const [px, pz] = coord(side * (half + 1.25), a + ((j + 0.5) * len) / count)
+        if (!onShortcut(px, pz)) lamp(px, pz, axis, side)
       }
       for (let v = a + 7; v < b - 4; v += 10 + rand() * 4) {
-        if (Math.abs(v - mid) > 6 && !(n === 0 && !axis && v > 45 && v < 61))
+        if (
+          (!crossing || Math.abs(v - mid) > 34) &&
+          !onShortcut(...coord(side * (half + 3), v)) &&
+          Math.abs(v - mid) > 6 &&
+          !(n === 0 && !axis && v > 45 && v < 61)
+        )
           tree(...coord(side * (half + 3 + rand() * 1.8), v))
       }
       // Benches, bus shelters and route boards sit between the tree rows.
+      if (crossing) continue
       if (half > 8 && side > 0) {
         const [px, pz] = coord(side * (half + 2.9), mid)
         const prop = (color, off, y, v, w, h, d) =>
@@ -310,6 +428,7 @@ export function buildCity(scene, trees, sky) {
       for (let u = -half + 1; u < half - 0.6; u += 1.1) line(u, v, 0.54, 3.25)
       const side = (v < mid ? -1 : 1) * (axis ? -1 : 1)
       const [sx, sz] = coord(side * (half + 0.74), v + (v < mid ? 2 : -2))
+      if (onShortcut(sx, sz)) continue
       pole(iron, sx, 2.12, sz, 0.148, 4.2, 0.148)
       detail(iron, sx, 4.25, sz, axis ? 0.41 : 0.66, 1.38, axis ? 0.66 : 0.41)
       for (let k = 0; k < 2; k++) {
@@ -412,6 +531,19 @@ export function buildCity(scene, trees, sky) {
   }
 
   function cathedral(x, z) {
+    // Retaining walls and steps of Cathedral Hill.
+    for (let h = 0; h < 5; h++)
+      box(h % 2 ? 0x687342 : 0xac9776, x, h * 1.3 + 0.68, z, 55 - h * 3, 1.36, 51 - h * 3)
+    world.add(x, z, 55, 51, true)
+    for (let k = 0; k < 23; k++) box(cream, x, 6.45 - k * 0.276, z - 19 - k * 0.6, 10, 0.34, 0.7)
+    world.add(x, z - 28, 10, 10)
+    buildCathedral(x, z, (shape, material, col, u, h, v, ...dim) =>
+      add(shape, material, col, u, h + 6.5, v, ...dim),
+    )
+  }
+  function buildCathedral(x, z, add) {
+    const box = (...args) => add(block, lit, ...args),
+      pole = (...args) => add(post, lit, ...args)
     const jade = 0x438083,
       gold = 0xf7b546
     world.add(x, z, 34, 32, true)
@@ -482,6 +614,40 @@ export function buildCity(scene, trees, sky) {
         z = (top + bottom) / 2,
         w = right - left,
         d = bottom - top
+      if (j === 1) {
+        embankment(i, x, w)
+        continue
+      }
+      const diagonal = shortcuts.find(({ a, c }) => a === roadsX[i] && c === roadsZ[j + 1])
+      if (diagonal) {
+        const { a, b, c, d, length } = diagonal
+        const angle = Math.atan2(c - d, b - a)
+        const cx = (a + b) / 2,
+          cz = (c + d) / 2
+        box(0x777248, x, 0.008, z, w, 0.012, bottom - top)
+        box(0x908679, cx, 0.019, cz, length - 18, 0.025, 15, angle)
+        box(0x44434a, cx, 0.036, cz, length - 18, 0.026, 11, angle)
+        for (let l = 21; l < length - 21; l += 8) {
+          const u = a + l * Math.cos(angle),
+            v = c - l * Math.sin(angle)
+          detail(cream, u, 0.06, v, 4, 0.013, 0.16, angle)
+          if ((l - 21) % 32 === 0)
+            for (const side of [-1, 1]) {
+              const px = u + side * 7 * Math.sin(angle),
+                pz = v + side * 7 * Math.cos(angle)
+              if (px > left + 2 && px < right - 2 && pz > top + 2 && pz < bottom - 2) lamp(px, pz, 0, side)
+            }
+        }
+        for (const side of [-1, 1]) {
+          house(x + side * (w * 0.5 - 23), z + side * ((bottom - top) * 0.5 - 18), 29, 16, 3, old, side)
+          for (let n = 0; n < 9; n++) {
+            const u = x + side * rand() * (w * 0.5 - 7),
+              v = z + side * rand() * ((bottom - top) * 0.5 - 7)
+            if (!onShortcut(u, v) && Math.abs(v - z) < (bottom - top) * 0.5 - 32) tree(u, v)
+          }
+        }
+        continue
+      }
       box(0x827974, x, 0.044, z, w, 0.088, d)
       for (const side of [-1, 1]) {
         box(0xb0a99b, x + side * (w / 2 - 0.15), 0.065, z, 0.3, 0.13, d)
@@ -508,7 +674,7 @@ export function buildCity(scene, trees, sky) {
         for (const k of [-1, 1]) lamp(hall + 25 * k, z + 14, 0, k)
         continue
       }
-      const center = i === 4 && j === 3
+      const center = i === 4 && j === 2
       if (center || i === 1 || ((i * 3 + j) % 9 === 4 && j !== 4)) {
         box(0x777337, x, 0.1, z, w - 13, 0.045, d - 13)
         box(0xb7aa93, x, 0.127, z, w - 12, 0.01, 6)
@@ -583,7 +749,23 @@ export function buildCity(scene, trees, sky) {
         }
       }
     }
-  outskirts({ world, add, box, pole, detail, block, lit, bright, roof, dome, walls, forest, species, lamp })
+  outskirts({
+    world,
+    add,
+    box,
+    pole,
+    detail,
+    block,
+    lit,
+    bright,
+    roof,
+    dome,
+    walls,
+    forest,
+    species,
+    lamp,
+    lightPool,
+  })
   for (const [i, l] of world.alleys.entries())
     if (i % 3 !== 0) {
       const x = l.x + 2.6,

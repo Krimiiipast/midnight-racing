@@ -1,3 +1,4 @@
+import { fleet } from './fleet.js'
 import { parts } from './profile.js'
 import { alignSlope } from './roads.js'
 import * as T from 'three'
@@ -98,7 +99,7 @@ function shell(parent, mat, stations, base) {
   geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
   geo.setIndex(idx)
   geo.computeVertexNormals()
-  part(parent, geo, mat)
+  part(parent, geo, mat).userData.shell = true
 }
 
 function rod(group, mat, a, b, size) {
@@ -112,6 +113,7 @@ function tire(style) {
     part(wheel, new T.CylinderGeometry(r, r, h, 32), mat, x).rotation.z = Math.PI / 2
   }
   cylinder(0.365, 0.285, rubber, 0)
+  for (const x of [-0.088, -0.03, 0.03, 0.088]) cylinder(0.368, 0.013, black, x)
   cylinder(0.28, 0.296, rim, 0)
   cylinder(0.253, 0.304, black, 0)
   cylinder(0.078, 0.34, rim, 0)
@@ -182,7 +184,7 @@ export function factoryCar(spec) {
   return models.get(spec.id)
 }
 
-export function buildCar(spec) {
+export function buildCar(spec, forTraffic = false) {
   const mini = spec.id === 'mini',
     pony = spec.id === 'pony',
     classic = spec.id === 'classic',
@@ -321,14 +323,23 @@ export function buildCar(spec) {
   const top = sport ? 0.68 : 0.72
   const windows = glass.clone()
   windows.transparent = true
-  windows.opacity = 0.72
+  windows.opacity = 0.63
+  windows.envMapIntensity = 1.64
   windows.depthWrite = false
   windows.color.setHex(0x294158)
+  // Window seals, bucket seats, dashboard and a second bank of head restraints.
   const leather = metal(0x241e20, 0.08, 0.8)
   for (const s of [-1, 1]) {
     box(body, leather, 0.4 * s, belt + 0.055, 0.27, 0.54, 0.42, 0.185, 0.07).rotation.x = 0.17
     box(body, leather, 0.4 * s, Math.min(high - 0.133, belt + 0.289), 0.314, 0.31, 0.173, 0.166, 0.064)
   }
+  if (four)
+    for (const side of [-1, 1]) {
+      box(body, leather, side * 0.4, belt + 0.054, 0.88, 0.57, 0.45, 0.17, 0.07)
+      box(body, leather, side * 0.4, belt + 0.28, 0.91, 0.29, 0.17, 0.14, 0.05)
+    }
+  box(body, black, 0, high - 0.12, front + 0.18, 0.32, 0.102, 0.056, 0.02)
+  box(body, rim, 0, high - 0.115, front + 0.21, 0.274, 0.075, 0.016)
   box(body, black, 0, belt - 0.026, -0.922, 1.52, 0.189, 0.423, 0.066)
   part(body, new T.TorusGeometry(0.164, 0.019, 7, 28), black, -0.4, belt + 0.064, -0.6).rotation.x = -0.42
   shell(
@@ -410,6 +421,16 @@ export function buildCar(spec) {
     }
     strut(black, [0.986, 0.32, -1], [0.96, 0.307, 0], 0.014)
     strut(black, [0.96, 0.307, 0], [1.01, 0.32, 1], 0.014)
+    for (const z of [four ? 0.08 : 0.72, ...(four ? [1.09] : [])]) {
+      strut(black, [0.987, 0.24, z], [1.002, belt - 0.12, z + 0.041], 0.012)
+    }
+    b(black, 1.003, belt - 0.108, 0, 0.023, 0.022, 2.24)
+    if (!retro) b(headlights, 0.698, nose - 0.01, -2.36, 0.41, 0.018, 0.019).rotation.y = -side * 0.16
+    for (const z of [-1.47, 1.48]) {
+      part(body, new T.TorusGeometry(0.389, 0.014, 5, 28, Math.PI), black, side * 1.03, 0.35, z).rotation.y =
+        (side * Math.PI) / 2
+      if (!forTraffic) b(red, 1.049, 0.38, z + 0.17, 0.03, 0.184, 0.076, 0.013)
+    }
     b(glass, 1.025, belt + 0.025, -0.722, 0.17, 0.061, 0.023, 0.009)
     b(rim, 0.687, nose - 0.16, -2.36, 0.355, 0.014, 0.028)
     if (retro) {
@@ -500,7 +521,7 @@ export function buildCar(spec) {
     light.rotation.x = -Math.PI / 2
     beams.push(light)
   }
-  weld(body)
+  if (!forTraffic) weld(body)
   const extras = []
   for (const [key, side] of [
     ['front', -1],
@@ -551,6 +572,7 @@ export function buildCar(spec) {
       part(kit, new T.CircleGeometry(0.069, 24), black, x, 0.226, 2.45)
     }
   }
+  if (forTraffic) return { root, body, extras, paintwork }
   for (const { group } of extras) weld(group)
   const fire = new T.Group()
   body.add(fire)
@@ -585,15 +607,20 @@ export function buildCar(spec) {
   }
   const panel = body.children.find((m) => m.material === paintwork).geometry.attributes.position
   const original = panel.array.slice()
-  const scratches = new T.Group()
+  const scratches = new T.Group(),
+    scuffs = new T.Group(),
+    noseChips = new T.Group()
   for (const side of [-1, 1])
     for (let i = 0; i < 6; i++) {
       const y = 0.42 + i * 0.028
       rod(scratches, rim, [side * 0.991, y, 0.73], [side * 0.968, y + 0.067, 0.11 + i * 0.057], 0.013)
-      rod(scratches, rim, [side * 0.37, y, 2.329], [side * 0.83, y - 0.045, 2.302], 0.009)
+      rod(noseChips, rim, [side * 0.42, y, -2.337], [side * 0.79, y + 0.03, -2.318], 0.011)
+      rod(scuffs, rim, [side * 0.37, y, 2.329], [side * 0.83, y - 0.045, 2.302], 0.009)
     }
   weld(scratches)
-  body.add(scratches)
+  weld(scuffs)
+  weld(noseChips)
+  body.add(scratches, scuffs, noseChips)
   const cracks = new T.Group()
   body.add(cracks)
   const shard = new T.LineBasicMaterial({ color: 0xddfaff, transparent: true, opacity: 0.73 })
@@ -634,8 +661,9 @@ export function buildCar(spec) {
   let time = 0,
     previous = -1
   function damage(p) {
-    if (previous === p.damage) return
-    previous = p.damage
+    const stamp = p.front + 3 * p.rear + 7 * p.sideDamage + 11 * p.damage
+    if (previous === stamp) return
+    previous = stamp
     for (let i = 0; i < original.length; i += 3) {
       const x = original[i],
         y = original[i + 1],
@@ -656,10 +684,12 @@ export function buildCar(spec) {
         group.rotation.z = p[key] * 0.13
         group.position.y = -p[key] * 0.087
       }
-    scratches.visible = p.damage > 0.1
+    scratches.visible = p.sideDamage > 0.06
+    scuffs.visible = p.rear > 0.065
+    noseChips.visible = p.front > 0.065
     smoke.visible = p.damage >= 0.72
-    headlights.color.setHex(p.front > 0.38 ? 0x343338 : 0xfff3d9)
-    for (const beam of beams) beam.visible = p.front <= 0.38
+    headlights.color.setHex(p.front > 0.54 ? 0x343338 : 0xfff3d9)
+    beams.forEach((beam, i) => (beam.visible = p.front < (i ? 0.55 : 0.24)))
   }
   function update(p, dt) {
     time += dt
@@ -683,16 +713,16 @@ export function buildCar(spec) {
         s.material.opacity = 0.85 * (1 - age)
       })
     for (const wheel of wheels) {
+      wheel.userData.rest ??= wheel.position.y
+      wheel.position.y =
+        wheel.userData.rest +
+        (p.bounce ?? 0) * Math.sign(wheel.position.z) * 0.46 -
+        Math.min(0.06, p.lift ?? 0)
       wheel.children[0].rotation.x -= (p.v * dt) / 0.365
       if (wheel.position.z < 0) wheel.rotation.y = -p.steer * 0.4
     }
-    body.rotation.z = T.MathUtils.damp(
-      body.rotation.z,
-      (p.steer * Math.min(0.053, Math.abs(p.v) * 0.0027)) / (1 + (p.spec.suspension ?? 0) * 0.24),
-      7,
-      dt,
-    )
-    body.rotation.x = T.MathUtils.damp(body.rotation.x, p.accel * 0.003, 9, dt)
+    body.rotation.z = p.roll ?? 0
+    body.rotation.x = p.pitch ?? 0
     body.position.y = T.MathUtils.damp(
       body.position.y,
       (p.bounce ?? 0) -
@@ -701,56 +731,127 @@ export function buildCar(spec) {
       18,
       dt,
     )
-    halo.opacity = p.brake ? 1 : 0.54
+    halo.opacity = (p.brake ? 1 : 0.54) * (0.46 + 0.54 * (p.wet ?? 0))
+    for (const beam of beams) beam.material.opacity = 0.31 + 0.23 * (p.wet ?? 0)
     lamps.color.setHex(p.brake ? 0xff6542 : 0xff1d0b)
   }
   return { root, update, customize }
 }
 
 // Simplified sedans, hatchbacks, vans and low-slung coupes share welded geometry.
-export function sedan(color, variant = 0, far = false) {
-  const car = new T.Group(),
-    body = metal(color, 0.36, 0.33)
-  const [height, roofLength, offset] = [
-    [1.46, 2.64, 0.11],
-    [1.56, 3.01, 0.44],
-    [2.12, 3.44, 0.28],
-    [1.27, 2.19, 0.15],
-    [1.73, 3.17, 0.37],
-    [1.32, 2.32, -0.07],
-    [1.92, 3.61, 0.12],
-    [1.49, 2.44, -0.06],
-  ][variant]
-  const depth = variant === 1 ? 3.92 : 4.35
-  box(car, body, 0, 0.59, 0, 1.86, 0.79, depth, far ? 0 : 0.145)
-  box(car, glass, 0, (height + 0.78) / 2, offset, 1.68, height - 0.78, roofLength, far ? 0 : 0.195)
-  box(car, body, 0, height, offset, 1.52, 0.083, roofLength - 0.32)
-  if (variant === 6 || variant === 7) {
-    box(car, variant === 6 ? black : rim, 0, 0.44, 0, 1.94, 0.13, depth + 0.07)
-    for (const k of [-1, 1]) box(car, body, 0.82 * k, 1.29, -1.03, 0.095, 0.69, 0.095)
-  }
-  if (variant === 4) for (const x of [-0.6, 0.6]) box(car, black, x, height + 0.08, 0.39, 0.066, 0.071, 2.7)
-  if (variant === 5) box(car, body, 0, 1.11, 1.91, 1.7, 0.11, 0.29)
-  if (variant === 2) box(car, body, 0, 1.39, 0.97, 1.77, 1.32, 2.14)
-  for (const s of [-1, 1]) {
-    box(car, bulb, 0.61 * s, 0.726, -depth / 2, 0.463, 0.159, 0.05)
-    box(car, red, 0.64 * s, 0.756, depth / 2, 0.421, 0.196, 0.05)
-    if (far) continue
-    box(car, body, 0.82 * s, (height + 0.88) / 2, offset, 0.073, height - 0.88, 0.13)
-    for (const z of [-1.32, 1.32]) {
-      part(car, new T.CylinderGeometry(0.353, 0.353, 0.24, 10), rubber, s * 0.851, 0.356, z).rotation.z =
-        Math.PI / 2
-      part(car, new T.CylinderGeometry(0.216, 0.216, 0.25, 10), rim, s * 0.852, 0.356, z).rotation.z =
-        Math.PI / 2
+// Bake the garage shell into a few material batches. Distant cars use the
+// very same contours, glass and lamps, dropping small trim and interior parts.
+const shells = new Map(),
+  finishes = new Map(),
+  axles = new Map()
+const trimMat = new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.37, roughness: 0.43 })
+const lampMat = new T.MeshBasicMaterial({ vertexColors: true })
+function bake(nodes, paintwork, far) {
+  const buckets = [[], [], []]
+  for (const m of nodes) {
+    if (!m.isMesh || m.material.blending === T.AdditiveBlending) continue
+    const mat = m.material
+    const emissive = mat.isMeshBasicMaterial && !mat.map
+    if (far && !emissive && !m.userData.shell) {
+      if (mat !== paintwork && mat !== glass && m.geometry.type !== 'CylinderGeometry') continue
+      if (m.position.y < 0.15 || m.geometry.type === 'TorusGeometry') continue
     }
+    m.updateMatrix()
+    let g = m.geometry
+    if (g.type === 'RoundedBoxGeometry') {
+      const { width, height, depth } = g.parameters
+      g = new T.BoxGeometry(width, height, depth)
+    }
+    g = g.index ? g.toNonIndexed() : g.clone()
+    g.applyMatrix4(m.matrix)
+    const kind = mat === paintwork ? 0 : emissive ? 2 : 1
+    if (kind) {
+      const n = g.attributes.position.count,
+        colors = new Float32Array(3 * n)
+      for (let i = 0; i < n; i++) mat.color.toArray(colors, 3 * i)
+      g.setAttribute('color', new T.BufferAttribute(colors, 3))
+    }
+    buckets[kind].push(g)
   }
-  if (far) box(car, rubber, 0, 0.17, 0, 1.8, 0.29, depth - 0.6)
-  weld(car)
-  return car
+  return buckets.map((list) => (list.length ? mergeGeometries(list) : null))
 }
-
+function attach(parent, batches, finish) {
+  batches.forEach((g, i) => {
+    if (g) part(parent, g, [finish, trimMat, lampMat][i])
+  })
+}
+function wheelBatch(style, far) {
+  const key = style + ':' + far
+  if (!axles.has(key)) {
+    const group = new T.Group()
+    const disc = (r, w, m) =>
+      (part(group, new T.CylinderGeometry(r, r, w, far ? 10 : 20), m).rotation.z = Math.PI / 2)
+    disc(0.365, 0.27, rubber)
+    disc(0.265, 0.282, style === 2 ? black : rim)
+    if (!far) {
+      disc(0.228, 0.289, black)
+      const spokes = [6, 4, 9][style]
+      for (let i = 0; i < spokes; i++)
+        box(group, style === 2 ? metal(0x9d743e) : rim, 0, 0, 0, 0.301, 0.468, 0.033).rotation.x =
+          (i * Math.PI) / spokes
+      disc(0.062, 0.322, rim)
+    }
+    axles.set(key, bake(group.children, null, false))
+  }
+  return axles.get(key)
+}
+export function roadCar(spec, color, kit = 0, far = false) {
+  const key = [spec.id, kit, far].join(':')
+  if (!shells.has(key)) {
+    const raw = buildCar(spec, true)
+    const nodes = raw.body.children.filter((n) => n.isMesh)
+    for (const a of raw.extras)
+      if (a.n === (['wing', 'front', 'rear', 'skirts'].includes(a.key) ? kit : 0))
+        nodes.push(...a.group.children)
+    const batches = bake(nodes, raw.paintwork, far)
+    if (far) {
+      // Bake static wheels into the common trim batch beyond steering range.
+      const trim = [batches[1]]
+      for (const x of [-0.921, 0.921])
+        for (const z of [-1.47, 1.48]) {
+          trim.push(
+            wheelBatch(kit, true)[1]
+              .clone()
+              .scale(1, 1, 4.6 / spec.length)
+              .translate(x, 0.367, z),
+          )
+        }
+      batches[1] = mergeGeometries(trim.filter(Boolean))
+    }
+    shells.set(key, { scale: raw.root.scale.clone(), batches })
+  }
+  if (!finishes.has(color)) finishes.set(color, metal(color, 0.53, 0.27))
+  const root = new T.Group(),
+    data = shells.get(key)
+  root.scale.copy(data.scale)
+  attach(root, data.batches, finishes.get(color))
+  for (const x of [-0.921, 0.921])
+    for (const z of [-1.47, 1.48]) {
+      if (far) continue
+      const hub = new T.Group()
+      hub.name = z < 0 ? 'frontHub' : 'rearHub'
+      hub.position.set(x, 0.367, z)
+      hub.scale.z = 4.6 / spec.length
+      attach(hub, wheelBatch(kit, far), null)
+      root.add(hub)
+    }
+  return root
+}
+export function roll(model, v, dt, steer = 0) {
+  for (const hub of model.children)
+    if (hub.isGroup) {
+      hub.rotation.order = 'YXZ'
+      hub.rotation.x -= (v * dt) / 0.365
+      if (hub.name === 'frontHub') hub.rotation.y = steer
+    }
+}
 export function patrol() {
-  const model = sedan(0xf0f6ff)
+  const model = roadCar(fleet[1], 0xf0f6ff)
   const stripe = metal(0x1260a8, 0.4, 0.4)
   const lights = []
   for (const s of [-1, 1]) {
@@ -831,7 +932,12 @@ export function trafficPool(scene) {
         model:
           typeof key === 'string'
             ? coach(key.split('/')[0], key.endsWith('/1'))
-            : sedan(color, key % 8, key >= palette.length),
+            : roadCar(
+                fleet[[1, 2, 4, 0, 5, 1, 7, 9, 2, 10, 6, 3][key % 12]],
+                color,
+                (key % palette.length) % 5 === 0 ? 1 : 0,
+                key >= palette.length,
+              ),
       })
     }
     const group = cache.get(key)
@@ -839,7 +945,7 @@ export function trafficPool(scene) {
     scene.add(car)
     return car
   }
-  return (cars, p, range, lead) => {
+  return (cars, p, range, lead, dt = 0) => {
     for (const car of cars) {
       const dist = Math.hypot(car.x - p.x, car.z - p.z)
       const key =
@@ -863,6 +969,7 @@ export function trafficPool(scene) {
           car.z - car.v * Math.cos(car.yaw) * lead,
         )
         alignSlope(car.model, car)
+        if (!car.type && dist < 53) roll(car.model, car.v, dt)
       }
     }
   }

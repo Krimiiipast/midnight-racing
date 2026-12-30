@@ -361,5 +361,6 @@ export function tuned(spec, b) {
     grip: spec.grip * (1 + s * 0.08),
     turn: spec.turn * (1 + s * 0.04),
     suspension: s,
+    nitroLevel: b.nitro ?? 0,
   }
 }
