@@ -3,13 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Midnight Racing 0.5 CARBON — Смоленск</title>
+    <title>Midnight Racing 0.6 CARBON Evolution — Смоленск</title>
     <link rel="icon" href="./icon.svg" />
     <link rel="preload" href="./midnight.webp" as="image" />
   </head>
   <body>
     <svg width="0" height="0" style="position: absolute" aria-hidden="true">
-      <symbol id="pin" viewBox="0 0 24 24">
+      <symbol id="garageIcon" viewBox="0 0 24 24"><path d="M2 21V8L12 3l10 5v13M6 21V10h12v11M6 14h12M6 18h12"/></symbol><symbol id="slotIcon" viewBox="0 0 24 24"><path d="M4 3h12l5 5v13H3V3ZM8 3v6h8V3M7 21v-8h10v8"/></symbol><symbol id="graph" viewBox="0 0 24 24"><path d="M3 20h18M5 16v-6m7 6V3m7 13V7"/></symbol><symbol id="plusIcon" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol><symbol id="again" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/></symbol><symbol id="leaveIcon" viewBox="0 0 24 24"><path d="M11 3H4v18h7M9 12h12l-5-5m5 5-5 5"/></symbol><symbol id="go" viewBox="0 0 24 24"><path d="M6 3l14 9-14 9Z"/></symbol><symbol id="pin" viewBox="0 0 24 24">
         <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" />
         <circle cx="12" cy="10" r="2.8" />
       </symbol>
@@ -39,11 +39,7 @@
     </svg>
     <main id="menu">
       <header>
-        <div class="location">
-          <svg><use href="#pin" /></svg>Смоленск, Россия<i></i><svg><use href="#cloud" /></svg>+8°C
-        </div>
-        <div class="tools">
-          <button id="audio" aria-label="Звук" title="Звук">
+<div class="location"><svg><use href="#pin"/></svg>Смоленск</div><div class="tools"><button id="owned" aria-label="Гараж" title="Гараж"><svg><use href="#garageIcon"/></svg></button><button id="slots" aria-label="Сохранения" title="Сохранения"><svg><use href="#slotIcon"/></svg></button><button id="stats" aria-label="Статистика" title="Статистика"><svg><use href="#graph"/></svg></button><button id="settings" aria-label="Настройки" title="Настройки"><svg><use href="#gear"/></svg></button><button id="skyMenu" aria-label="Окружение" title="Окружение"><svg><use href="#cloud"/></svg></button><button id="audio" aria-label="Звук" title="Звук">
             <svg><use href="#sound" /></svg>
           </button>
           <button id="fullscreen" aria-label="Полный экран" title="Полный экран">
@@ -53,40 +49,8 @@
       </header>
       <section id="home">
         <h1>Midnight<span>Racing</span><em>Carbon</em></h1>
-        <div id="identity"></div>
-        <nav id="choices">
-          <button id="play" data-mode="hpa">
-            <svg><use href="#flag" /></svg><span>Продолжить игру</span
-            ><svg><use href="#arrows" /></svg></button
-          ><button id="fresh" data-mode="h">
-            <svg><use href="#arrows" /></svg><span>Новая игра</span><svg><use href="#arrows" /></svg></button
-          ><button id="slots" data-mode="ha">
-            <svg><use href="#vehicle" /></svg><span>Сохранения</span><svg><use href="#arrows" /></svg></button
-          ><button id="cars" data-mode="p">
-            <svg><use href="#vehicle" /></svg><span>Выбор автомобиля</span
-            ><svg><use href="#arrows" /></svg></button
-          ><button id="mapPause" data-mode="a">
-            <svg><use href="#pin" /></svg><span>Глобальная карта</span
-            ><svg><use href="#arrows" /></svg></button
-          ><button id="owned" data-mode="pa">
-            <svg><use href="#vehicle" /></svg><span>Гараж</span><svg><use href="#arrows" /></svg></button
-          ><button id="manual" data-mode="pa">
-            <svg><use href="#arrows" /></svg><span>Сохранить игру</span
-            ><svg><use href="#arrows" /></svg></button
-          ><button id="settings" data-mode="ha">
-            <svg><use href="#gear" /></svg><span>Настройки</span><svg><use href="#arrows" /></svg></button
-          ><button id="stats" data-mode="hpa">
-            <svg><use href="#flag" /></svg><span>Статистика</span><svg><use href="#arrows" /></svg></button
-          ><button id="controls" data-mode="a">
-            <svg><use href="#gear" /></svg><span>Управление</span><svg><use href="#arrows" /></svg></button
-          ><button id="about" data-mode="h">
-            <svg><use href="#pin" /></svg><span>Информация об игре</span
-            ><svg><use href="#arrows" /></svg></button
-          ><button id="exit" data-mode="pa">
-            <svg><use href="#arrows" /></svg><span>В главное меню</span><svg><use href="#arrows" /></svg>
-          </button>
-        </nav>
-        <div id="status" role="status" hidden></div>
+<div id="edition">Version 0.6</div>
+<div id="identity"></div><nav id="choices"><button id="play" data-mode="hpa"><svg><use href="#go"/></svg><span>Продолжить игру</span><svg><use href="#arrows"/></svg></button><button id="fresh" data-mode="h"><svg><use href="#plusIcon"/></svg><span>Новая игра</span><svg><use href="#arrows"/></svg></button><button id="cars" data-mode="hp"><svg><use href="#vehicle"/></svg><span>Выбор автомобиля</span><svg><use href="#arrows"/></svg></button><button id="mapPause" data-mode="a"><svg><use href="#pin"/></svg><span>Карта</span><svg><use href="#arrows"/></svg></button><button id="retry" data-mode="a"><svg><use href="#again"/></svg><span>Перезапустить событие</span><svg><use href="#arrows"/></svg></button><button id="exit" data-mode="pa"><svg><use href="#leaveIcon"/></svg><span>В главное меню</span><svg><use href="#arrows"/></svg></button></nav><div id="status" role="status" hidden></div>
       </section>
       <section id="panel" hidden>
         <h2 id="panelTitle"></h2>
@@ -102,40 +66,19 @@
         <div id="sheet"></div>
         <button id="closeRecords">‹　Назад</button>
       </section>
-      <section id="options" hidden>
-        <div class="tabs"><strong>Настройки</strong><button id="authors">Авторы</button></div>
-        <label
+      <section id="options" hidden><div id="settingTabs"><button data-tab="graphics">Графика</button><button data-tab="audio">Звук</button><button data-tab="input">Управление</button><button data-tab="game">Игра</button><button data-tab="environment">Окружение</button></div><div data-section="graphics"><h2>Графика</h2><label
           >Графика<select id="quality">
             <option value="0">Низкая</option>
             <option value="1" selected>Средняя</option>
             <option value="2">Высокая</option>
           </select></label
-        >
-        <label
-          >Освещение<select id="lighting">
-            <option value="night">Ночь</option>
-            <option value="dawn">Рассвет</option>
-            <option value="morning">Утро</option>
-            <option value="evening">Вечер</option>
-            <option value="sunset">Закат</option>
-            <option value="day">День</option>
-            <option value="cycle">Смена суток</option>
-            <option value="dusk">Сумерки</option>
+        ><label
+          >Отражения<select id="reflection">
+            <option value="0">Выкл.</option>
+            <option value="1" selected>Авто</option>
+            <option value="2">Вкл.</option>
           </select></label
-        >
-        <label
-          >Погода<select id="weather">
-            <option value="cloud">Облачно</option>
-            <option value="clear">Ясно</option>
-            <option value="auto">Автоматически</option>
-            <option value="broken">Переменная облачность</option>
-            <option value="overcast">Пасмурно</option>
-            <option value="drizzle">Лёгкий дождь</option>
-            <option value="rain">Ливень</option>
-            <option value="fog">Туман</option>
-          </select></label
-        >
-        <label
+        ><label
           >Зеркало<select id="mirror">
             <option value="0" selected>Выкл.</option>
             <option value="1">Вкл.</option>
@@ -145,12 +88,6 @@
             <option value="0">Низкое</option>
             <option value="1" selected>Среднее</option>
             <option value="2">Высокое</option>
-          </select></label
-        ><label
-          >Отражения<select id="reflection">
-            <option value="0">Выкл.</option>
-            <option value="1" selected>Авто</option>
-            <option value="2">Вкл.</option>
           </select></label
         ><label
           >Растительность<select id="trees">
@@ -176,53 +113,58 @@
             <option value="1" selected>Авто</option>
             <option value="2">Далеко</option>
           </select></label
+        ></div><div data-section="audio"><h2>Звук</h2><label>Громкость<input type="range" min="0" max="100" value="45" id="volume" /></label><label>Двигатель<input type="range" id="engine" value="75" /></label><label>Окружение<input type="range" id="ambient" value="60" /></label><label>Эффекты<input type="range" id="effects" value="75" /></label></div><div data-section="input"><h2>Управление</h2><label
+          >Чувствительность мыши<input id="sensitivity" type="range" min="25" max="200" value="100"
+        /></label><div class="line">Зеркало <strong>V</strong></div><div class="line">Движение <strong>WASD / Стрелки</strong></div><div class="line">Ручной тормоз <strong>Пробел</strong></div><div class="line">Вернуться на дорогу <strong>R</strong></div><div class="line">Ремонт <strong>F</strong></div><div class="line">Камера / Пауза <strong>ЛКМ, колесо, C / Esc</strong></div><div class="line">Событие, сервис / Отмена <strong>E / X</strong></div><div class="line">Карта / Нитро <strong>M / Shift</strong></div></div><div data-section="game"><h2>Игровой процесс</h2><label
+          >Соперники<select id="difficulty">
+            <option value="0">Лёгкая</option>
+            <option value="1" selected>Средняя</option>
+            <option value="2">Сложная</option>
+          </select></label
         ><label
           >Трафик<select id="density">
             <option value="0">Мало</option>
             <option value="1" selected>Обычный</option>
             <option value="2">Плотный</option>
           </select></label
-        ><label
+        ><label>Трафик в гонках<select id="raceDensity"><option value="0">Только вблизи</option><option value="1" selected>Обычная дальность</option><option value="2">Дальняя прорисовка</option></select></label><label
           >Расход топлива<select id="consumption">
             <option value="0" selected>Выкл.</option>
             <option value="1">Вкл.</option>
           </select></label
-        ><label>Громкость<input type="range" min="0" max="100" value="45" id="volume" /></label>
-        <label>Двигатель<input type="range" id="engine" value="75" /></label>
-        <label>Окружение<input type="range" id="ambient" value="60" /></label>
-        <label>Эффекты<input type="range" id="effects" value="75" /></label>
-        <label
-          >Соперники<select id="difficulty">
-            <option value="0">Новички</option>
-            <option value="1" selected>Обычные</option>
-            <option value="2">Профи</option>
-          </select></label
-        >
-        <h3 id="bindings">Управление</h3>
-        <div class="line">Зеркало <strong>V</strong></div>
-        <label
-          >Чувствительность мыши<input id="sensitivity" type="range" min="25" max="200" value="100"
-        /></label>
-        <div class="line">Движение <strong>WASD / Стрелки</strong></div>
-        <div class="line">Ручной тормоз <strong>Пробел</strong></div>
-        <div class="line">Вернуться на дорогу <strong>R</strong></div>
-        <div class="line">Ремонт <strong>F</strong></div>
-        <div class="line">Камера / Пауза <strong>ЛКМ, колесо, C / Esc</strong></div>
-        <div class="line">Событие, сервис / Отмена <strong>E / X</strong></div>
-        <div class="line">Карта / Нитро <strong>M / Shift</strong></div>
-        <h3>Локальная карьера</h3>
+        ><h3>Локальная карьера</h3>
         <div class="tabs">
           <button id="export">Экспорт JSON</button><button id="import">Импорт JSON</button
           ><input id="file" type="file" accept=".json" hidden />
         </div>
-        <nav><button id="back" class="selected">Назад</button></nav>
-      </section>
-      <div id="saveWarning" role="alert" hidden>
+        <button id="manual">Сохранить игру</button></div><div data-section="environment"><h2>Окружение</h2><label
+          >Время суток<select id="lighting">
+            <option value="night">Ночь</option>
+            <option value="dawn">Рассвет</option>
+            <option value="morning">Утро</option>
+            <option value="evening">Вечер</option>
+            <option value="sunset">Закат</option>
+            <option value="day">День</option>
+            <option value="cycle">Автоматически</option>
+            <option value="dusk">Сумерки</option>
+          </select></label
+        ><label
+          >Погода<select id="weather">
+            <option value="cloud">Облачно</option>
+            <option value="clear">Ясно</option>
+            <option value="auto">Автоматически</option>
+            <option value="broken">Переменная облачность</option>
+            <option value="overcast">Пасмурно</option>
+            <option value="drizzle">Лёгкий дождь</option>
+            <option value="rain">Ливень</option>
+            <option value="fog">Туман</option>
+          </select></label
+        ><p>Выберите «Автоматически» для плавной смены погоды или времени суток. У отдельных гонок свои условия.</p></div><div class="optionLinks"><button id="back">‹　Назад</button><button id="authors">Авторы</button><button id="about">Об игре</button></div></section><div id="saveWarning" role="alert" hidden>
         Не удалось сохранить карьеру. Экспортируйте её в настройках.
       </div>
       <footer>
         <div class="help"><kbd>↑</kbd><kbd>↓</kbd> Выбор <kbd>Enter ↵</kbd> Подтвердить</div>
-        <div class="version">0.5 CARBON <b></b></div>
+        <div class="version">Midnight Racing • Carbon Evolution</div>
       </footer>
     </main>
     <div id="garage" hidden>
@@ -294,7 +236,7 @@
     </aside>
     <div id="atlas" hidden>
       <div class="mapbar">
-        <strong>СМОЛЕНСК　/　05</strong><span id="statistics"></span><button id="closeMap">Закрыть　×</button>
+        <strong>СМОЛЕНСК　/　06</strong><span id="statistics"></span><button id="closeMap">Закрыть　×</button>
       </div>
       <div class="paper">
         <canvas id="chart"></canvas>

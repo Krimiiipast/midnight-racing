@@ -642,6 +642,13 @@ export class Events {
   get target() {
     return this.course?.points[this.next]
   }
+  retry(player){
+    if(!['countdown','running'].includes(this.phase))return false
+    const {x,z}=this.course
+    this.phase='offer'
+    Object.assign(player,{x,z})
+    return this.start(player)
+  }
   start(player) {
     if (this.phase !== 'offer' || !near(player, this.course) || !earned(this.profile, this.course.unlock))
       return false

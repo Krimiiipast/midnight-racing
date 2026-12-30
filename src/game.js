@@ -373,6 +373,11 @@ export async function createGame(onShop) {
     events,
     zoom: followCam.zoom,
     drag: followCam.drag,
+    retry(){
+      if(!events.retry(player))return false
+      followCam.reset(player.yaw)
+      return true
+    },
     accept: race.accept,
     dismiss: race.dismiss,
     changeView: followCam.change,
