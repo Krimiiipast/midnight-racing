@@ -24,11 +24,15 @@ function surface(x, z, res) {
       c.arc(x + rand() * size, z + rand() * size, rand() * 6, 0, Math.PI * 2)
       c.fill()
     }
+    if(z>1450){
+      c.fillStyle='#c891374a'
+      for(let j=0;j<192;j+=2)for(let k=0;k<192;k+=6)if(Math.sin((x+j)*.021+(z+k)*.007)>.12)c.fillRect(x+j,z+k,1.4,6)
+    }
     c.lineCap = c.lineJoin = 'round'
     for (const [color, extra] of [
-      ['#927c5a', 4],
-      ['#cdc2a3', 0.6],
-      ['#515056', 0],
+      ['#857453',5],['#a38865',3.3],
+      ['#e3d8b8', .78],
+      ['#4a494c', 0],
     ]) {
       c.strokeStyle = color
       for (const { line, w } of paths) {
@@ -36,10 +40,17 @@ function surface(x, z, res) {
         c.stroke(line)
       }
     }
+    c.strokeStyle='#e3d4b8'
+    for(const {line,w} of paths)if(w>14){
+      c.lineWidth=.41;c.stroke(line)
+    }
     c.setLineDash([4, 5])
     c.lineWidth = 0.25
     c.strokeStyle = '#e7dcb6'
     for (const { line, w } of paths) if (w > 8) c.stroke(line)
+    for(const {line,w} of paths)if(w>14){
+      c.translate(4,0);c.stroke(line);c.translate(-8,0);c.stroke(line);c.translate(4,0)
+    }
     for (const l of lots) {
       c.fillStyle = '#565558'
       c.fillRect(l.x - l.w / 2, l.z - l.d / 2, l.w, l.d)
@@ -89,7 +100,7 @@ function tile(x, z, grain, res) {
 }
 export function terrain(scene, grain, sky) {
   const water = new T.Mesh(
-    new T.PlaneGeometry(260, 4000),
+    new T.PlaneGeometry(260, 7200),
     new T.MeshPhongMaterial({
       color: 0x3e5960,
       envMap: sky,
@@ -100,7 +111,7 @@ export function terrain(scene, grain, sky) {
     }),
   )
   water.rotation.x = -Math.PI / 2
-  water.position.set(833, -1.7, 0)
+  water.position.set(833, -1.7, 1500)
   scene.add(water)
   const loaded = new Map()
   let lastX, lastZ, lastRange

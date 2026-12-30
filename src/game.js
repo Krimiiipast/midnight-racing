@@ -214,6 +214,7 @@ export async function createGame(onShop) {
     race.update()
     signals(trafficTime)
     displayTraffic(traffic, player, events.active ? 0 : [126, 174, 220][quality], trafficStep * step)
+    displayTraffic(world.parked,player,quality===0?78:122,0)
     car.update(player, dt)
     const onRoad =
       roadsX.some((n) => Math.abs(n - player.x) < width(n) / 2) ||
