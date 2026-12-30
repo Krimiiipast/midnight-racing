@@ -1,3 +1,4 @@
+import {inCore,closest,outerDistrict} from './roads.js'
 import { fleet, thrust } from './fleet.js'
 export const roadsX = [-565, -437, -275, -154, 0, 124, 290, 412, 565]
 export const roadsZ = [-565, -415, -303, -132, 0, 163, 267, 425, 565]
@@ -5,7 +6,7 @@ export const width = (n) => (!n || Math.abs(n) === 565 || n === -275 || n === 26
 export const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x))
 export const damp = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt))
 export const spawn = (spec = fleet[0]) => ({
-  spec,
+  spec, nitro:0, tank:1, boost:false, recharge:0,
   damage: 0,
   front: 0,
   rear: 0,
@@ -22,7 +23,7 @@ export const spawn = (spec = fleet[0]) => ({
   impact: 0,
 })
 export const district = (x, z) =>
-  z < -303
+  !inCore(x,z)?outerDistrict(x,z):z < -303
     ? 'Заднепровье'
     : x < -154
       ? 'Крепостная стена'
@@ -43,8 +44,8 @@ export class Obstacles {
   add(x, z, w, d, building = false) {
     const box = { x, z, w: w / 2, d: d / 2, building }
     if (building) this.buildings.push(box)
-    for (let i = Math.floor((x - w / 2 - 10) / 32); i <= Math.floor((x + w / 2 + 10) / 32); i++) {
-      for (let j = Math.floor((z - d / 2 - 10) / 32); j <= Math.floor((z + d / 2 + 10) / 32); j++) {
+    for (let i = Math.floor((x - w / 2 - 20) / 32); i <= Math.floor((x + w / 2 + 20) / 32); i++) {
+      for (let j = Math.floor((z - d / 2 - 20) / 32); j <= Math.floor((z + d / 2 + 20) / 32); j++) {
         const key = i * 1000 + j
         if (!this.cells.has(key)) this.cells.set(key, [])
         this.cells.get(key).push(box)
@@ -116,12 +117,16 @@ export function drive(p, input, dt, world, traffic = []) {
   p.brake = !!input.hand || gas * p.v < 0
   p.impact = 0
   const rolling = 1.12 + 0.00075 * speed * speed
+  p.boost=!!(p.nitro&&input.boost&&gas>0&&!p.brake&&p.v>=0&&p.tank>0)
+  if(p.boost){p.tank=Math.max(0,p.tank-dt/(p.nitro===2?6:4));p.recharge=3}
+  else if(p.recharge>0)p.recharge-=dt
+  else if(!input.boost)p.tank=Math.min(1,p.tank+dt/17)
   const effort = input.hand
     ? -Math.sign(p.v) * 13
     : p.brake
       ? gas * spec.braking
       : gas > 0
-        ? thrust(spec, speed) * (1 - 0.24 * p.damage)
+        ? thrust(spec, speed) * (1 - 0.24 * p.damage)+(p.boost?7:0)
         : gas < 0
           ? -4.8
           : -Math.sign(p.v) * rolling
@@ -130,7 +135,7 @@ export function drive(p, input, dt, world, traffic = []) {
     p.v = Math.sign(p.v) * Math.max(0, speed - Math.abs(p.accel) * dt)
     if (!p.v) p.accel = 0
   } else {
-    p.v = clamp(p.v + p.accel * dt, -13, spec.top / 3.6)
+    p.v = clamp(p.v + p.accel * dt, -13, Math.max(speed,spec.top / 3.6*(p.boost?1.18:1)))
   }
   const angle =
     ((p.steer * Math.tanh(p.v / 6) * spec.turn) / (1 + speed * 0.026)) * dt * (input.hand ? 1.7 : 1)
@@ -139,6 +144,10 @@ export function drive(p, input, dt, world, traffic = []) {
   const forward = p.v * Math.cos(angle) + p.side * Math.sin(angle)
   p.side = damp(p.side * Math.cos(angle) - p.v * Math.sin(angle), 0, input.hand ? 1.55 : spec.grip, dt)
   p.v = forward
+  if(world.height && !inCore(p.x,p.z)){
+    const rise=world.height(p.x+Math.sin(p.yaw),p.z-Math.cos(p.yaw))-world.height(p.x,p.z)
+    if(speed>.4)p.v-=9.81*rise*dt
+  }
   const x = p.x,
     z = p.z
   p.x += (Math.sin(p.yaw) * p.v + Math.cos(p.yaw) * p.side) * dt
@@ -151,7 +160,8 @@ export function drive(p, input, dt, world, traffic = []) {
     p.accel = 0
   }
   // Sample resolved displacement, including lateral slide. Recovery never contributes.
-  const measured = (3.6 * Math.hypot(p.x - x, p.z - z)) / dt
+  const dy=world.height?world.height(p.x,p.z)-world.height(x,z):0
+  const measured = (3.6 * Math.hypot(p.x - x, p.z - z,dy)) / dt
   p.kmh = damp(p.kmh, measured, 15, dt)
   if (measured < 0.1 && p.kmh < 0.5) p.kmh = 0
 }
@@ -167,7 +177,12 @@ export function resetToRoad(p, traffic) {
   const vertical = Math.abs(p.x - x) < Math.abs(p.z - z)
   const dir = (vertical ? Math.cos(p.yaw) : Math.sin(p.yaw)) >= 0 ? 1 : -1
   const spot = spawn(p.spec)
-  for (const key of ['damage', 'front', 'rear', 'sideDamage']) spot[key] = p[key]
+  for (const key of ['damage','front','rear','sideDamage','nitro','tank','recharge']) spot[key] = p[key]
+  if(!inCore(p.x,p.z)){
+    const r=closest(p.x,p.z)
+    Object.assign(p,spot,{x:r.x,z:r.z,yaw:r.yaw+(Math.cos(r.yaw-p.yaw)<0?Math.PI:0)})
+    return
+  }
   spot.yaw = vertical ? (dir > 0 ? 0 : Math.PI) : (dir * Math.PI) / 2
   for (let i = 0; i < 30; i++) {
     const shift = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 6
@@ -238,7 +253,7 @@ export function makeTraffic() {
   }
   // Spread additional loops across the network without spawning overlapping cars.
   const rand = randomSeed(3654)
-  for (let n = 0; cars.length < 84 && n < 400; n++) {
+  for (let n = 0; cars.length < 112 && n < 400; n++) {
     const i = Math.floor(rand() * 7),
       j = Math.floor(rand() * 7)
     const lane = (v) => (width(v) > 14 && rand() > 0.42 ? 7.4 : 2.7)
@@ -255,6 +270,15 @@ export function makeTraffic() {
       z = z0 + (z1 - z0) * fraction
     if (Math.hypot(x - 2.65, z - 92) < 20 || cars.some((c) => Math.hypot(c.x - x, c.z - z) < 11)) continue
     cars.push({ path, step, x, z, yaw: Math.atan2(x1 - x0, z0 - z1), speed: 8 + rand() * 6 })
+  }
+  // Less frequent shuttles along the river, across the bridges and on the western bypass.
+  for(const [l,r,t,b] of [[-861,-568,-562,-306],[568,692,-562,-3],[568,692,3,562],[698,997,-562,-3]]){
+    const path=loop(l,r,t,b)
+    for (let n=0;n<4;n++){
+      const step=n*7
+      const [a,c]=path[(step+27)%28],[b,d]=path[step]
+      cars.push({path,step,x:(a+b)/2,z:(c+d)/2,yaw:Math.atan2(b-a,c-d),speed:12+rand()*5,rural:true})
+    }
   }
   cars.forEach((car, id) => {
     car.id = id
@@ -276,7 +300,7 @@ function allowedSpeed(car, dx, dz, time) {
   const sign = Math.sign(vertical ? dz : dx)
   const pos = vertical ? car.z : car.x
   let limit = car.speed
-  if (!green(vertical, time)) {
+  if (!car.rural && !green(vertical, time)) {
     for (const n of streets) {
       const gap = (n - pos) * sign - width(n) / 2 - 7.3
       if (gap >= -0.35 && gap < 23) limit = Math.min(limit, Math.sqrt(Math.max(0, 10 * gap)))

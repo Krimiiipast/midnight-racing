@@ -27,49 +27,32 @@ export function boom(x, z, dx, dz, length, boxes) {
   return length
 }
 
-export function chase() {
-  let yaw = 0,
-    offset = 0,
-    pitch = 0,
-    idle = 0,
-    view = 0,
-    distance = 6.35
+export function chase(){
+  let yaw=0,offset=0,pitch=0,tilt=0,view=0,distance=6.35,zoom=1
   return {
-    reset(angle) {
-      yaw = angle
-      offset = pitch = idle = 0
-    },
-    change() {
-      view = (view + 1) % 3
-      offset = pitch = 0
-    },
-    drag(dx, dy) {
-      offset -= dx * 0.009
-      pitch = clamp(pitch + dy * 0.013, -1.7, 4.5)
-      idle = 2.3
-    },
-    update(camera, p, world, dt) {
-      idle -= dt
-      if (idle < 0) {
-        // Recenter by the shortest arc even after several full orbits.
-        const arc = Math.atan2(Math.sin(offset), Math.cos(offset))
-        const winding = offset - arc
-        yaw -= winding
-        offset = damp(arc, 0, 3.8, dt)
-        pitch = damp(pitch, 0, 4, dt)
+    reset(angle){yaw=angle;offset=pitch=tilt=0;zoom=1},
+    change(){view=(view+1)%3;offset=pitch=0;zoom=1},
+    drag(dx,dy){offset-=dx*.009;pitch=clamp(pitch+dy*.013,-2.8,9)},
+    zoom(delta){zoom=clamp(zoom*Math.exp(delta*.001),.5,2.1)},
+    update(camera,p,world,dt){
+      tilt=damp(tilt,pitch,13,dt)
+      yaw=damp(yaw,p.yaw+offset,13,dt)
+      const dx=-Math.sin(yaw),dz=Math.cos(yaw)
+      const desired=clamp(([6.35,8.65,4.87][view]+Math.abs(p.v)*.019)*zoom,3.8,17)
+      const clear=boom(p.x,p.z,dx,dz,desired,world.near(p.x,p.z))
+      distance=Math.min(clear,damp(distance,clear,8,dt))
+      const ground=world.height??(()=>0)
+      const y=ground(p.x,p.z)
+      let h=y+Math.max(.7,[2.5,3.98,1.63][view]+tilt)+Math.max(0,4.3-distance)*.95
+      for(let f=.15;f<1.01;f+=.05){
+        const floor=ground(p.x+dx*distance*f,p.z+dz*distance*f)+.44
+        h=Math.max(h,y+.8+(floor-y-.8)/f)
       }
-      yaw = damp(yaw, p.yaw + offset, idle > 0 ? 16 : 8.5, dt)
-      const dx = -Math.sin(yaw),
-        dz = Math.cos(yaw)
-      const desired = [6.35, 8.65, 4.87][view] + Math.abs(p.v) * 0.019
-      const clear = boom(p.x, p.z, dx, dz, desired, world.near(p.x, p.z))
-      distance = Math.min(clear, damp(distance, clear, 6, dt))
-      const h = Math.max(1.05, [2.5, 3.98, 1.63][view] + pitch) + Math.max(0, 4.5 - distance) * 0.81
-      camera.position.set(p.x + dx * distance, h, p.z + dz * distance)
-      const lead = 4.3 * clamp((distance - 2) / 2, 0, 1) * (1 - 0.92 * Math.min(1, Math.abs(offset) * 2))
-      camera.lookAt(p.x - dx * lead, lead > 0 ? 1.03 : 0.78, p.z - dz * lead)
-      camera.fov = damp(camera.fov, 58 + Math.abs(p.v) * 0.26, 4, dt)
+      camera.position.set(p.x+dx*distance,h,p.z+dz*distance)
+      const lead=4.3*clamp((distance-3.8)/2,0,1)*Math.pow(Math.max(0,Math.cos(offset)),8)
+      camera.lookAt(p.x-dx*lead,y+.84+lead*.042,p.z-dz*lead)
+      camera.fov=damp(camera.fov,58+Math.abs(p.v)*.23+(p.boost?12:0),5,dt)
       camera.updateProjectionMatrix()
-    },
+    }
   }
 }

@@ -46,7 +46,7 @@ export const fleet = [
     height: 1.52,
   },
   {
-    id: 'sport',
+    id: 'sport',unlock:'first',
     name: 'Vektor R',
     type: 'Спорткар',
     color: 0xde3934,
@@ -60,6 +60,11 @@ export const fleet = [
     length: 4.38,
     height: 1.21,
   },
+
+ {id:'tourer',name:'Astra L',type:'Седан',color:0x507764,mass:1820,power:301,top:246,launch:5.7,braking:11.4,grip:10.4,turn:1.9,length:5.03,height:1.54,unlock:'courier'},
+ {id:'mini',name:'Runa RS',type:'Хетчбэк',color:0x16a8a2,mass:1160,power:218,top:223,launch:5.95,braking:11.7,grip:10.2,turn:2.41,length:3.74,height:1.43,unlock:'explore'},
+ {id:'retro',name:'Zenit V8',type:'Купе',color:0x843d67,mass:1645,power:348,top:253,launch:6.5,braking:10.75,grip:8.1,turn:2.15,length:4.91,height:1.32,unlock:'drift'},
+ {id:'arrow',name:'Strela X',type:'Спорткар',color:0xf07221,mass:1265,power:459,top:311,launch:8.8,braking:13,grip:12,turn:2.03,length:4.56,height:1.14,unlock:'series'},
 ]
 export const findCar = (id) => fleet.find((c) => c.id === id) ?? fleet[0]
 
