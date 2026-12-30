@@ -9,7 +9,7 @@ import {
   ponds,
   stations,
   washes,
-  workshops,
+  dealers,workshops,
   lots,
   secrets,
   elevation,
@@ -69,15 +69,15 @@ export function outskirts({
       box(steel, a, elevation(a, b), b, w > d ? 12 : 0.6, 3, d > w ? 12 : 0.6)
     }
   }
-  fence(-1700, 0, 1, 2920)
-  fence(0, -1460, 3400, 1)
+  fence(-border.x, 0, 1, 2920)
+  fence(-700, -1460, 4800, 1)
   fence(1700, -230, 1, 2460)
   fence(2145, 1000, 890, 1)
   fence(2590, 2750, 1, 3500)
   fence(3695, 4500, 2210, 1)
   fence(4800, 6425, 1, 3850)
   fence(2800, 8350, 4000, 1)
-  fence(-435, 1460, 2530, 1)
+  fence(-1135, 1460, 3930, 1)
   for (const s of [-1, 1]) {
     for (let z = -1460; z < border.south; z += 4) {
       if (z > 1460 && s < 0) continue
@@ -235,6 +235,25 @@ export function outskirts({
     parked.push({ x, z, id: parked.length, yaw: 0, v: 0 })
     world.add(x, z, 2, 4.55)
   }
+  for(const d of dealers){
+    const x=d.x,z=d.z-10
+    neon(0x56deff,x,5,z,21,.27,1.4)
+    label('АВТОСАЛОН','#152847',x,6.6,z,14)
+    for(const k of [-1,0,1])park(x+k*5,z+4)
+    for(let i=-2;i<=2;i++)detail(white,x+i*5+2.5,.04,z+4,.12,.04,5)
+  }
+  for(const {x,z,name} of lots.slice(0,2)){
+    solid(0xa6a7a5,x-8,2,z-29,16,4,8)
+    box(steel,x-8,4.2,z-29,17,.4,9)
+    neon(0xffcc88,x-8,2,z-25,13,1.8,.12)
+    label("ПРОДУКТЫ","#255c45",x-8,3.8,z-24.8,8)
+    label(name.toUpperCase(),'#264575',x-24,3,z+20,10)
+    for(const k of [-3,3])pole(steel,x-24+k,1.3,z+20,.14,3,.14)
+    solid(0x334c62,x-16,1.3,z+25,6,2.6,.25)
+    box(steel,x-16,2.74,z+25,6.4,.28,2.7)
+    neon(0xffda90,x-16,2.56,z+24,5.5,.13,.21)
+    box(brick,x-16,.56,z+24.5,4,.28,.7)
+  }
   for (const l of lots) {
     for (let j = 0; j < 6; j++) park(l.x - 15 - j * 3.4, l.z - 13.2)
   }
@@ -361,7 +380,7 @@ export function outskirts({
         bins.get(key).push(seg)
       }
   }
-  for (let a = -1840; a < border.east + 120; a += 21)
+  for (let a = -border.x-140; a < border.east + 120; a += 21)
     for (let b = -1550; b < border.south + 120; b += 21) {
       if ((a > 2700 && b < 4390) || (a < 660 && b > 1580) || (a > 1850 && b < 850)) continue
       const x = a + rand() * 6,
@@ -383,7 +402,7 @@ export function outskirts({
       const y = elevation(x, z)
       if (z > 4840 && clear > 90 && rand() < 0.57) continue
       const town = z > 6850 && x > 3130 && x < 4030 && z < 7840
-      const village =
+      const village = Math.hypot(x+2680,z-165)<235||Math.hypot(x+1850,z-1130)<252||
         (z > 3740 && z < 4450) ||
         town ||
         Math.hypot(x - 1910, z - 5840) < 132 ||
@@ -405,7 +424,7 @@ export function outskirts({
       if (
         clear > 12 &&
         clear < 44 &&
-        rand() < (village ? 0.82 : boulevard ? 0.43 : x < -595 && z > -750 ? 0.7 : z > 1450 ? 0.09 : 0.14)
+        rand() < (village ? 0.82 : boulevard ? 0.43 : x < -595 && x>-1700 && z > -750 ? 0.7 : z > 1450 ? 0.09 : 0.14)
       ) {
         const color = [0xeedcb6, 0xa7bab5, 0xc08668, 0x957457][Math.floor(rand() * 4)]
         add(block, siding, color, x, y + 0.55, z, 12, 6, 9)

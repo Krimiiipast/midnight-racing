@@ -455,6 +455,7 @@ export const courses = [
     'rival',
     { duel: 'Adler M', weather: 'drizzle' },
   ),
+  itinerary('west','Западная дуга','Спринт',[[-1510,-200],[-2680,165],[-2350,550],[-1850,1130],[-1020,760]],'first'),
   itinerary('banks','Огни набережной','Спринт',[[-437,-415],[124,-415],[124,-303],[-275,-303],[-275,0],[412,0]],'first',{minimum:535,weather:'drizzle'}),
   itinerary('carbon','Кубок CARBON','Спринт',[[565,267],[565,-415],[0,-415],[0,565],[290,565],[290,267],[565,267]],'series',{minimum:630,lighting:'night'}),
   route('autodrome', 'Южный автодром', 'Два круга', [...circuitSouth, ...circuitSouth.slice(1)], 'series'),

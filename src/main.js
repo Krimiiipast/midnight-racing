@@ -251,6 +251,10 @@ function service(shop) {
   keys.clear()
   hud.hidden = true
   paused = true
+  if(shop.kind==='dealer'){
+    mode='menu'
+    return openGarage(false)
+  }
   const close = () => {
     menu.hidden = $('#panel').hidden = true
     resume()

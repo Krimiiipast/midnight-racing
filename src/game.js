@@ -299,7 +299,7 @@ export async function createGame(onShop) {
     const previous = player.curb??0
     alignSlope(car.root, player)
     if (inCore(player.x, player.z))
-      car.root.position.y = player.curb=damp(previous, onRoad ? 0 : 0.126, 20, dt)
+      car.root.position.y += (player.curb=damp(previous, onRoad ? 0 : 0.126, 20, dt))
     car.root.rotation.z+=player.flip
     car.root.position.y+=player.lift+Math.abs(Math.sin(player.flip))*.88+player.spec.height*Math.max(0,-Math.cos(player.flip))
     $('#inverted').hidden=!player.upsideDown

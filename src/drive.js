@@ -231,7 +231,7 @@ export function drive(p, input, dt, world, traffic = []) {
   const forward = p.v * Math.cos(angle) + p.side * Math.sin(angle)
   p.side = damp(p.side * Math.cos(angle) - p.v * Math.sin(angle), 0, input.hand ? 1.55 : spec.grip * grip * (1-.18*p.sideDamage)*(1-Math.min(.14,Math.abs(p.pitch)*2)), dt)
   p.v = forward
-  if (world.height && !inCore(p.x, p.z)) {
+  if (world.height) {
     const rise = world.height(p.x + Math.sin(p.yaw), p.z - Math.cos(p.yaw)) - world.height(p.x, p.z)
     if (speed > 0.4) p.v -= 9.81 * rise * dt
   }
