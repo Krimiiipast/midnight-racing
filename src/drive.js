@@ -198,7 +198,7 @@ export function resetToRoad(p, traffic) {
   const vertical = Math.abs(p.x - x) < Math.abs(p.z - z)
   const dir = (vertical ? Math.cos(p.yaw) : Math.sin(p.yaw)) >= 0 ? 1 : -1
   const spot = spawn(p.spec)
-  for (const key of ['damage', 'front', 'rear', 'sideDamage', 'nitro', 'tank', 'recharge']) spot[key] = p[key]
+  for (const key of ['damage','dirt', 'front', 'rear', 'sideDamage', 'nitro', 'tank', 'recharge']) spot[key] = p[key]
   if (!inCore(p.x, p.z)) {
     let r = closest(p.x, p.z)
     for (const [x, z] of circles)

@@ -5,6 +5,7 @@ export const series = [
   ['Ночной чемпионат', ['sprint3', 'sprint4', 'sprint5', 'circuit'], 8500],
   ['За городом', ['bridges', 'south', 'return'], 11000],
   ['Лига дуэлей', ['duel1', 'duel2', 'duel3'], 12000],
+  ['Кубок CARBON', ['r120','deluge','block','duel4','autodrome'],15000],
   ['Финал', ['ring', 'final'], 17000],
 ]
 export const level = (p) => 1 + Math.floor(p.rep / 300)
