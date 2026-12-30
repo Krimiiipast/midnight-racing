@@ -21,6 +21,8 @@ let animation,
   paused = false,
   hintTimer
 
+const graphics=['mirror','mirrorQuality','reflection','trees','shadows','drops','distance','density','consumption']
+const settings=()=>Object.fromEntries(graphics.map(id=>[id,Number($('#'+id).value)]))
 const quality = $('#quality'),
   volume = $('#volume')
 let muted = false,
@@ -34,7 +36,7 @@ try {
     volume.value = prefs.volume
     muted = prefs.muted
     selectedId = findCar(prefs.car).id
-    for (const id of ['engine', 'ambient', 'effects', 'difficulty', 'sensitivity', 'weather'])
+    for (const id of [...graphics,'engine', 'ambient', 'effects', 'difficulty', 'sensitivity', 'weather'])
       if (prefs[id] != null) $('#' + id).value = prefs[id]
   }
 } catch {}
@@ -55,7 +57,7 @@ function preferences() {
     localStorage.setItem(
       'mr-settings',
       JSON.stringify({
-        quality: quality.value,
+        ...settings(),quality: quality.value,
         ambient: $('#ambient').value,
         engine: $('#engine').value,
         effects: $('#effects').value,
@@ -76,7 +78,7 @@ volume.oninput = () => {
   muted = false
   preferences()
 }
-for (const id of ['ambient', 'engine', 'effects', 'difficulty', 'sensitivity', 'weather'])
+for (const id of [...graphics,'ambient', 'engine', 'effects', 'difficulty', 'sensitivity', 'weather'])
   $('#' + id).oninput = preferences
 quality.onchange = preferences
 $('#lighting').onchange = preferences
@@ -311,7 +313,7 @@ $('#play').onclick = async () => {
       Number(quality.value),
       $('#lighting').value,
       Number($('#difficulty').value),
-      $('#weather').value,
+      $('#weather').value,settings(),
     )
     if(paused)game.applyBuild(false)
     if (!paused) {
@@ -356,6 +358,11 @@ window.addEventListener('keydown', (e) => {
     if (code === 'KeyX') game.dismiss()
     if (code === 'KeyF') game.repair()
     if (code === 'KeyR') game.reset()
+    if(code==='KeyV'){
+      $('#mirror').value=String(1-settings().mirror)
+      game.mirror(settings().mirror)
+      preferences()
+    }
     if (code === 'KeyC') game.changeView()
   } else if (mode === 'map') {
     if (!e.repeat && (code === 'KeyM' || code === 'Escape')) toggleMap()

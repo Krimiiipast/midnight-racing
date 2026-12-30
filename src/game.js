@@ -1,4 +1,5 @@
-import { atmosphere } from './weather.js'
+import {rearView} from './mirror.js'
+import { atmosphere,spray } from './weather.js'
 import { zoneAt, streets } from './navigation.js'
 import { terrain } from './terrain.js'
 import { elevation, alignSlope, inCore } from './roads.js'
@@ -112,11 +113,12 @@ export async function createGame(onShop) {
     career.cash -= price
     career.damage[player.spec.id] = 0
     repair(player)
+    career.panels[player.spec.id]=[0,0,0]
     save()
   }
   $('#fix').onclick = quickRepair
   let autosave = 0
-  const leaves = fallingLeaves(scene)
+  const leaves = fallingLeaves(scene),dust=spray(scene)
   let time = 0,
     quality = 1,
     range = 300,
@@ -128,18 +130,29 @@ export async function createGame(onShop) {
     renderer.setPixelRatio(Math.min(devicePixelRatio, [0.72, 1, 1.6][quality]))
     renderer.setSize(innerWidth, innerHeight)
   }
-  let weather, lighting
+  const renderMirror=rearView(renderer,scene)
+ let config={}
+ function mirror(on){
+  config.mirror=on
+  $('#rear').hidden=!on
+ }
+ let weather, lighting
   const skyEffects = atmosphere(scene, ambient, sun, forest, streetLight)
-  function configure(q, light = 'night', difficulty = 1, sky = 'cloud') {
+  function configure(q, light = 'night', difficulty = 1, sky = 'cloud',settings={}) {
+ config=settings;mirror(config.mirror)
     events.difficulty = difficulty
     events.quality = q
     lighting = light
     weather = sky
     skyEffects.configure(q, lighting, weather)
     quality = q
-    range = [160, 235, 335][q]
+    range = [160,[160,235,335][q],350][config.distance??1]
+ for(const m of chunks)if(m.material===forest){
+   m.userData.originalCount??=m.count
+   m.count=Math.ceil(m.userData.originalCount*[.42,.78,1][config.trees??1])
+ }
     for (const mesh of chunks) if (mesh.material === forest) mesh.castShadow = q === 2
-    renderer.shadowMap.enabled = q > 0
+    renderer.shadowMap.enabled = config.shadows===2||config.shadows!==0&&q>0
     shadowAge = Infinity
     const resolution = q === 2 ? 1280 : 1024
     if (sun.shadow.mapSize.x !== resolution) {
@@ -177,6 +190,7 @@ export async function createGame(onShop) {
   }
 
   function tick(dt, input) {
+    player.wet=weather==="rain"?1:0
     time += dt
     if (events.phase !== 'results') career.stats.seconds += dt
     autosave += dt
@@ -205,7 +219,10 @@ export async function createGame(onShop) {
       if (!events.active || events.phase === 'running') {
         career.stats.meters += player.travel ?? 0
         career.stats.record = Math.max(career.stats.record, player.kmh)
-        career.damage[player.spec.id] = player.damage
+        const id=player.spec.id
+        career.damage[id] = player.damage
+        career.dirt[id]=player.dirt
+        if(player.impact>2.5)career.panels[id]=[player.front,player.rear,player.sideDamage]
         if (player.impact > 2.5) save()
       }
       events.advance(player, step)
@@ -226,16 +243,20 @@ export async function createGame(onShop) {
     if (inCore(player.x, player.z))
       car.root.position.y = damp(Math.min(0.13, previous), onRoad ? 0 : 0.126, 20, dt)
     water.visible =
-      quality === 2 && weather !== 'clear' && Math.max(Math.abs(player.x), Math.abs(player.z)) < 686
+      (config.reflection===2||config.reflection!==0&&quality === 2) && weather !== 'clear' && Math.max(Math.abs(player.x), Math.abs(player.z)) < 686
     follow(dt)
     skyEffects.update(camera, dt, time, lighting, weather)
     leaves(player, time)
+    dust(player,time,car.root.position.y)
     shadowAge += dt
-    if (quality > 0 && (shadowAge >= 0.04 || player.kmh > 45 || player.impact > 0)) {
+    if (renderer.shadowMap.enabled && (shadowAge >= 0.04 || player.kmh > 45 || player.impact > 0)) {
       renderer.shadowMap.needsUpdate = true
       shadowAge = 0
     }
+    car.root.visible=!followCam.bumper
     renderer.render(scene, camera)
+    car.root.visible=true
+    if(config.mirror)renderMirror(player,car.root,water,dt,config.mirrorQuality??1)
     const kmh = Math.round(player.kmh)
     const band = player.spec.top / 6
     const gear = player.v < -0.2 ? 'R' : kmh < 1 ? 'N' : Math.min(6, 1 + Math.floor(kmh / band))
@@ -285,7 +306,7 @@ export async function createGame(onShop) {
     }
   }
   return {
-    configure,
+    configure,mirror,
     tick,
     showMap: chart.focus,
     waypoint: chart.target,
@@ -298,6 +319,8 @@ export async function createGame(onShop) {
     changeView: followCam.change,
     applyBuild(fix) {
       if (fix) repair(player)
+      player.dirt=career.dirt[player.spec.id]
+      ;[player.front,player.rear,player.sideDamage]=career.panels[player.spec.id]
       const build = buildFor(career, player.spec.id)
       player.spec = tuned(findCar(player.spec.id), build)
       car.customize(build)

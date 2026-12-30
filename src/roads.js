@@ -96,7 +96,7 @@ function curve(nodes) {
 }
 export const roads = []
 function road(w, ...points) {
-  roads.push({ w, path: curve(points) })
+  roads.push({ w, path: curve(points),surface:({5:'mud',6:'sand',7:'dirt',8:'gravel',9:'old'})[w]??'asphalt' })
 }
 for (const z of bridges.slice(0, 3)) road(17, [565, z], [1050, z], [1510, z])
 road(
@@ -261,20 +261,20 @@ for (const [x, z] of circles) {
     ]),
   })
 }
-export const segments = roads.flatMap(({ w, path }) =>
+export const segments = roads.flatMap(({ w, path,surface }) =>
   path.slice(1).map(([b, d], i) => {
     const [a, c] = path[i]
-    return { a, b, c, d, w, length: Math.hypot(b - a, d - c) }
+    return { a, b, c, d, w,surface, length: Math.hypot(b - a, d - c) }
   }),
 )
 export function closest(x, z, list = segments) {
   let best = { dist: Infinity }
-  for (const { a, b, c, d, w, length } of list) {
+  for (const { a, b, c, d, w,surface, length } of list) {
     const f = Math.min(1, Math.max(0, ((x - a) * (b - a) + (z - c) * (d - c)) / (length * length)))
     const px = a + f * (b - a),
       pz = c + f * (d - c),
       dist = Math.hypot(px - x, pz - z)
-    if (dist < best.dist) best = { x: px, z: pz, dist, w, yaw: Math.atan2(b - a, c - d) }
+    if (dist < best.dist) best = { x: px, z: pz, dist, w,surface, yaw: Math.atan2(b - a, c - d) }
   }
   return best
 }
@@ -305,3 +305,23 @@ export const badges = [
   { x: 2000, z: 4030, name: 'Село' },
 ]
 export const barn = { x: 1370, z: 3050, name: 'Ангар' }
+
+export const surfaces={
+ // grip, resistance, roughness, soil transfer per metre, colour
+ asphalt:[1,0,0,0,'#44444a'],old:[.91,.014,.19,.00002,'#616065'],
+ wet:[.81,.018,.05,.000035,'#303a45'],gravel:[.71,.046,.53,.00055,'#847861'],
+ sand:[.56,.127,.65,.001,'#c19c60'],dirt:[.64,.073,.55,.0017,'#966541'],
+ mud:[.39,.19,.86,.004,'#593e2c'],grass:[.54,.092,.68,.0012,'#77713f']
+}
+export function surfaceAt(x,z,wet){
+ let kind='asphalt'
+ if(!inCore(x,z)&&!lots.some(l=>Math.abs(x-l.x)<l.w/2&&Math.abs(z-l.z)<l.d/2)){
+  const r=closest(x,z)
+  kind=r.dist<r.w/2?(r.surface??'asphalt'):r.dist<r.w/2+2?'gravel':'grass'
+ }
+ if(wet>.45){
+  if(kind==='asphalt')return 'wet'
+  if(kind==='dirt'||kind==='grass')return 'mud'
+ }
+ return kind
+}

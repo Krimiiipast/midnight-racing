@@ -66,3 +66,25 @@ export function atmosphere(scene, ambient, sun, forest, streetLight) {
     },
   }
 }
+
+// A small, recycled spray behind the tyres, also used by the washing jets.
+export function spray(scene){
+ const geometry=new T.BufferGeometry(),pos=new T.BufferAttribute(new Float32Array(84*3),3)
+ geometry.setAttribute('position',pos)
+ const particles=new T.Points(geometry,new T.PointsMaterial({size:.075,transparent:true,opacity:.76,depthWrite:false}))
+ particles.frustumCulled=false
+ scene.add(particles)
+ return (p,time,y)=>{
+  const wash=p.washing>0
+  particles.visible=wash||p.grit>.25&&Math.abs(p.v)>3
+  if(!particles.visible)return
+  particles.material.color.setHex(wash?0xb7eaff:p.surface==='mud'?0x774632:0xb69267)
+  particles.position.set(p.x,y,p.z)
+  particles.rotation.y=-p.yaw
+  for(let i=0;i<pos.count;i++){
+   const t=(time*2+i*.618)%1,s=i%2?1:-1
+   pos.setXYZ(i,s*(.84+t*.52*Math.cos(i)),wash?2*(1-t):.19+Math.sin(Math.PI*t)*p.grit, wash?2.3*Math.sin(i):1.55+t*(1+i%4))
+  }
+  pos.needsUpdate=true
+ }
+}

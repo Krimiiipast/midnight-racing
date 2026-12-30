@@ -1,12 +1,12 @@
 import * as T from 'three'
-import { roads, lots, circles, river, elevation, inCore } from './roads.js'
+import { surfaces,roads, lots, circles, river, elevation, inCore } from './roads.js'
 import { paint } from './textures.js'
 import { randomSeed } from './drive.js'
 
 // Keep the historic centre's detailed street mesh. Outside it, bake road surfaces
 // into the local height field, so the tyres and the pavement follow the same grade.
 const size = 192
-const paths = roads.map(({ path, w }) => {
+const paths = roads.map(({ path, w,surface }) => {
   const line = new Path2D()
   path.forEach(([x, z]) => line.lineTo(x, z))
   const cross = []
@@ -24,7 +24,7 @@ const paths = roads.map(({ path, w }) => {
   const xs = path.map((p) => p[0]),
     zs = path.map((p) => p[1])
   return {
-    line,
+    line,surface,
     w,
     cross,
     minX: Math.min(...xs) - 14,
@@ -61,7 +61,8 @@ function surface(x, z, res) {
       ['#4a494c', 0],
     ]) {
       c.strokeStyle = color
-      for (const { line, w } of nearby) {
+      for (const { line, w,surface } of nearby) {
+ c.strokeStyle=extra===0||w<=8&&extra<1?surfaces[surface??"asphalt"][4]:color
         c.lineWidth = w + extra
         c.stroke(line)
       }

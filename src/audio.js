@@ -106,7 +106,7 @@ export function sound() {
     ramp(ignition, age < 0.29 ? 0.83 : 0, 0.04)
     ramp(gravel, (gas + start) * (classic?.35:.23) + p.damage * 0.46+(shift?.55:0)+Math.min(.4,(p.grit??0)*speed*.035))
     ramp(air, Math.min(0.4, speed * 0.006))
-    ramp(tyres, clamp((Math.abs(p.side) - 1.9) * 0.053, 0, 0.54))
+    ramp(tyres, (p.grit??0)*Math.min(.22,Math.abs(p.v)*.013)+clamp((Math.abs(p.side) - 1.9) * 0.053, 0, 0.54))
     ramp(spin, gas && ((speed < 6 && p.accel > 4) || input.hand) ? 0.32 : 0)
     ramp(boost, p.boost ? 0.48 : 0)
     if (impact > 3 && now - lastImpact > 0.16) {

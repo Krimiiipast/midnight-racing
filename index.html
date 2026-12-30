@@ -91,7 +91,7 @@
             <option value="fog">Туман</option>
           </select></label
         >
-        <label>Громкость<input type="range" min="0" max="100" value="45" id="volume" /></label>
+        <label>Зеркало<select id="mirror"><option value="0" selected>Выкл.</option><option value="1">Вкл.</option></select></label><label>Качество зеркала<select id="mirrorQuality"><option value="0">Низкое</option><option value="1" selected>Среднее</option><option value="2">Высокое</option></select></label><label>Отражения<select id="reflection"><option value="0">Выкл.</option><option value="1" selected>Авто</option><option value="2">Вкл.</option></select></label><label>Растительность<select id="trees"><option value="0">Низкая</option><option value="1" selected>Средняя</option><option value="2">Высокая</option></select></label><label>Тени<select id="shadows"><option value="0">Выкл.</option><option value="1" selected>Авто</option><option value="2">Вкл.</option></select></label><label>Осадки<select id="drops"><option value="0">Выкл.</option><option value="1" selected>Авто</option><option value="2">Все</option></select></label><label>Дальность<select id="distance"><option value="0">Близко</option><option value="1" selected>Авто</option><option value="2">Далеко</option></select></label><label>Трафик<select id="density"><option value="0">Мало</option><option value="1" selected>Обычный</option><option value="2">Плотный</option></select></label><label>Расход топлива<select id="consumption"><option value="0" selected>Выкл.</option><option value="1">Вкл.</option></select></label><label>Громкость<input type="range" min="0" max="100" value="45" id="volume" /></label>
         <label>Двигатель<input type="range" id="engine" value="75" /></label>
         <label>Окружение<input type="range" id="ambient" value="60" /></label>
         <label>Эффекты<input type="range" id="effects" value="75" /></label>
@@ -147,7 +147,7 @@
       <div class="gesture">Удерживайте ЛКМ для поворота　·　Колесо или щипок для масштаба</div>
     </div>
     <aside id="hud" hidden>
-      <div id="wallet"></div>
+      <div id="rear" hidden></div><div id="wallet"></div>
       <div id="district">
         <svg><use href="#pin" /></svg><span></span>
       </div>

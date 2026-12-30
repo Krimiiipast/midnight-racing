@@ -226,7 +226,7 @@ export function install(p, id, draft, fix = false) {
   const total = quote(p, id, draft, fix)
   if (!Number.isFinite(total) || total > p.cash) return false
   p.cash -= total
-  if (fix) p.damage[id] = 0
+  if (fix){ p.damage[id] = 0;p.panels[id]=[0,0,0]}
   for (const [k, n] of Object.entries(draft))
     if (n && !p.purchases.includes(item(id, k, n))) p.purchases.push(item(id, k, n))
   p.builds[id] = { ...draft }

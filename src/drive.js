@@ -1,4 +1,4 @@
-import { highway, circles, inCore, closest, outerDistrict } from './roads.js'
+import { surfaceAt,surfaces, highway, circles, inCore, closest, outerDistrict } from './roads.js'
 import { fleet, thrust } from './fleet.js'
 export const roadsX = [-565, -437, -275, -154, 0, 124, 290, 412, 565]
 export const roadsZ = [-565, -415, -303, -132, 0, 163, 267, 425, 565]
@@ -11,7 +11,7 @@ export const spawn = (spec = fleet[0]) => ({
   tank: 1,
   boost: false,
   recharge: 0,
-  damage: 0,
+  damage: 0,dirt:0,bounce:0,wet:0,grit:0,
   front: 0,
   rear: 0,
   sideDamage: 0,
@@ -116,10 +116,19 @@ function collide(p, world, traffic) {
 
 export function drive(p, input, dt, world, traffic = []) {
   const spec = p.spec
+  if(!p.surface||Math.abs(p.x-p.sampleX)+Math.abs(p.z-p.sampleZ)>1||p.sampleWet!== (p.wet>.45)){
+    p.surface=world.height?surfaceAt(p.x,p.z,p.wet):'asphalt'
+    p.sampleX=p.x;p.sampleZ=p.z;p.sampleWet=p.wet>.45
+  }
+  const [traction,drag,rough,soil]=surfaces[p.surface]
+  const inertia=clamp(1350/spec.mass,.76,1.26)
+  const grip=p.gripFactor=damp(p.gripFactor??traction,traction*(1-.055*p.wet),12,dt)
+  p.grit=damp(p.grit,rough,12,dt)
+  p.bounce=damp(p.bounce,rough*Math.min(.086,Math.abs(p.v)*.005)*Math.sin(2.4*p.x+1.6*p.z)/(1+(spec.suspension??0)*.15),24,dt)
   const gas = Number(input.up) - Number(input.down)
   const speed = Math.abs(p.v)
   const turn = Number(input.right) - Number(input.left)
-  p.steer = damp(p.steer, turn, turn ? 6.6 : 10, dt)
+  p.steer = damp(p.steer, turn, turn ? 6.6*inertia : 10*inertia, dt)
   p.brake = !!input.hand || gas * p.v < 0
   p.impact = 0
   const rolling = 1.12 + 0.00075 * speed * speed
@@ -138,7 +147,7 @@ export function drive(p, input, dt, world, traffic = []) {
         : gas < 0
           ? -4.8
           : -Math.sign(p.v) * rolling
-  p.accel = damp(p.accel, effort, p.brake ? 18 : 9, dt)
+  p.accel = damp(p.accel, effort*grip-Math.sign(p.v)*drag*speed, (p.brake ? 18 : 9)*inertia, dt)
   if (p.brake || !gas) {
     p.v = Math.sign(p.v) * Math.max(0, speed - Math.abs(p.accel) * dt)
     if (!p.v) p.accel = 0
@@ -146,11 +155,11 @@ export function drive(p, input, dt, world, traffic = []) {
     p.v = clamp(p.v + p.accel * dt, -13, Math.max(speed, (spec.top / 3.6) * (p.boost ? 1.18 : 1)))
   }
   const angle =
-    ((p.steer * Math.tanh(p.v / 6) * spec.turn) / (1 + speed * 0.026)) * dt * (input.hand ? 1.7 : 1)
+    ((p.steer * Math.sqrt(grip)*Math.tanh(p.v / 6) * spec.turn) / (1 + speed * 0.026)) * dt * (input.hand ? 1.7 : 1)
   p.yaw += angle
   // Rotate momentum into the new body frame before applying tyre grip.
   const forward = p.v * Math.cos(angle) + p.side * Math.sin(angle)
-  p.side = damp(p.side * Math.cos(angle) - p.v * Math.sin(angle), 0, input.hand ? 1.55 : spec.grip, dt)
+  p.side = damp(p.side * Math.cos(angle) - p.v * Math.sin(angle), 0, input.hand ? 1.55 : spec.grip*grip, dt)
   p.v = forward
   if (world.height && !inCore(p.x, p.z)) {
     const rise = world.height(p.x + Math.sin(p.yaw), p.z - Math.cos(p.yaw)) - world.height(p.x, p.z)
@@ -170,6 +179,7 @@ export function drive(p, input, dt, world, traffic = []) {
   // Sample resolved displacement, including lateral slide. Recovery never contributes.
   const dy = world.height ? world.height(p.x, p.z) - world.height(x, z) : 0
   p.travel = Math.hypot(p.x - x, p.z - z, dy)
+  p.dirt=Math.min(1,p.dirt+p.travel*soil)
   const measured = (3.6 * p.travel) / dt
   p.kmh = damp(p.kmh, measured, 15, dt)
   if (measured < 0.1 && p.kmh < 0.5) p.kmh = 0

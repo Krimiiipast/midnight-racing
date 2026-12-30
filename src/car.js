@@ -185,6 +185,15 @@ export function buildCar(spec) {
   root.scale.set(pony ? 1.035 : phantom ? 1.057 : hatch ? 0.9 : sport ? 1 : 0.945, 1, spec.length / 4.6)
   root.add(body)
   const paintwork = new T.MeshPhysicalMaterial({color:spec.color,metalness:.56,roughness:.27,clearcoat:.76,clearcoatRoughness:.18})
+  const grime={value:0}
+  paintwork.onBeforeCompile=shader=>{
+    shader.uniforms.grime=grime
+    shader.vertexShader='varying vec3 localPos;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nlocalPos=position;')
+    shader.fragmentShader='varying vec3 localPos;uniform float grime;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      float grain=fract(sin(dot(floor(localPos*52.),vec3(13.71,23.18,7.99)))*1554.3);
+      float dirtAmount=grime*(0.39+grain*0.65)*(1.-smoothstep(.32,1.35,localPos.y));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.18,.098,.044),dirtAmount);`)
+  }
   paintwork.map = lacquer()
   paintwork.roughnessMap = paintwork.map
   paintwork.envMapIntensity = 1.38
@@ -554,6 +563,19 @@ export function buildCar(spec) {
     }
   weld(scratches)
   body.add(scratches)
+  const cracks=new T.Group()
+  body.add(cracks)
+  const shard=new T.LineBasicMaterial({color:0xddfaff,transparent:true,opacity:.73})
+  for(const [a,b,y0,y1] of [[-1.34,front,belt,high-.012],[edge+.02,back,belt+.04,high-.012]]){
+   for(let i=0;i<9;i++){
+     const points=[]
+     for(let j=0;j<=4;j++){
+       const t=.43+.075*j*Math.sin(i*2.39)
+       points.push(new T.Vector3(.26+.07*j*Math.cos(i*2.39)+.016*Math.sin(i*j),y0+(y1-y0)*t+.018,a+(b-a)*t))
+     }
+     cracks.add(new T.Line(new T.BufferGeometry().setFromPoints(points),shard))
+   }
+  }
   const smoke = new T.Group()
   for (let i = 0; i < 7; i++)
     smoke.add(
@@ -582,7 +604,7 @@ export function buildCar(spec) {
       panel.setXYZ(
         i / 3,
         x * (1 - 0.12 * p.sideDamage * Math.max(0, 1 - Math.abs(z))),
-        y + dent * (0.2 + 0.07 * Math.cos(21 * x)),
+        y + (z< -1.32 && y>.54?p.front*.145*Math.sin((z+1.32)*-3):0)+ dent * (0.2 + 0.07 * Math.cos(21 * x)),
         z - Math.sign(z) * dent * 0.3,
       )
     }
@@ -600,6 +622,8 @@ export function buildCar(spec) {
   function update(p, dt) {
     time += dt
     damage(p)
+    grime.value=p.dirt??0
+    cracks.visible=p.damage>.43
     fire.visible = !!p.boost
     fire.children[1].visible = p.nitro === 2
     for (const jet of fire.children) jet.scale.y = 0.8 + 0.23 * Math.sin(time * 42)
@@ -629,7 +653,7 @@ export function buildCar(spec) {
     body.rotation.x = T.MathUtils.damp(body.rotation.x, p.accel * 0.003, 9, dt)
     body.position.y = T.MathUtils.damp(
       body.position.y,
-      -(p.spec.suspension ?? 0) * 0.017 +
+      (p.bounce??0)-(p.spec.suspension ?? 0) * 0.017 +
         Math.sin(p.z * 1.28 + p.x) * Math.min(0.012, Math.abs(p.v) * 0.00057),
       18,
       dt,
