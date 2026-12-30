@@ -19,9 +19,9 @@ import {
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
-import {active} from './profile.js'
-import {showcase} from './showcase.js'
-import {badge} from './performance.js'
+import { active } from './profile.js'
+import { showcase } from './showcase.js'
+import { badge } from './performance.js'
 import { fleet as allCars, sprint } from './fleet.js'
 import { factoryCar, prepareCar } from './car.js'
 import { spawn } from './drive.js'
@@ -135,7 +135,7 @@ export function showroom(onChoose) {
       id = base.id,
       before = tuned(base, buildFor(career, id)),
       after = tuned(base, draft)
-    $('#className').textContent=badge(before)+' → '+badge(after)
+    $('#className').textContent = badge(before) + ' → ' + badge(after)
     const total = quote(career, id, draft, fix)
     $('#choose').disabled = total > career.cash
     $('#choose').textContent = total
@@ -257,7 +257,7 @@ export function showroom(onChoose) {
   }
   let revision = 0
   async function show(n) {
-    if(!fleet.length)return
+    if (!fleet.length) return
     const request = ++revision
     index = (n + fleet.length) % fleet.length
     const car = tuned(fleet[index], buildFor(career, fleet[index].id))
@@ -315,10 +315,10 @@ export function showroom(onChoose) {
     $('#serial').textContent = workshop ? 'Сервис' : String(index + 1).padStart(2, '0') + ' / ' + fleet.length
     $('#modelName').textContent = car.name
     $('#modelName').title = car.name
-    if(!workshop){
-      $('#className').textContent = badge(car)+'　·　'+car.type
+    if (!workshop) {
+      $('#className').textContent = badge(car) + '　·　' + car.type
       shop.focus(car)
-      if(!active&&!locked)$('#choose').textContent='Создать профиль'
+      if (!active && !locked) $('#choose').textContent = 'Создать профиль'
     }
     $('#specs').replaceChildren()
     $('#condition').textContent = workshop
@@ -355,21 +355,22 @@ export function showroom(onChoose) {
   $('#next').onclick = () => show(index + 1)
   $('#choose').onclick = () => {
     const car = fleet[index]
-    if(!car||!earned(career, car.unlock))return
-    if(!active)return onChoose(car.id)
+    if (!car || !earned(career, car.unlock)) return
+    if (!active) return onChoose(car.id)
     if (workshop) {
       if (!install(career, car.id, draft, fix)) return
       save()
       workshop.close(fix)
     } else if (buyCar(career, car.id)) onChoose(car.id)
   }
-  const shop=showcase((list,n)=>{
-    fleet=list
-    $('#catalog').hidden=!list.length
-    if(!list.length){
+  const shop = showcase((list, n) => {
+    fleet = list
+    $('#catalog').hidden = !list.length
+    if (!list.length) {
       revision++
-      if(model)scene.remove(model.root)
-    }else show(n)
+      if (model) scene.remove(model.root)
+      render()
+    } else show(n)
   })
   let fleet = allCars
   return (id, service, ownedOnly) => {
@@ -381,9 +382,9 @@ export function showroom(onChoose) {
     camera.position.set(5.05, 2.56, -6.11)
     controls.update()
     resize()
-    $('#catalog').hidden=false
-    $('#comparison').hidden=$('#ownership').hidden=!!service
-    shop.open(fleet,id,service)
-    if(service)show(fleet.findIndex(c=>c.id===id))
+    $('#catalog').hidden = false
+    $('#comparison').hidden = $('#ownership').hidden = !!service
+    shop.open(fleet, id, service)
+    if (service) show(fleet.findIndex((c) => c.id === id))
   }
 }

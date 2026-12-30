@@ -1,4 +1,4 @@
-import {findCar} from '../src/fleet.js'
+import { findCar } from '../src/fleet.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Events, courses } from '../src/race.js'
@@ -102,7 +102,7 @@ test('visiting distinct secrets grants the exploration achievement', () => {
 test('long races and one-on-one rivals finish continuously and can be won only via ordered checkpoints', () => {
   for (const course of courses.slice(12).filter((c) => c.race)) {
     const e = new Events(() => 0.42),
-      p = spawn(course.minimum?findCar('phantom'):undefined)
+      p = spawn(course.minimum ? findCar('phantom') : undefined)
     Object.assign(e.profile, { wins: ['duel1', 'duel2', 'sprint0'], rep: 2200 })
     arrive(e, p, course)
     assert.ok(e.start(p), course.id)

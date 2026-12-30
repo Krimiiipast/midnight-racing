@@ -1,7 +1,7 @@
-import {eligibility} from './competition.js'
-import {tuned,buildFor} from './profile.js'
-import {findCar} from './fleet.js'
-import { career as p, series, money, level, earned, condition, challenges } from './profile.js'
+import { eligibility } from './competition.js'
+import { tuned, buildFor } from './profile.js'
+import { findCar } from './fleet.js'
+import { career as p, series, money, level, earned, challenges } from './profile.js'
 import { courses } from './race.js'
 import { fleet } from './fleet.js'
 import { zones } from './navigation.js'
@@ -31,7 +31,7 @@ export function records(navigate, active) {
       const raced = new Set()
       function link(c) {
         raced.add(c.id)
-        const locked=eligibility(p,c,tuned(findCar(p.selected),buildFor(p,p.selected)))
+        const locked = eligibility(p, c, tuned(findCar(p.selected), buildFor(p, p.selected)))
         const state = p.done.includes(c.id) ? '✓ ' : !locked ? '' : locked + '  ·  '
         row(
           c.name + ' · ' + (c.total / 1000).toFixed(1) + ' км',

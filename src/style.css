@@ -1446,81 +1446,378 @@ strong {
   margin-bottom: 0.55em;
 }
 /* Evolution */
-#home{padding:1.6vh 1.25vw;left:5vw}
-#home h1{font-size:min(7.7vw,12vh);margin-bottom:0;line-height:.86;letter-spacing:-.043em}
-#home h1 em{font-size:.265em;line-height:1.55;letter-spacing:.84em}
-#edition{color:#d9e7ef;letter-spacing:.34em;font-size:clamp(11px,1.58vh,19px);margin:1vh 0 5vh}
-#home[data-page=a] #edition{display:none}
-#home[data-page=a] #identity{margin:2em 0}
-#choices{gap:.47em;font-size:clamp(14px,min(1.48vw,2.52vh),28px);width:min(20em,84vw)}
-#choices button{height:3.05em;letter-spacing:.04em;border-left:2px solid #ffffff36;background:linear-gradient(95deg,#071222e8,#07122275);transition:background .18s, translate .18s}
-#choices button.selected{background:linear-gradient(103deg,#98fff2,#30dece);box-shadow:none}
-#menu:has(#home[hidden]) .tools,#menu:has(#status:not([hidden])) .tools{visibility:hidden}
-.tools{gap:.6em}
-.tools button{position:relative;background:#071321d9;border:1px solid #bad2e348;border-radius:12px;width:3.15em;height:3.15em}
-.tools button:hover,.tools button:focus-visible,#skyMenu{background:#102834;color:var(--accent)}
-.tools button:is(:hover,:focus-visible)::after{content:attr(title);position:absolute;padding:.7em 1em;color:white;background:#09121ef5;top:118%;white-space:nowrap;right:0;font-size:.86em;border-radius:5px;z-index:5}
-.tools button:disabled{opacity:.42}
-#menu header{z-index:3}
-#menu .version{font-size:.92em;letter-spacing:.15em;text-transform:uppercase}
-#options{width:min(46rem,90vw);text-transform:none}
-#options h2{margin:1.3em 0 .76em;font-size:1.6em}
-#settingTabs,.optionLinks{display:flex;flex-wrap:wrap;gap:.45em}
-#options button{padding:.69em .88em;background:#1a2a3d;border-radius:4px}
-#options :is(button:hover,[aria-pressed=true]),#options #back{background:var(--accent);color:#082129}
-#options [data-section]{min-height:15rem;animation:open .18s ease}
-#options [data-section] p{color:#b4cad9;line-height:1.55}
-#back{margin-right:auto}
-.optionLinks{border-top:1px solid #ffffff29;margin-top:1.45em;padding-top:1.1em}
-#options #manual{margin-top:.65em}
-@media(max-aspect-ratio:1/1){
- #home h1{font-size:13.9vw}
- #home{height:auto;max-height:73vh;top:51%;display:block}
- #choices{font-size:min(4.5vw,2.5vh)}
- #menu .tools{gap:1.65vw;margin-left:auto}
- #menu .location{display:none}
- .tools button{width:min(11vw,3.35em);height:min(11vw,3.35em)}
- #menu .version{margin:auto}
+#home {
+  padding: 1.6vh 1.25vw;
+  left: 5vw;
 }
-@media(max-height:500px){
- #choices{font-size:3.1vh}
- #choices button{height:2.56em}
- #home[data-page=a] #identity{margin:1em 0}
- #edition{margin:.5em 0 1em}
- #menu header{top:3%}
- #options [data-section]{min-height:0}
+#home h1 {
+  font-size: min(7.7vw, 12vh);
+  margin-bottom: 0;
+  line-height: 0.86;
+  letter-spacing: -0.043em;
 }
-#showcase {position:absolute;inset:4% 4% 3% 36%;pointer-events:none;display:flex;flex-direction:column;align-items:end;gap:.55rem; font-size:clamp(12px,1.08vw,20px)}
-#showcase>*{display:flex;max-width:100%;pointer-events:auto;gap:.32em}
-#grades button,#filters select,#modelsList button{padding:.64em 1em;color:white;border:1px solid #ffffff25;background:#0a1422e8;border-radius:.32em;white-space:nowrap;letter-spacing:.025em}
-#filters select{min-width:0;padding:.48em .5em;text-transform:none}
-#grades button:hover,#grades button[aria-pressed=true]{color:#10202a;background:var(--accent)}
-#modelsList{margin-top:auto;overflow:auto;touch-action:pan-x;scrollbar-width:thin;padding-bottom:.5em;gap:.56em}
-#modelsList button{flex-direction:column;text-transform:uppercase;align-items:flex-start;gap:.3em;border-left:4px solid var(--swatch);font-size:1.04em}
-#modelsList button[aria-pressed=true]{background:#102933;border-color:var(--accent)}
-#modelsList small{color:#81e7e0;font-size:.81em}
-#ownership{color:#a7ece4;margin-bottom:1em}
-#comparison{margin:.65em 0;line-height:1.35;color:#85e7db;text-transform:none}
-#garage:has(#showcase:not([hidden])) .gesture{bottom:18%;font-size:clamp(10px,1vw,17px)}
-#garage #specs div{margin-bottom:.68em}
-#catalog .model{margin-bottom:.65em}
-#catalog #choose{margin-top:1em}
-@media(max-aspect-ratio:1/1){
- #showcase{inset:1% 4% auto;gap:.36em}
- #grades button{padding:.45em .63em}
- #filters{width:100%}
- #filters select{width:25%}
- #modelsList{position:absolute;top:38vh;width:100%}
- #modelsList button{padding:.38em .6em}
- #garage .gesture{display:none}
- #garage #studio{top:9%;bottom:61%}
- #catalog{top:48%;max-height:50%}
- #leave{top:1.3%;left:3%;z-index:3}
+#home h1 em {
+  font-size: 0.265em;
+  line-height: 1.55;
+  letter-spacing: 0.84em;
 }
-#startingGrid{position:absolute;left:3%;top:46%;transform:translateY(-50%);background:#080e19e6;backdrop-filter:blur(10px);border-left:2px solid #ffc356;color:white;padding:.5em;font-size:clamp(11px,1vw,16px);font-variant-numeric:tabular-nums}
-#startingGrid div{display:grid;grid-template-columns:2em 7em 9em 5em 7em;gap:.45em;line-height:min(2em,5.3vh);padding:.1em .45em}
-#startingGrid span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#startingGrid .mine{background:#d2ff28;color:#0c1320;font-weight:800}
-@media(max-width:950px){#startingGrid span:last-child{display:none}#startingGrid div{grid-template-columns:2em 6em 8em 5em}}
-#inverted{position:absolute;top:31%;left:50%;transform:translateX(-50%);background:#d2ff28;padding:12px 22px;color:#0c1320;font-weight:bold}
-#hud:has(#startingGrid:not([hidden])) #map{visibility:hidden}
+#edition {
+  color: #d9e7ef;
+  letter-spacing: 0.34em;
+  font-size: clamp(11px, 1.58vh, 19px);
+  margin: 1vh 0 5vh;
+}
+#home[data-page='a'] #edition {
+  display: none;
+}
+#home[data-page='a'] #identity {
+  margin: 2em 0;
+}
+#choices {
+  gap: 0.47em;
+  font-size: clamp(14px, min(1.48vw, 2.52vh), 28px);
+  width: min(20em, 84vw);
+}
+#choices button {
+  height: 3.05em;
+  letter-spacing: 0.04em;
+  border-left: 2px solid #ffffff36;
+  background: linear-gradient(95deg, #071222e8, #07122275);
+  transition:
+    background 0.18s,
+    translate 0.18s;
+}
+#choices button.selected {
+  background: linear-gradient(103deg, #98fff2, #30dece);
+  box-shadow: none;
+}
+#menu:has(#home[hidden]) .tools,
+#menu:has(#status:not([hidden])) .tools {
+  visibility: hidden;
+}
+.tools {
+  gap: 0.6em;
+}
+.tools button {
+  position: relative;
+  background: #071321d9;
+  border: 1px solid #bad2e348;
+  border-radius: 12px;
+  width: 3.15em;
+  height: 3.15em;
+}
+.tools button:hover,
+.tools button:focus-visible,
+#skyMenu {
+  background: #102834;
+  color: var(--accent);
+}
+.tools button:is(:hover, :focus-visible)::after {
+  content: attr(title);
+  position: absolute;
+  padding: 0.7em 1em;
+  color: white;
+  background: #09121ef5;
+  top: 118%;
+  white-space: nowrap;
+  right: 0;
+  font-size: 0.86em;
+  border-radius: 5px;
+  z-index: 5;
+}
+.tools button:disabled {
+  opacity: 0.42;
+}
+#menu header {
+  z-index: 3;
+}
+#menu .version {
+  font-size: 0.92em;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+#options {
+  width: min(46rem, 90vw);
+  text-transform: none;
+}
+#options h2 {
+  margin: 1.3em 0 0.76em;
+  font-size: 1.6em;
+}
+#settingTabs,
+.optionLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45em;
+}
+#options button {
+  padding: 0.69em 0.88em;
+  background: #1a2a3d;
+  border-radius: 4px;
+}
+#options :is(button:hover, [aria-pressed='true']),
+#options #back {
+  background: var(--accent);
+  color: #082129;
+}
+#options [data-section] {
+  min-height: 15rem;
+  animation: open 0.18s ease;
+}
+#options [data-section] p {
+  color: #b4cad9;
+  line-height: 1.55;
+}
+#back {
+  margin-right: auto;
+}
+.optionLinks {
+  border-top: 1px solid #ffffff29;
+  margin-top: 1.45em;
+  padding-top: 1.1em;
+}
+#options #manual {
+  margin-top: 0.65em;
+}
+@media (max-aspect-ratio: 1/1) {
+  #home h1 {
+    font-size: 13.9vw;
+  }
+  #home {
+    height: auto;
+    max-height: 73vh;
+    top: 51%;
+    display: block;
+  }
+  #choices {
+    font-size: min(4.5vw, 2.5vh);
+  }
+  #menu .tools {
+    gap: 1.65vw;
+    margin-left: auto;
+  }
+  #menu .location {
+    display: none;
+  }
+  .tools button {
+    width: min(11vw, 3.35em);
+    height: min(11vw, 3.35em);
+  }
+  #menu .version {
+    margin: auto;
+  }
+}
+@media (max-height: 500px) {
+  #choices {
+    font-size: 3.1vh;
+  }
+  #choices button {
+    height: 2.56em;
+  }
+  #home[data-page='a'] #identity {
+    margin: 1em 0;
+  }
+  #edition {
+    margin: 0.5em 0 1em;
+  }
+  #menu header {
+    top: 3%;
+  }
+  #options [data-section] {
+    min-height: 0;
+  }
+}
+#showcase {
+  position: absolute;
+  inset: 4% 4% 3% 36%;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: end;
+  gap: 0.55rem;
+  font-size: clamp(12px, 1.08vw, 20px);
+}
+#showcase > * {
+  display: flex;
+  max-width: 100%;
+  pointer-events: auto;
+  gap: 0.32em;
+}
+#grades button,
+#filters select,
+#modelsList button {
+  padding: 0.64em 1em;
+  color: white;
+  border: 1px solid #ffffff25;
+  background: #0a1422e8;
+  border-radius: 0.32em;
+  white-space: nowrap;
+  letter-spacing: 0.025em;
+}
+#filters select {
+  min-width: 0;
+  padding: 0.48em 0.5em;
+  text-transform: none;
+}
+#grades button:hover,
+#grades button[aria-pressed='true'] {
+  color: #10202a;
+  background: var(--accent);
+}
+#modelsList {
+  margin-top: auto;
+  overflow: auto;
+  touch-action: pan-x;
+  scrollbar-width: thin;
+  padding-bottom: 0.5em;
+  gap: 0.56em;
+}
+#modelsList img {
+  height: clamp(25px, 5.6vh, 60px);
+  width: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+#modelsList button {
+  flex: none;
+  justify-content: flex-end;
+  flex-direction: column;
+  text-transform: uppercase;
+  align-items: flex-start;
+  gap: 0.3em;
+  border-left: 4px solid var(--swatch);
+  font-size: 1.04em;
+}
+#modelsList button[aria-pressed='true'] {
+  background: #102933;
+  border-color: var(--accent);
+}
+#modelsList small {
+  color: #81e7e0;
+  font-size: 0.81em;
+}
+#ownership {
+  color: #a7ece4;
+  margin-bottom: 1em;
+}
+#comparison {
+  margin: 0.65em 0;
+  line-height: 1.35;
+  color: #85e7db;
+  text-transform: none;
+}
+#garage:has(#showcase:not([hidden])) .gesture {
+  bottom: 21%;
+  font-size: clamp(10px, 1vw, 17px);
+}
+#garage #specs div {
+  margin-bottom: 0.68em;
+}
+#catalog .model {
+  margin-bottom: 0.65em;
+}
+#catalog #choose {
+  margin-top: 1em;
+}
+@media (max-aspect-ratio: 1/1) {
+  #showcase {
+    inset: 1% 4% auto;
+    gap: 0.36em;
+  }
+  #grades button {
+    padding: 0.45em 0.63em;
+  }
+  #filters {
+    width: 100%;
+  }
+  #filters select {
+    width: 25%;
+  }
+  #modelsList {
+    position: absolute;
+    top: 38vh;
+    width: 100%;
+  }
+  #modelsList img {
+    height: 3.3vh;
+  }
+  #modelsList button {
+    font-size: min(1em, 1.52vh);
+  }
+  #modelsList button {
+    padding: 0.38em 0.6em;
+  }
+  #garage .gesture {
+    display: none;
+  }
+  #garage #studio {
+    top: 9%;
+    bottom: 61%;
+  }
+  #catalog {
+    top: 48%;
+    max-height: 50%;
+  }
+  #leave {
+    top: 1.3%;
+    left: 3%;
+    z-index: 3;
+  }
+}
+#startingGrid {
+  position: absolute;
+  left: 3%;
+  top: 46%;
+  transform: translateY(-50%);
+  background: #080e19e6;
+  backdrop-filter: blur(10px);
+  border-left: 2px solid #ffc356;
+  color: white;
+  padding: 0.5em;
+  font-size: clamp(11px, 1vw, 16px);
+  font-variant-numeric: tabular-nums;
+}
+#startingGrid div {
+  display: grid;
+  grid-template-columns: 2em 7em 9em 5em 7em;
+  gap: 0.45em;
+  line-height: min(2em, 5.3vh);
+  padding: 0.1em 0.45em;
+}
+#startingGrid span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#startingGrid .mine {
+  background: #d2ff28;
+  color: #0c1320;
+  font-weight: 800;
+}
+@media (max-width: 950px) {
+  #startingGrid span:last-child {
+    display: none;
+  }
+  #startingGrid div {
+    grid-template-columns: 2em 6em 8em 5em;
+  }
+}
+#inverted {
+  position: absolute;
+  top: 31%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #d2ff28;
+  padding: 12px 22px;
+  color: #0c1320;
+  font-weight: bold;
+}
+#hud:has(#startingGrid:not([hidden])) #map {
+  visibility: hidden;
+}
+
+@media (max-height: 560px) {
+  #garage .gesture {
+    display: none;
+  }
+}
