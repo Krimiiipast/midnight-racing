@@ -1,5 +1,6 @@
 import { sound } from './audio.js'
-import { career, earned, save } from './profile.js'
+import { records } from './records.js'
+import { career, earned, save,replaceCareer } from './profile.js'
 import './style.css'
 import { findCar } from './fleet.js'
 
@@ -31,10 +32,11 @@ try {
     volume.value = prefs.volume
     muted = prefs.muted
     selectedId = findCar(prefs.car).id
-    for (const id of ['engine', 'ambient', 'effects', 'difficulty'])
+    for (const id of ['engine', 'ambient', 'effects', 'difficulty','sensitivity','weather'])
       if (prefs[id] != null) $('#' + id).value = prefs[id]
   }
 } catch {}
+for(const el of document.querySelectorAll('#options select'))if(el.selectedIndex<0)el.selectedIndex=el.id==='quality'||el.id==='difficulty'?1:0
 const initial = findCar(career.selected ?? selectedId)
 selectedId = career.owned.includes(initial.id)&&earned(career, initial.unlock) ? initial.id : 'coupe'
 function preferences() {
@@ -58,6 +60,7 @@ function preferences() {
         volume: volume.value,
         muted,
         car: selectedId,
+        weather:$('#weather').value,sensitivity:$('#sensitivity').value,
         lighting: $('#lighting').value,
       }),
     )
@@ -69,7 +72,7 @@ volume.oninput = () => {
   muted = false
   preferences()
 }
-for (const id of ['ambient', 'engine', 'effects', 'difficulty']) $('#' + id).oninput = preferences
+for (const id of ['ambient', 'engine', 'effects', 'difficulty','sensitivity','weather']) $('#' + id).oninput = preferences
 quality.onchange = preferences
 $('#lighting').onchange = preferences
 $('#audio').onclick = () => {
@@ -90,19 +93,50 @@ function select(n) {
 buttons.forEach((b, i) => (b.onpointerenter = () => select(i)))
 window.addEventListener('pagehide',()=>save())
 function showMenu(pause) {
-  save()
+  $('#saveWarning').hidden=save()
+  $('#records').hidden=true
+  $('#fresh').hidden=pause
   cancelAnimationFrame(animation)
   mode = 'menu'
   paused = pause
   menu.hidden = home.hidden = false
   options.hidden = hud.hidden = true
-  $('#play span').textContent = paused ? 'Продолжить' : 'Свободная езда'
+  $('#play span').textContent = paused ? 'Продолжить' : 'Продолжить игру'
   $('#exit').hidden = !paused
   $('#cars').hidden = paused
   $('#garage').hidden = true
   keys.clear()
   select(0)
   preferences()
+}
+let destination
+$('#stats').onclick=()=>{
+ mode='records';home.hidden=true;$('#records').hidden=false
+ records(spot=>{destination=spot;showMenu(paused);$('#play').click()},paused&&game.events.active)
+}
+$('#closeRecords').onclick=()=>showMenu(paused)
+function replace(raw){
+ try{replaceCareer(raw);location.reload()}
+ catch(e){alert('Не удалось изменить карьеру. '+e.message)}
+}
+$('#fresh').onclick=()=>{
+ if(confirm('Начать новую игру? Текущий прогресс будет сброшен. Копию можно скачать в настройках.'))replace(null)
+}
+$('#export').onclick=()=>{
+ const link=document.createElement('a')
+ link.href=URL.createObjectURL(new Blob([JSON.stringify(career,null,2)],{type:'application/json'}))
+ link.download='Midnight-Racing-v4.json';link.click()
+ setTimeout(()=>URL.revokeObjectURL(link.href),5000)
+}
+$('#import').onclick=()=>$('#file').click()
+$('#file').onchange=async e=>{
+ const file=e.target.files[0];e.target.value=''
+ if(!file)return
+ if(file.size>500000)return alert('Слишком большой файл')
+ try{
+  const raw=await file.text()
+  if(confirm('Заменить текущую карьеру сохранением из файла?'))replace(raw)
+ }catch{alert('Файл недоступен')}
 }
 $('#cars').onclick = () => openGarage(false)
 async function openGarage(workshop) {
@@ -209,11 +243,12 @@ $('#play').onclick = async () => {
       const { createGame } = await import('./game.js')
       game = await createGame(() => openGarage(true))
     }
-    game.configure(Number(quality.value), $('#lighting').value, Number($('#difficulty').value))
+    game.configure(Number(quality.value), $('#lighting').value, Number($('#difficulty').value),$('#weather').value)
     if (!paused) {
       game.restart(findCar(selectedId))
       audio?.start()
     }
+    if(destination){game.waypoint(destination);destination=null}
     keys.clear()
     mode = 'drive'
     menu.hidden = true
@@ -260,7 +295,7 @@ window.addEventListener('keydown', (e) => {
       e.preventDefault()
       $('#choose').click()
     }
-  } else if (mode === 'settings' && code === 'Escape') showMenu(paused)
+  } else if ((mode === 'settings'||mode==='records') && code === 'Escape') showMenu(paused)
   else if (mode === 'menu') {
     const visible = buttons.filter((b) => !b.hidden)
     const count = visible.length
@@ -291,7 +326,7 @@ window.addEventListener('pointermove', (e) => {
     e.target.matches('body>canvas') &&
     e.target.hasPointerCapture(e.pointerId)
   )
-    game.drag(e.movementX, e.movementY)
+    game.drag(e.movementX*$('#sensitivity').value/100, e.movementY*$('#sensitivity').value/100)
 })
 window.addEventListener(
   'wheel',

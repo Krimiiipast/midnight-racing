@@ -1,3 +1,4 @@
+import {atmosphere} from './weather.js'
 import {zoneAt,streets} from './navigation.js'
 import { terrain } from './terrain.js'
 import { elevation, alignSlope, inCore } from './roads.js'
@@ -124,22 +125,15 @@ export async function createGame(onShop) {
     renderer.setPixelRatio(Math.min(devicePixelRatio, [0.72, 1, 1.6][quality]))
     renderer.setSize(innerWidth, innerHeight)
   }
-  function configure(q, lighting = 'night', difficulty = 1) {
+  let weather,lighting
+  const skyEffects=atmosphere(scene,ambient,sun,forest,streetLight)
+  function configure(q, light = 'night', difficulty = 1,sky='cloud') {
     events.difficulty = difficulty;events.quality=q
-    const night = lighting === 'night'
-    scene.backgroundIntensity = night ? 0.115 : 1
-    scene.environmentIntensity = night ? 0.7 : 1.08
-    scene.fog.color.setHex(night ? 0x344268 : 0x9ca5b1)
-    ambient.color.setHex(night ? 0xacbeff : 0xdce9ff)
-    ambient.intensity = night ? 0.86 : 1.65
-    sun.intensity = night ? 1.06 : 2.1
-    sun.color.setHex(night ? 0x9abaff : 0xffdfbe)
-    forest.color.setHex(night ? 0xc0ad9c : 0xffffff)
-    streetLight(night)
-
+    lighting=light;weather=sky
+    skyEffects.configure(q,lighting,weather)
     quality = q
     range = [160, 235, 335][q]
-    water.visible = q === 2
+    water.visible = q === 2&&weather!=='clear'
     for (const mesh of chunks) if (mesh.material === forest) mesh.castShadow = q === 2
     renderer.shadowMap.enabled = q > 0
     shadowAge = Infinity
@@ -149,7 +143,7 @@ export async function createGame(onShop) {
       sun.shadow.map?.dispose()
       sun.shadow.map = null
     }
-    scene.fog.density = [0.011, 0.0075, 0.0058][q]
+
     camera.far = range + 25
     resize()
   }
@@ -224,7 +218,9 @@ export async function createGame(onShop) {
     alignSlope(car.root, player)
     if (inCore(player.x, player.z))
       car.root.position.y = damp(Math.min(0.13, previous), onRoad ? 0 : 0.126, 20, dt)
+    water.visible=quality===2&&weather!=='clear'&&Math.max(Math.abs(player.x),Math.abs(player.z))<686
     follow(dt)
+    skyEffects.update(camera,dt,time,lighting,weather)
     leaves(player, time)
     shadowAge += dt
     if (quality > 0 && (shadowAge >= 0.04 || player.kmh > 45 || player.impact > 0)) {
@@ -258,7 +254,7 @@ export async function createGame(onShop) {
       chart.small(events.active ? [] : traffic)
       hudTime = 0.045
     }
-    return { rpm, impact, player, traffic: events.active ? events.rivals : traffic }
+    return { rpm, impact, player, police:events.phase==='running'&&events.course.police,rain:weather==='rain',rural:!inCore(player.x,player.z), traffic: events.active ? events.rivals : traffic }
   }
   return {
     configure,
