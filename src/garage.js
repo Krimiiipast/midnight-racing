@@ -1,5 +1,5 @@
-import {styleEditor} from './studio.js'
-import {design} from './design.js'
+import { styleEditor } from './studio.js'
+import { design } from './design.js'
 import {
   career,
   buildFor,
@@ -116,6 +116,14 @@ export function showroom(onChoose) {
       if (!$('#garage').hidden) {
         controls.update()
         renderer.render(scene, camera)
+        const id = fleet[index]?.id
+        if (
+          !workshop &&
+          fleet[index]?.local &&
+          model?.root.parent === scene &&
+          $('#modelName').textContent === fleet[index].name
+        )
+          shop.thumbnail(id, canvas)
       }
     })
   }
@@ -177,7 +185,14 @@ export function showroom(onChoose) {
     const panel = $('#parts')
     panel.replaceChildren()
     const categories = {
-Покраска:['palette','body','metal'], Винилы:['vinyl'], Кузов:['wing','front','rear','skirts','hood','arches','grille','pipes','trim'], Колёса:['wheels','stance'], Освещение:['lights'], Стёкла:['tint'], Производительность:['engine','brakes','suspension','nitro'], Ремонт:['repair'],
+      Покраска: ['palette', 'body', 'metal'],
+      Винилы: ['vinyl'],
+      Кузов: ['wing', 'front', 'rear', 'skirts', 'hood', 'arches', 'grille', 'pipes', 'trim'],
+      Колёса: ['wheels', 'stance'],
+      Освещение: ['lights'],
+      Стёкла: ['tint'],
+      Производительность: ['engine', 'brakes', 'suspension', 'nitro'],
+      Ремонт: ['repair'],
     }
     const tabs = document.createElement('div')
     tabs.className = 'tabs'
@@ -187,12 +202,26 @@ export function showroom(onChoose) {
       const tab = document.createElement('button')
       tab.textContent = name
       tab.onclick = () => {
-        sheet.scrollTop=0;for (const el of sheet.children) el.hidden = !keys.includes(el.dataset.key)
+        sheet.scrollTop = 0
+        for (const el of sheet.children) el.hidden = !keys.includes(el.dataset.key)
         for (const b of tabs.children) b.classList.toggle('on', b === tab)
       }
       tabs.append(tab)
     }
-    const redraw=styleEditor(sheet,look,zone=>zone==='rims'?parts.metal[1+draft.metal][2]:zone==='accent'?0x14161f:parts.body[1+draft.body][2]??fleet[index].color,()=>{model.customize(draft,look);updateQuote()})
+    const redraw = styleEditor(
+      sheet,
+      look,
+      (zone) =>
+        zone === 'rims'
+          ? parts.metal[1 + draft.metal][2]
+          : zone === 'accent'
+            ? 0x14161f
+            : (parts.body[1 + draft.body][2] ?? fleet[index].color),
+      () => {
+        model.customize(draft, look)
+        updateQuote()
+      },
+    )
     for (const [key, [title, ...list]] of Object.entries(parts)) {
       const label = document.createElement('label')
       label.textContent = title
@@ -220,8 +249,11 @@ export function showroom(onChoose) {
         const i = Number(select.value)
         if (!earned(career, list[i][1])) return
         draft[key] = i
-        if(key==='body'||key==='metal'){delete look.colors[key==='body'?'body':'rims'];redraw()}
-        model.customize(draft,look)
+        if (key === 'body' || key === 'metal') {
+          delete look.colors[key === 'body' ? 'body' : 'rims']
+          redraw()
+        }
+        model.customize(draft, look)
         updateQuote()
       }
       label.append(select)
@@ -271,8 +303,8 @@ export function showroom(onChoose) {
     }
     model = factoryCar(car)
     draft = buildFor(career, car.id)
-    look=design(career.designs?.[car.id])
-    model.customize(draft,look)
+    look = design(career.designs?.[car.id])
+    model.customize(draft, look)
     model.update(
       workshop
         ? { ...workshop.player, boost: false, steer: 0, v: 0, accel: 0 }
@@ -306,7 +338,8 @@ export function showroom(onChoose) {
     $('#previous').hidden = $('#next').hidden = $('#specs').hidden = !!workshop
     $('#parts').hidden = !workshop
     if (workshop) editor()
-    $("#passport").hidden=!!workshop;$("#passport p").textContent=passport(fleet[index])
+    $('#passport').hidden = !!workshop
+    $('#passport p').textContent = passport(fleet[index])
     model.root.position.set(0, 0, 0)
     scene.add(model.root)
     $('#serial').textContent = workshop ? 'Сервис' : String(index + 1).padStart(2, '0') + ' / ' + fleet.length
@@ -335,7 +368,11 @@ export function showroom(onChoose) {
       ['0 – 100 км/ч', sprint(car) + ' с', 4 / sprint(car)],
       ['Макс. скорость', car.top + ' км/ч', car.top / 300],
       ['Торможение', car.braking + ' м/с²', car.braking / 13],
-      ['Управляемость', Math.round(car.turn * car.grip * 4) + '/100', (car.turn * car.grip) / 25],
+      [
+        'Управляемость',
+        Math.min(100, Math.round(car.turn * car.grip * 4)) + '/100',
+        Math.min(1, (car.turn * car.grip) / 25),
+      ],
     ]
     for (const [name, value, fill] of stats) {
       const row = document.createElement('div')

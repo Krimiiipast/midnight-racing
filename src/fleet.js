@@ -358,17 +358,22 @@ for (const c of extras)
 
 // Reference trims for the user models. Null = no reliable period factory figure.
 // Year, variant, engine, torque (Nm), transmission, 0–100 km/h, maximum speed.
-export const trims={
- nsx:[1990,'NA1 · европейская версия','C30A · V6 3.0',284,'задний · 5 МКП',5.9,270],
- mustang:[1965,'I · 289 High Performance K-code','V8 4.7 · SAE gross',423,'задний · 4 МКП',null,null],
- supra:[1993,'A80 · Twin Turbo EU','2JZ-GTE · R6 3.0',441,'задний · 6 МКП',5.1,250],
- alfa155:[1993,'Tipo 167 · DTM','V6 2.5',null,'полный · 6 МКП',null,null],
- giulia:[2021,'952 · GTAm','V6 2.9 битурбо',600,'задний · 8 АКП',3.6,300]
+export const trims = {
+  nsx: [1990, 'NA1 · европейская версия', 'C30A · V6 3.0', 284, 'задний · 5 МКП', 5.9, 270],
+  mustang: [1965, 'I · 289 High Performance K-code', 'V8 4.7 · SAE gross', 423, 'задний · 4 МКП', null, null],
+  supra: [1993, 'A80 · Twin Turbo EU', '2JZ-GTE · R6 3.0', 441, 'задний · 6 МКП', 5.1, 250],
+  alfa155: [1993, 'Tipo 167 · DTM', 'V6 2.5', null, 'полный · 6 МКП', null, null],
+  giulia: [2021, '952 · GTAm', 'V6 2.9 битурбо', 600, 'задний · 8 АКП', 3.6, 300],
 }
-export function passport(car){
- if(!trims[car.id])return 'Авторский автомобиль. Указаны игровые характеристики.'
- const [year,version,engine,torque,drive,time,top]=trims[car.id]
- return [car.name+' · '+year,version,engine+' · '+car.power+' л. с. · '+(torque??'—')+' Н·м',
- 'Привод '+drive+' · '+car.mass+' кг¹','0–100 · '+(time??'—')+' с　Макс. '+(top??'—')+' км/ч',
- '¹ Масса в игре. Версия выбрана для ориентира. Прочерк — нет подтверждённых данных.'].join('\n')
+export function passport(car) {
+  if (!trims[car.id]) return 'Авторский автомобиль. Указаны игровые характеристики.'
+  const [year, version, engine, torque, drive, time, top] = trims[car.id]
+  return [
+    car.name + ' · ' + year,
+    version,
+    engine + ' · ' + car.power + ' л. с. · ' + (torque ?? '—') + ' Н·м',
+    'Привод ' + drive + ' · ' + car.mass + ' кг¹',
+    '0–100 · ' + (time ?? '—') + ' с　Макс. ' + (top ?? '—') + ' км/ч',
+    '¹ Масса в игре. Версия выбрана для ориентира. Прочерк — нет подтверждённых данных.',
+  ].join('\n')
 }

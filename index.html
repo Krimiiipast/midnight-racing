@@ -125,7 +125,24 @@
               <option value="2">Высокая</option>
             </select></label
           ><label
-            >Свет фар<select id="headlightQuality"><option value="0">Только свои</option><option value="1" selected>Авто</option><option value="2">Расширенный</option></select></label><label
+            >Модели NPC<select id="modelQuality">
+              <option value="0">Близко</option>
+              <option value="1" selected>Обычно</option>
+              <option value="2">Далеко</option>
+            </select></label
+          ><label
+            >Текстуры дорог<select id="textureQuality">
+              <option value="0">Экономные</option>
+              <option value="1" selected>Авто</option>
+              <option value="2">Высокие</option>
+            </select></label
+          ><label
+            >Свет фар<select id="headlightQuality">
+              <option value="0">Только свои</option>
+              <option value="1" selected>Авто</option>
+              <option value="2">Расширенный</option>
+            </select></label
+          ><label
             >Отражения<select id="reflection">
               <option value="0">Выкл.</option>
               <option value="1" selected>Авто</option>
@@ -181,7 +198,8 @@
             >Чувствительность мыши<input id="sensitivity" type="range" min="25" max="200" value="100"
           /></label>
           <div class="line">Зеркало <strong>V</strong></div>
-          <div class="line">Фары · противотуманные <strong>L · G</strong></div><div class="line">Поворотники · аварийка <strong>[ ] · H</strong></div>
+          <div class="line">Фары · противотуманные <strong>L · G</strong></div>
+          <div class="line">Поворотники · аварийка <strong>[ ] · H</strong></div>
           <div class="line">Движение <strong>WASD / Стрелки</strong></div>
           <div class="line">Ручной тормоз <strong>Пробел</strong></div>
           <div class="line">Вернуться на дорогу <strong>R</strong></div>
@@ -284,7 +302,10 @@
         </div>
         <div id="ownership"></div>
         <div id="specs"></div>
-        <details id="passport"><summary>Базовая версия</summary><p></p></details>
+        <details id="passport">
+          <summary>Базовая версия</summary>
+          <p></p>
+        </details>
         <div id="comparison"></div>
         <div id="condition"></div>
         <div id="lock"></div>

@@ -10,6 +10,7 @@ const status = (c) =>
 const equipped = (c) => tuned(c, buildFor(career, c.id))
 
 export function showcase(select) {
+  const localPictures = new Map()
   const filter = $('#filters'),
     rail = $('#modelsList')
   let rows = [],
@@ -63,7 +64,7 @@ export function showcase(select) {
       const tag = document.createElement('small')
       tag.textContent =
         badge(specs.get(c.id)) + '  /  ' + (career.owned.includes(c.id) ? 'Куплено' : money(price(c)))
-      const src = pictures['./thumbnails/' + c.id + '.webp']
+      const src = localPictures.get(c.id) ?? pictures['./thumbnails/' + c.id + '.webp']
       if (src) {
         const image = document.createElement('img')
         image.src = src
@@ -99,6 +100,36 @@ export function showcase(select) {
     apply()
   }
   return {
+    thumbnail(id, canvas) {
+      if (localPictures.has(id)) return
+      const thumb = document.createElement('canvas')
+      thumb.width = 192
+      thumb.height = 96
+      const side = Math.min(canvas.width, canvas.height * 1.65)
+      thumb
+        .getContext('2d')
+        .drawImage(
+          canvas,
+          (canvas.width - side) / 2,
+          (canvas.height - side / 2) / 2,
+          side,
+          side / 2,
+          0,
+          0,
+          192,
+          96,
+        )
+      const src = thumb.toDataURL('image/webp', 0.84)
+      localPictures.set(id, src)
+      const card = rail.querySelector('button[data-id="' + id + '"]')
+      if (card) {
+        const image = new Image()
+        image.alt = ''
+        image.src = src
+        image.draggable = false
+        card.prepend(image)
+      }
+    },
     open(all, id, service) {
       $('#showcase').hidden = !!service
       if (service) return

@@ -1821,22 +1821,102 @@ strong {
     display: none;
   }
 }
-#parts>.tabs+div{max-height:34vh;overflow:auto;scrollbar-width:thin;padding-right:.45em;scrollbar-color:#68d8cf #17232e}
-#parts section input{width:53%;border:1px solid #536372;background:#122231;color:white;padding:.33em .6em;border-radius:4px;accent-color:#59e3d8;min-width:0}
-#parts section input[type=color]{height:2em;padding:1px}
-#parts .channels,#parts .swatches{display:flex;gap:.45em; margin:.42em 0}
-#parts .channels label{gap:.35em;min-width:0}
-#parts .channels input{width:100%;padding:.32em}
-#parts section button{padding:.5em .7em;color:#66eee0;background:#203744;margin:.1em .3em .2em 0;border-radius:4px}
-#parts section button:disabled{opacity:.5}
-#parts section button:hover{outline:1px solid #91f6e5}
-#parts .swatches button{flex:1;aspect-ratio:1;padding:0;margin:0}
-#parts section p{color:#adc3ce;line-height:1.55}
-@media(min-aspect-ratio:1/1){
-#catalog:has(#parts:not([hidden])){width:35%;max-height:83vh;top:10%;transform:none}
+#parts > .tabs + div {
+  max-height: 34vh;
+  overflow: auto;
+  scrollbar-width: thin;
+  padding-right: 0.45em;
+  scrollbar-color: #68d8cf #17232e;
 }
-#parts section{position:static;transform:none}
-#passport{margin:.5em 0; font-size:.94em;line-height:1.45;color:#d4e4ed}
-#passport summary{cursor:pointer;color:#68ece0}
-#passport p{white-space:pre-line}
-#districtToast{opacity:0;position:absolute;top:14%;left:50%;transform:translateX(-50%);border-bottom:2px solid #65efdb;padding:.55em 1.8em;background:#08121bd6;color:white;font-size:1.28em;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;pointer-events:none}
+#parts section input {
+  width: 53%;
+  border: 1px solid #536372;
+  background: #122231;
+  color: white;
+  padding: 0.33em 0.6em;
+  border-radius: 4px;
+  accent-color: #59e3d8;
+  min-width: 0;
+}
+#parts section input[type='color'] {
+  height: 2em;
+  padding: 1px;
+}
+#parts .channels,
+#parts .swatches {
+  display: flex;
+  gap: 0.45em;
+  margin: 0.42em 0;
+}
+#parts .channels label {
+  gap: 0.35em;
+  min-width: 0;
+}
+#parts .channels input {
+  width: 100%;
+  padding: 0.32em;
+}
+#parts section button {
+  padding: 0.5em 0.7em;
+  color: #66eee0;
+  background: #203744;
+  margin: 0.1em 0.3em 0.2em 0;
+  border-radius: 4px;
+}
+#parts section button:disabled {
+  opacity: 0.5;
+}
+#parts section button:hover {
+  outline: 1px solid #91f6e5;
+}
+#parts .swatches button {
+  flex: 1;
+  aspect-ratio: 1;
+  padding: 0;
+  margin: 0;
+}
+#parts section p {
+  color: #adc3ce;
+  line-height: 1.55;
+}
+@media (min-aspect-ratio: 1/1) {
+  #catalog:has(#parts:not([hidden])) {
+    width: 35%;
+    max-height: 83vh;
+    top: 10%;
+    transform: none;
+  }
+}
+#parts section {
+  position: static;
+  transform: none;
+}
+#passport {
+  margin: 0.5em 0;
+  font-size: 0.94em;
+  line-height: 1.45;
+  color: #d4e4ed;
+}
+#passport summary {
+  cursor: pointer;
+  color: #68ece0;
+}
+#passport p {
+  white-space: pre-line;
+}
+#districtToast {
+  opacity: 0;
+  position: absolute;
+  top: 14%;
+  left: 50%;
+  transform: translateX(-50%);
+  border-bottom: 2px solid #65efdb;
+  padding: 0.55em 1.8em;
+  background: #08121bd6;
+  color: white;
+  font-size: 1.28em;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  pointer-events: none;
+}

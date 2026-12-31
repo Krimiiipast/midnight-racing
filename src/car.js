@@ -1,6 +1,6 @@
-import {wear} from './wear.js'
-import {bodyKit,lampColors} from './body-kit.js'
-import {paintSurface} from './finish.js'
+import { wear } from './wear.js'
+import { bodyKit, lampColors } from './body-kit.js'
+import { paintSurface } from './finish.js'
 import { fleet } from './fleet.js'
 import { parts } from './profile.js'
 import { alignSlope } from './roads.js'
@@ -133,9 +133,16 @@ function tire(style) {
       ).rotation.z = Math.PI / 2
     }
     cylinder(0.22, 0.012, metal(0x777a7b, 0.7, 0.42), side * 0.154)
-    for(let i=0;i<18;i++){
-      const a=i*Math.PI/9
-      part(wheel,new T.CylinderGeometry(.008,.008,.008,5),black,side*.162,.183*Math.cos(a),.183*Math.sin(a)).rotation.z=Math.PI/2
+    for (let i = 0; i < 18; i++) {
+      const a = (i * Math.PI) / 9
+      part(
+        wheel,
+        new T.CylinderGeometry(0.008, 0.008, 0.008, 5),
+        black,
+        side * 0.162,
+        0.183 * Math.cos(a),
+        0.183 * Math.sin(a),
+      ).rotation.z = Math.PI / 2
     }
     const spokes = [8, 5, 16][style]
     for (let i = 0; i < spokes; i++) {
@@ -578,26 +585,30 @@ export function buildCar(spec, forTraffic = false) {
     part(fire, new T.ConeGeometry(0.126, 0.92, 12), blue, s * 0.73, 0.222, 2.88).rotation.x = Math.PI / 2
   }
   fire.visible = false
-  const finish=paintSurface(spec,[paintwork])
-  const kit=bodyKit(spec,body,wheels,belt,nose+.074)
-  const wingColor=metal(spec.color),kitColor=metal(spec.color)
-  for(const {group,key} of extras)for(const m of group.children)
-    if(m.material===paintwork||m.material===black)m.material=key==='wing'?wingColor:kitColor
-  let ride=0,lightColor=lampColors[0]
+  const finish = paintSurface(spec, [paintwork])
+  const kit = bodyKit(spec, body, wheels, belt, nose + 0.074)
+  const wingColor = metal(spec.color),
+    kitColor = metal(spec.color)
+  for (const { group, key } of extras)
+    for (const m of group.children)
+      if (m.material === paintwork || m.material === black) m.material = key === 'wing' ? wingColor : kitColor
+  let ride = 0,
+    lightColor = lampColors[0]
   let style = -1
-  function customize(build,look) {
-    const colors=look?.colors??{},base=parts.body[1+build.body][2]??spec.color
-    finish.apply(look,base)
-    const main=colors.body??base
-    wingColor.color.set(colors.wing??(build.wing===2?0x171b23:main))
-    kitColor.color.set(colors.kit??main)
-    alloy.color.set(colors.rims??parts.metal[1+build.metal][2])
-    kit(build,colors,main)
-    windows.opacity=[.63,.8,.93][build.tint??0]
-    ride=(build.stance??0)*.025
-    lightColor=lampColors[build.lights??0]
+  function customize(build, look) {
+    const colors = look?.colors ?? {},
+      base = parts.body[1 + build.body][2] ?? spec.color
+    finish.apply(look, base)
+    const main = colors.body ?? base
+    wingColor.color.set(colors.wing ?? (build.wing === 2 ? 0x171b23 : main))
+    kitColor.color.set(colors.kit ?? main)
+    alloy.color.set(colors.rims ?? parts.metal[1 + build.metal][2])
+    kit(build, colors, main)
+    windows.opacity = [0.63, 0.8, 0.93][build.tint ?? 0]
+    ride = (build.stance ?? 0) * 0.025
+    lightColor = lampColors[build.lights ?? 0]
     headlights.color.setHex(lightColor)
-    for(const beam of beams)beam.material.color.setHex(lightColor)
+    for (const beam of beams) beam.material.color.setHex(lightColor)
     for (const { group, key, n } of extras) group.visible = build[key] === n
     if (style === build.wheels) return
     style = build.wheels
@@ -732,16 +743,17 @@ export function buildCar(spec, forTraffic = false) {
     body.rotation.x = p.pitch ?? 0
     body.position.y = T.MathUtils.damp(
       body.position.y,
-      (p.bounce ?? 0) -ride-
+      (p.bounce ?? 0) -
+        ride -
         (p.spec.suspension ?? 0) * 0.017 +
         Math.sin(p.z * 1.28 + p.x) * Math.min(0.012, Math.abs(p.v) * 0.00057),
       18,
       dt,
     )
     halo.opacity = (p.brake ? 1 : 0.54) * (0.46 + 0.54 * (p.wet ?? 0))
-    headlights.color.setHex(p.lit===false?0x686b78:lightColor)
-    for (const beam of beams) beam.material.opacity = p.lit===false?0:.14+.19*(p.wet??0)
-    lamps.color.setHex(p.brake ? 0xff6542 : p.lit===false?0x77170e:0xff1d0b)
+    headlights.color.setHex(p.lit === false ? 0x686b78 : lightColor)
+    for (const beam of beams) beam.material.opacity = p.lit === false ? 0 : 0.14 + 0.19 * (p.wet ?? 0)
+    lamps.color.setHex(p.brake ? 0xff6542 : p.lit === false ? 0x77170e : 0xff1d0b)
   }
   return { root, update, customize }
 }
@@ -836,7 +848,8 @@ export function roadCar(spec, color, kit = 0, far = false) {
   if (!finishes.has(color)) finishes.set(color, metal(color, 0.53, 0.27))
   const root = new T.Group(),
     data = shells.get(key)
-  root.scale.copy(data.scale);root.userData.lenses=[.68,.64,2.32*root.scale.z,.65,.76,2.34*root.scale.z]
+  root.scale.copy(data.scale)
+  root.userData.lenses = [0.68, 0.64, 2.32 * root.scale.z, 0.65, 0.76, 2.34 * root.scale.z]
   attach(root, data.batches, finishes.get(color))
   for (const x of [-0.921, 0.921])
     for (const z of [-1.47, 1.48]) {
@@ -922,7 +935,8 @@ function coach(type, far) {
     box(group, sign, 0, h - 0.49, -half, 0.91, 0.46, 0.085)
   }
   weld(group)
-  group.userData.lenses=[.8,.79,half,.82,.8,half];return group
+  group.userData.lenses = [0.8, 0.79, half, 0.82, 0.8, half]
+  return group
 }
 
 export function trafficPool(scene) {
@@ -953,15 +967,16 @@ export function trafficPool(scene) {
     scene.add(car)
     return car
   }
-  return (cars, p, range, lead, dt = 0) => {
+  return (cars, p, range, lead, dt = 0, quality = 1) => {
+    const threshold = [34, 52, 84][quality]
     for (const car of cars) {
       const dist = Math.hypot(car.x - p.x, car.z - p.z)
       const key =
         dist >= range
           ? -1
           : car.type
-            ? car.type + '/' + Number(dist > 64)
-            : (car.id % palette.length) + (dist > 52 ? palette.length : 0)
+            ? car.type + '/' + Number(dist > threshold + 12)
+            : (car.id % palette.length) + (dist > threshold ? palette.length : 0)
       if (key !== car.lod) {
         if (car.model) {
           scene.remove(car.model)
@@ -976,8 +991,9 @@ export function trafficPool(scene) {
           0,
           car.z - car.v * Math.cos(car.yaw) * lead,
         )
-        alignSlope(car.model, car);wear(car.model,car,dist>54)
-        if (!car.type && dist < 53) roll(car.model, car.v, dt)
+        alignSlope(car.model, car)
+        wear(car.model, car, dist > threshold)
+        if (!car.type && dist <= threshold) roll(car.model, car.v, dt)
       }
     }
   }

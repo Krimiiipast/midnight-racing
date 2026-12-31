@@ -121,6 +121,26 @@ export function buildCity(scene, trees, sky) {
       reflectivity: 0.115,
     }),
   )
+  road.material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <map_fragment>',
+        `
+    #include <map_fragment>
+    vec3 patchColor=texture2D(map,vMapUv.yx*.179+vec2(.1,.24)).rgb;
+    diffuseColor.rgb=mix(diffuseColor.rgb,patchColor,.24);
+    float seal=smoothstep(.04,.11,patchColor.g);
+    diffuseColor.rgb*=.79+.26*seal;
+    `,
+      )
+      .replace(
+        '#include <specularmap_fragment>',
+        `
+    #include <specularmap_fragment>
+    specularStrength *= .45+1.25*(1.-seal);
+    `,
+      )
+  }
   road.rotation.x = -Math.PI / 2
   road.receiveShadow = true
   scene.add(road)

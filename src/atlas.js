@@ -22,7 +22,7 @@ function base(world) {
   canvas.width = (border.x + border.east) / 3
   canvas.height = (border.z + border.south) / 3
   const c = canvas.getContext('2d')
-  c.scale(1/3,1/3)
+  c.scale(1 / 3, 1 / 3)
   c.translate(border.x, border.z)
   c.fillStyle = '#192c30'
   for (const [i, [, x, z, a, b]] of zones.entries()) {
@@ -37,8 +37,24 @@ function base(world) {
   c.fillStyle = '#17587c'
   c.fillRect(-565, -381, 1130, 44)
   for (const { path: line, w } of roads) path(c, line, w, w <= 8 ? '#dca360' : '#8f9ea3')
-  path(c,[[-4750,-240],[-4430,-240]],29,'#142d37')
-  path(c,[[-4750,-240],[-4430,-240]],20,'#a4b4bf')
+  path(
+    c,
+    [
+      [-4750, -240],
+      [-4430, -240],
+    ],
+    29,
+    '#142d37',
+  )
+  path(
+    c,
+    [
+      [-4750, -240],
+      [-4430, -240],
+    ],
+    20,
+    '#a4b4bf',
+  )
   c.fillStyle = '#66767f'
   for (const l of lots) c.fillRect(l.x - l.w / 2, l.z - l.d / 2, l.w, l.d)
   for (const [x, z] of circles) {
@@ -175,7 +191,7 @@ export function atlas(world, p, events) {
     if (c === mini) {
       const x = Math.floor(p.x) - 272,
         z = Math.floor(p.z) - 272
-      c.drawImage(background, (x + border.x) / 3, (z + border.z) / 3, 544/3,544/3, x, z, 544, 544)
+      c.drawImage(background, (x + border.x) / 3, (z + border.z) / 3, 544 / 3, 544 / 3, x, z, 544, 544)
     } else {
       c.drawImage(background, -border.x, -border.z, background.width * 3, background.height * 3)
       for (const [name, x, z, a, b] of zones) {
@@ -188,11 +204,26 @@ export function atlas(world, p, events) {
         c.setLineDash([6 / zoom, 5 / zoom])
         c.strokeRect(x, z, a - x, b - z)
         c.setLineDash([])
-        if (zoom > 0.32 || (a - x) * zoom > 98 || ['Пригорское', 'Цыбульники', 'Починок','Рудня','Голынки'].includes(name))
+        if (
+          zoom >= 0.12 &&
+          (zoom > 0.32 ||
+            (a - x) * zoom > 98 ||
+            ['Пригорское', 'Цыбульники', 'Починок', 'Рудня', 'Голынки'].includes(name))
+        )
           caption(c, (x + a) / 2, z + (b - z) * 0.32, name.toUpperCase(), 0, '#a4ced2', zoom > 0.24 ? 13 : 10)
       }
+      if (zoom < 0.12) {
+        for (const [name, x, z] of [
+          ['СМОЛЕНСК', 0, -650],
+          ['ГОЛЫНКИ', -6110, -930],
+          ['РУДНЯ', -8300, -1110],
+          ['ПОЧИНОК', 3670, 7450],
+          ['ПРИГОРСКОЕ', 2040, 4170],
+        ])
+          caption(c, x, z, name, 0, '#92eee2', 11)
+      }
       for (const [name, x, z, a] of streets)
-        if (zoom > 0.46 || (zoom > 0.16 && (z > 1450||x< -3100))) caption(c, x, z, name, a, '#f1e2bd', 11)
+        if (zoom > 0.46 || (zoom > 0.16 && (z > 1450 || x < -3100))) caption(c, x, z, name, a, '#f1e2bd', 11)
     }
     navigate()
     if (route && !events.active) {
@@ -288,10 +319,13 @@ export function atlas(world, p, events) {
       .find((m) => distance(m, a) * zoom < 14)
   }
   function fit() {
-    cx = 1550
-    cz = 3445
+    cx = (border.east - border.x) / 2
+    cz = (border.south - border.z) / 2
     zone = null
-    zoom = Math.min(canvas.clientWidth / 6700, canvas.clientHeight / 10000)
+    zoom = Math.min(
+      canvas.clientWidth / (border.x + border.east + 420),
+      canvas.clientHeight / (border.south + border.z + 450),
+    )
     hover = null
     full()
   }
@@ -300,7 +334,7 @@ export function atlas(world, p, events) {
   }
   function scale(k, e) {
     const a = e && local(e)
-    zoom = clamp(zoom * k, 0.035, 3)
+    zoom = clamp(zoom * k, Math.min(0.035, canvas.clientWidth / (border.x + border.east + 420)), 3)
     if (a) {
       const b = local(e)
       cx += a.x - b.x

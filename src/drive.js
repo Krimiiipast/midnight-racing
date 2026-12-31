@@ -1,8 +1,9 @@
-import {approach,lift} from './overpass.js'
+import { approach, lift } from './overpass.js'
 import {
   surfaceAt,
   surfaces,
-  westHighway,rudnya,
+  westHighway,
+  rudnya,
   southernHighway,
   highway,
   circles,
@@ -110,14 +111,14 @@ function resolve(p, nx, nz, depth, car) {
     p.side -= impulse * lateral
     if (moving) {
       car.v = Math.max(0, car.v + impulse * (nx * Math.sin(car.yaw) - nz * Math.cos(car.yaw)))
-      
-      const axis=nx*Math.sin(car.yaw)-nz*Math.cos(car.yaw)
-      const part=Math.abs(axis)<.55?'sideDamage':axis>0?'front':'rear'
-      const severity=Math.max(0,-hit-3)*.016
-      if(severity){
-       car.contact=part
-       car[part]=Math.min(1,(car[part]??0)+severity)
-       car.damage=Math.min(1,(car.damage??0)+severity)
+
+      const axis = nx * Math.sin(car.yaw) - nz * Math.cos(car.yaw)
+      const part = Math.abs(axis) < 0.55 ? 'sideDamage' : axis > 0 ? 'front' : 'rear'
+      const severity = Math.max(0, -hit - 3) * 0.016
+      if (severity) {
+        car.contact = part
+        car[part] = Math.min(1, (car[part] ?? 0) + severity)
+        car.damage = Math.min(1, (car.damage ?? 0) + severity)
       }
     }
   }
@@ -145,7 +146,7 @@ function collide(p, world, traffic) {
       } else resolve(p, 0, z >= 0 ? 1 : -1, box.d - Math.abs(z) + 0.96)
     }
     for (const car of traffic) {
-      if (car.finish != null||Math.abs(lift(car)-lift(p))>3) continue
+      if (car.finish != null || Math.abs(lift(car) - lift(p)) > 3) continue
       if (Math.abs(p.x - car.x) > 10 || Math.abs(p.z - car.z) > 10) continue
       const half = (car.length ?? 4.1) * 0.5 - 0.95
       const end = clamp(
@@ -267,14 +268,18 @@ export function drive(p, input, dt, world, traffic = []) {
   )
   p.v = forward
   if (world.height) {
-    const rise = world.height(p.x + Math.sin(p.yaw), p.z - Math.cos(p.yaw)) - world.height(p.x, p.z)+lift(p,p.x+Math.sin(p.yaw))-lift(p)
+    const rise =
+      world.height(p.x + Math.sin(p.yaw), p.z - Math.cos(p.yaw)) -
+      world.height(p.x, p.z) +
+      lift(p, p.x + Math.sin(p.yaw)) -
+      lift(p)
     if (speed > 0.4) p.v -= 9.81 * rise * dt
   }
   const x = p.x,
     z = p.z
   p.x += (Math.sin(p.yaw) * p.v + Math.cos(p.yaw) * p.side) * dt
   p.z += (-Math.cos(p.yaw) * p.v + Math.sin(p.yaw) * p.side) * dt
-  approach(p,x,z)
+  approach(p, x, z)
   collide(p, world, traffic)
   if (p.impact > 2.5) {
     const severity = clamp(((p.impact - 2.5) ** 1.4 * spec.mass) / 235000, 0, 1)
@@ -284,7 +289,7 @@ export function drive(p, input, dt, world, traffic = []) {
   }
   suspension(p, dt, angle, rough)
   // Sample resolved displacement, including lateral slide. Recovery never contributes.
-  const dy = world.height ? world.height(p.x, p.z) - world.height(x, z)+lift(p)-lift(p,x) : 0
+  const dy = world.height ? world.height(p.x, p.z) - world.height(x, z) + lift(p) - lift(p, x) : 0
   p.travel = Math.hypot(p.x - x, p.z - z, dy)
   p.dirt = Math.min(1, p.dirt + p.travel * soil)
   const measured = (3.6 * p.travel) / dt
@@ -312,6 +317,7 @@ export function resetToRoad(p, traffic) {
         const a = Math.atan2(p.z - z, p.x - x)
         r = { x: x + 27 * Math.cos(a), z: z + 27 * Math.sin(a), yaw: a }
       }
+    delete p.deck
     Object.assign(p, spot, { x: r.x, z: r.z, yaw: r.yaw + (Math.cos(r.yaw - p.yaw) < 0 ? Math.PI : 0) })
     return
   }
@@ -461,8 +467,8 @@ export function makeTraffic() {
   flow(route, 8, 18)
   flow(lane(southernHighway).concat(lane([...southernHighway].reverse())), 14, 19)
   flow(lane(westHighway).concat(lane([...westHighway].reverse())), 6, 15)
-  const west=rudnya.filter(([x])=>x<-3100)
-  flow(lane(west).concat(lane([...west].reverse())),22,20)
+  const west = rudnya.filter(([x]) => x < -3100)
+  flow(lane(west).concat(lane([...west].reverse())), 22, 20)
   cars.forEach((car, id) => {
     if (id % 19 === 9) {
       car.type = 'truck'
@@ -548,7 +554,7 @@ export function moveTraffic(cars, player, stepTime, time = 0, frame = 0, rivals 
       const gap = ahead - 1.2 - ((car.length ?? 4.1) + (other.length ?? 4.1)) / 2
       limit = Math.min(limit, Math.sqrt(Math.max(0, gap * 10)))
     }
-    if(Math.abs(lift(player)-lift(car))<3)yieldTo(player)
+    if (Math.abs(lift(player) - lift(car)) < 3) yieldTo(player)
     if (rivals) for (const r of rivals) if (r.finish === null) yieldTo(r)
     for (let i = -1; i <= 1; i++)
       for (let j = -1; j <= 1; j++) {
@@ -561,7 +567,8 @@ export function moveTraffic(cars, player, stepTime, time = 0, frame = 0, rivals 
       ? car.yaw + Math.atan2(Math.sin(heading - car.yaw), Math.cos(heading - car.yaw)) * Math.min(1, dt * 12)
       : heading
     const step = Math.min(dist, car.v * dt)
-    car.dirt=Math.min(1,(car.dirt??0)+step*(player.wet>.3?.00022:.00005));car.x += ux * step
+    car.dirt = Math.min(1, (car.dirt ?? 0) + step * (player.wet > 0.3 ? 0.00022 : 0.00005))
+    car.x += ux * step
     car.z += uz * step
     if (step >= dist) {
       car.step = (car.step + 1) % car.path.length

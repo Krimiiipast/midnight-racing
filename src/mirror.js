@@ -1,4 +1,4 @@
-import {lift} from './overpass.js'
+import { lift } from './overpass.js'
 import * as T from 'three'
 import { elevation } from './roads.js'
 
@@ -29,8 +29,8 @@ export function rearView(renderer, scene) {
         c = Math.cos(p.yaw),
         x = p.x + s * 16,
         z = p.z + c * 16
-      rear.position.set(p.x + s, elevation(p.x, p.z)+lift(p) + 1.55, p.z + c)
-      rear.lookAt(x, elevation(x, z)+lift(p,x) + 0.84, z)
+      rear.position.set(p.x + s, elevation(p.x, p.z) + lift(p) + 1.55, p.z + c)
+      rear.lookAt(x, elevation(x, z) + lift(p, x) + 0.84, z)
       const wet = water.visible
       model.visible = water.visible = false
       renderer.setRenderTarget(texture)

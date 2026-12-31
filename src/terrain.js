@@ -27,6 +27,7 @@ const paths = roads.map(({ path, w, surface }) => {
     line,
     surface,
     w,
+    path,
     cross,
     minX: Math.min(...xs) - 14,
     maxX: Math.max(...xs) + 14,
@@ -79,6 +80,45 @@ function surface(x, z, res) {
         c.stroke(p.line)
       }
     }
+    // Sample patch and crack positions in road space, so crossing a tile
+    // boundary never seeds a second pattern or moves a repair.
+    for (const { path, w } of nearby) {
+      if (w < 9) continue
+      for (let j = 1; j < path.length; j++) {
+        const [a, b] = path[j - 1],
+          [u, v] = path[j]
+        if (
+          Math.max(a, u) < x - 12 ||
+          Math.min(a, u) > x + size + 12 ||
+          Math.max(b, v) < z - 12 ||
+          Math.min(b, v) > z + size + 12
+        )
+          continue
+        const random = randomSeed(Math.floor(a * 7129 + b * 323)),
+          len = Math.hypot(u - a, v - b)
+        for (let i = 8 + random() * 14; i < len; i += 12 + random() * (w < 12 ? 19 : 56)) {
+          c.save()
+          c.translate(a + ((u - a) * i) / len, b + ((v - b) * i) / len)
+          c.rotate(Math.atan2(v - b, u - a))
+          c.translate(0, (random() - 0.5) * w * 0.77)
+          if (random() < 0.55) {
+            const width = 1 + random() * 4
+            c.fillStyle = '#24252878'
+            c.fillRect(0, -1, width, 2)
+            c.fillStyle = '#67666b66'
+            c.fillRect(0.12, -0.84, width - 0.24, 1.67)
+          } else {
+            c.beginPath()
+            c.moveTo(0, 0)
+            for (let k = 0; k < 15; k++) c.lineTo(k * 0.23, random() * 0.72 - 0.36)
+            c.lineWidth = 0.14
+            c.strokeStyle = '#10161e99'
+            c.stroke()
+          }
+          c.restore()
+        }
+      }
+    }
     c.strokeStyle = '#e3d4b8'
     for (const { line, w } of nearby)
       if (w > 14) {
@@ -88,7 +128,12 @@ function surface(x, z, res) {
     c.setLineDash([4, 5])
     c.lineWidth = 0.25
     c.strokeStyle = '#e7dcb6'
-    for (const { line, w } of nearby) if (w > 8) c.stroke(line)
+    for (const { line, w } of nearby)
+      if (w > 8) {
+        c.strokeStyle = w < 12 ? '#dcd0b68a' : '#eee7c7'
+        c.stroke(line)
+      }
+    c.strokeStyle = '#eee7c7'
     for (const { cross } of nearby) for (const lane of cross) c.stroke(lane)
     c.setLineDash([])
     for (const l of lots) {
@@ -134,7 +179,9 @@ function tile(x, z, grain, res, sky) {
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>
-    diffuseColor.rgb *= .78 + texture2D(bumpMap,vMapUv * 13.).rgb * 2.45;`,
+    vec3 grainDetail = texture2D(bumpMap,vMapUv * 13.).rgb;
+    vec3 repair = texture2D(bumpMap, vMapUv.yx * 3.).rgb;
+    diffuseColor.rgb *= .74 + grainDetail * 2.45 + repair*.62;`,
       )
       .replace(
         '#include <envmap_fragment>',
@@ -142,7 +189,8 @@ function tile(x, z, grain, res, sky) {
       vec3 base=outgoingLight;
       #include <envmap_fragment>
       float mask=1.-smoothstep(.013,.073,abs(diffuseColor.r-diffuseColor.b));
-      outgoingLight=mix(base,outgoingLight,mask);
+      float puddle=1.-smoothstep(.043,.097,repair.g);
+      outgoingLight=mix(base,outgoingLight,mask*(.16+.63*puddle));
     `,
       )
   }
@@ -153,23 +201,25 @@ function tile(x, z, grain, res, sky) {
 }
 export function terrain(scene, grain, sky) {
   const loaded = new Map()
-  let lastX, lastZ, lastRange
-  return (p, range, night, wet, reflections) => {
+  let lastX, lastZ, lastRange, lastRes
+  return (p, range, night, wet, reflections, quality = 1) => {
+    const res = [384, range < 200 ? 384 : range < 300 ? 512 : 768, 1024][quality]
     for (const tile of loaded.values()) {
-      tile.material.reflectivity = reflections === 0 ? 0 : wet * 0.19 + 0.016
+      tile.material.reflectivity = reflections === 0 ? 0 : wet * 0.13 + 0.009
       tile.material.shininess = 14 + wet * 49
       tile.material.color.setScalar(1 - wet * 0.21)
       tile.material.specular.setScalar(0.032 + wet * 0.17)
     }
 
-    if (lastRange === range && Math.hypot(p.x - lastX, p.z - lastZ) < 22) return
+    if (lastRange === range && lastRes === res && Math.hypot(p.x - lastX, p.z - lastZ) < 22) return
+    lastRes = res
     lastX = p.x
     lastZ = p.z
     lastRange = range
     const near = (x, z) =>
       Math.hypot(Math.max(0, Math.abs(x - p.x) - 96), Math.max(0, Math.abs(z - p.z) - 96))
     for (const [key, m] of loaded)
-      if (near(m.position.x, m.position.z) > range + 84 || m.userData.range !== range) {
+      if (near(m.position.x, m.position.z) > range + 84 || m.userData.res !== res) {
         scene.remove(m)
         m.geometry.dispose()
         m.material.map.dispose()
@@ -182,8 +232,8 @@ export function terrain(scene, grain, sky) {
           z = (Math.floor(p.z / size) + j) * size
         const key = x * 10000 + z
         if (inCore(x + 96, z + 96) || loaded.has(key) || near(x + 96, z + 96) > range + 45) continue
-        const mesh = tile(x, z, grain, range < 200 ? 384 : range < 300 ? 512 : 768, sky)
-        mesh.userData.range = range
+        const mesh = tile(x, z, grain, res, sky)
+        mesh.userData.res = res
         loaded.set(key, mesh)
         scene.add(mesh)
       }

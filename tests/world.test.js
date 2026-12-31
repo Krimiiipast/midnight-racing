@@ -38,7 +38,10 @@ test('all rural road centrelines and traffic lanes are clear of scenery', () => 
     check([...path, path[0]])
 })
 test('recovery avoids roundabout islands and bridges meet the road surface', () => {
-  for(const x of [0,-275,412]){assert.equal(elevation(x,quay),1.74);assert.equal(elevation(x,quay+32),0)}
+  for (const x of [0, -275, 412]) {
+    assert.equal(elevation(x, quay), 1.74)
+    assert.equal(elevation(x, quay + 32), 0)
+  }
   for (const [x, z] of circles) {
     const p = { ...spawn(), x: x + 14, z }
     resetToRoad(p, [])
