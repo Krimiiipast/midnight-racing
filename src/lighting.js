@@ -1,3 +1,4 @@
+import {lift} from './overpass.js'
 import * as T from 'three'
 import {elevation} from './roads.js'
 import {haze} from './textures.js'
@@ -56,7 +57,7 @@ export function vehicleLights(scene){
    const s=Math.sin(c.yaw),b=Math.cos(c.yaw)
    const [fx,fy,fz,rx,ry,rz]=lenses[c.spec?.id]??c.model?.userData.lenses??[.68,.65,2.32,.66,.79,2.34]
    const tone=lampColors[c.tintLight??0]
-   const y=(driver?(c.lift??0)-(c.ride??0)+(c.bounce??0):0)
+   const y=lift(c)+(driver?(c.lift??0)-(c.ride??0)+(c.bounce??0):0)
    function point(side,h,along,hue,size,intensity=1){
     if(n>=glow.instanceMatrix.count||driver&&bumper)return
     const x=c.x+b*side+s*along,z=c.z+s*side-b*along
@@ -81,7 +82,7 @@ export function vehicleLights(scene){
     const beam=beams[index+(driver&&k===1?1:0)]
     const x=c.x+b*fx*k+s*fz,z=c.z+s*fx*k-b*fz
     beam.position.set(x,elevation(x,z)+fy+y,z)
-    beam.target.position.set(x+s*15,elevation(x+s*15,z-b*15)-.45,z-b*15)
+    beam.target.position.set(x+s*15,elevation(x+s*15,z-b*15)+lift(c,x+s*15)-.45,z-b*15)
     beam.angle=c.fogLamps?.65:.42
     beam.intensity=driver?(on?108:45):80
     beam.color.setHex(c.fogLamps?0xffdb96:tone)

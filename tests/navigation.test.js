@@ -44,3 +44,32 @@ test('race gates avoid traffic islands and sudden U-turns at southern junctions'
   const express = courses.find((c) => c.id === 'south')
   assert.ok(express.total > 4000 && express.total < 4400)
 })
+import {span,approach,lift} from '../src/overpass.js'
+import {districtAt} from '../src/navigation.js'
+import {raceTraffic} from '../src/competition.js'
+test('the R-120 overpass has separate heights and GPS uses the ramps to change levels',()=>{
+ const upper={x:span.x+161,z:span.z,yaw:-Math.PI/2}
+ for(let i=160;i>=0;i--){
+  upper.x=span.x+i
+  approach(upper,upper.x+1,upper.z)
+ }
+ assert.equal(lift(upper),7.6)
+ const lower={x:span.x,z:span.z,yaw:0}
+ approach(lower,lower.x,lower.z+1)
+ assert.equal(lift(lower),0)
+ const r=directions({x:span.x+50,z:span.z},{x:span.x,z:span.z-45})
+ assert.ok(r.length>400)
+ const d=directions({x:span.x+230,z:span.z},{x:span.x-230,z:span.z})
+ assert.equal(d.length,460)
+ for(const c of courses.filter(c=>c.closed)){
+   assert.ok(c.total>3700)
+   assert.deepEqual(raceTraffic([{id:0}],c,[]),[])
+ }
+})
+test('real district names and streets in the former channel',()=>{
+ assert.equal(districtAt({x:0,z:-400}),'Заднепровский район')
+ assert.equal(districtAt({x:0,z:-200}),'Ленинский район')
+ assert.equal(districtAt({x:809,z:178}),'Промышленный район')
+ const r=directions({x:695,z:315},{x:1010,z:296})
+ assert.ok(r.length<340)
+})

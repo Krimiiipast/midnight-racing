@@ -1,3 +1,4 @@
+import {span} from './overpass.js'
 import { roadsX, roadsZ, clamp } from './drive.js'
 import { roads, circles, border } from './roads.js'
 
@@ -41,6 +42,7 @@ function network() {
       const u = (x * t.dz - z * t.dx) / det,
         v = (x * s.dz - z * s.dx) / det
       if (u >= 0 && u <= 1 && v >= 0 && v <= 1) {
+        if(Math.abs(s.a.x+u*s.dx-span.x)<1&&Math.abs(s.a.z+u*s.dz-span.z)<1)continue
         s.cuts.push(u)
         t.cuts.push(v)
       }
@@ -140,6 +142,10 @@ export const inMap = (x, z) =>
   x <= (z > 4500 ? border.east : z > 1000 ? 2590 : 1700) &&
   z <= (x > 820 ? border.south : border.z)
 export const zones = [
+ ['Рудня',-9000,-1460,-7500,-490],
+ ['Рудня · Слобода',-9000,-490,-7500,1460],
+ ['Голынки',-6550,-1050,-5800,0],
+ ['Витебское направление',-7500,-1460,-3100,1460],
   ['Южный автодром', 4080, 6500, 4800, 7260],
   ['Починок', 3050, 6500, 4800, 8350],
   ['Тракт на Починок', 900, 4720, 4800, 8350],
@@ -171,6 +177,8 @@ export const zones = [
 export const zoneAt = (p) =>
   zones.find(([, x, z, a, b]) => p.x >= x && p.z >= z && p.x <= a && p.z <= b)?.[0] ?? 'Окрестности'
 export const streets = [
+ ['Р-120 · Рудня',-4220,-220,.13],['Р-120 · Смоленск',-6890,-661,.39],
+ ['Западный обход',-7460,-1200,-.1],['Рудня · Торговая площадь',-8490,-835,0],
   ['Починок', 3700, 7400, 0],
   ['Цыбульники', 1280, 4180, 0.25],
   ['Р-120 · на Починок', 2645, 5660, 1.48],

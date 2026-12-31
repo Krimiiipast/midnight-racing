@@ -82,7 +82,7 @@ export function gridSlot(course, total, slot) {
 
 // Only draw distance is a graphics option. Physical opponents see the same cars.
 export function raceTraffic(all, course, grid) {
-  if (course.id === 'autodrome') return []
+  if (course.closed||course.id === 'autodrome') return []
   const wide = ['sprint0', 'bridges', 'final', 'banks', 'carbon'].includes(course.id)
   const count = wide ? 10 : course.total > 1800 ? 4 : grid.length > 5 ? 5 : 7
   return all.filter((t) => (t.id % 10 < count || t.type) && Math.hypot(t.x - course.x, t.z - course.z) > 55)
