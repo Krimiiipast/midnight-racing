@@ -1,3 +1,4 @@
+import { lift } from './overpass.js'
 import { clamp, damp } from './drive.js'
 
 // Intersect the actual camera boom with the expanded footprint of each obstacle.
@@ -62,7 +63,7 @@ export function chase() {
         const rise = view === 3 ? 0.48 : p.spec.height * 0.91
         const s = Math.sin(p.yaw),
           c = -Math.cos(p.yaw),
-          height = world.height ?? (() => 0)
+          height = (x, z) => (world.height?.(x, z) ?? 0) + lift(p, x)
         const x = p.x + s * dist,
           z = p.z + c * dist
         camera.position.set(x, height(x, z) + rise + (p.bounce ?? 0) * 0.32, z)
@@ -85,7 +86,7 @@ export function chase() {
           clear = boom(p.x, p.z, dx, dz, clear, [{ x: car.x, z: car.z, w: 2 * s + c, d: 2 * c + s }])
         }
       distance = Math.min(clear, damp(distance, clear, 8, dt))
-      const ground = world.height ?? (() => 0)
+      const ground = (x, z) => (world.height?.(x, z) ?? 0) + lift(p, x)
       const y = ground(p.x, p.z)
       let h =
         y + Math.max(0.7, [2.5, 3.98, 0, 0, 3.3, 1.63][view] + tilt) + Math.max(0, 4.3 - distance) * 0.95

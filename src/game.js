@@ -1,8 +1,10 @@
+import { vehicleLights } from './lighting.js'
+import { conditions } from './weather.js'
 import { raceTraffic } from './competition.js'
 import { municipal } from './transit.js'
 import { rearView } from './mirror.js'
 import { atmosphere, spray } from './weather.js'
-import { zoneAt, streets } from './navigation.js'
+import { zoneAt, districtAt, streets } from './navigation.js'
 import { terrain } from './terrain.js'
 import { elevation, alignSlope, inCore } from './roads.js'
 import * as T from 'three'
@@ -96,7 +98,8 @@ export async function createGame(onShop) {
   const stream = terrain(scene, groundMap, sky)
   const water = puddles(groundMap)
   scene.add(water)
-  const reflectLights = lightTrails(scene)
+  const reflectLights = lightTrails(scene),
+    lamps = vehicleLights(scene)
   const player = spawn(),
     followCam = chase(),
     allTraffic = makeTraffic().concat(municipal())
@@ -143,7 +146,7 @@ export async function createGame(onShop) {
     config.mirror = on
     $('#rear').hidden = !on
   }
-  let weather, lighting
+  let weather, lighting, lastDistrict
   const skyEffects = atmosphere(scene, ambient, sun, forest, streetLight)
   function configure(q, light = 'night', difficulty = 1, sky = 'cloud', settings = {}) {
     config = settings
@@ -153,6 +156,7 @@ export async function createGame(onShop) {
     freeTraffic = allTraffic.filter((t) => t.type || t.id % 10 < [4, 8, 10][config.density ?? 1])
     events.difficulty = difficulty
     events.quality = q
+    events.modelQuality = config.modelQuality ?? 1
     lighting = light
     weather = sky
     skyEffects.configure(q, config.reflection)
@@ -200,7 +204,7 @@ export async function createGame(onShop) {
     const { x, z } = player
     sun.target.position.set(Math.round(x), elevation(x, z), Math.round(z))
     sun.position.copy(sun.target.position).add(new T.Vector3(-42, 65, -40))
-    stream(player, range, ambient.intensity < 1.24, player.wet, config.reflection)
+    stream(player, range, ambient.intensity < 1.24, player.wet, config.reflection, config.textureQuality ?? 1)
     if (range === lastRange && lastEye.distanceToSquared(camera.position) < 36) return
     lastRange = range
     lastEye.copy(camera.position)
@@ -295,9 +299,15 @@ export async function createGame(onShop) {
       events.active ? [74, 135, 202][config.raceDensity ?? 1] : [126, 174, 220][quality],
       trafficStep * step,
       dt,
+      config.modelQuality ?? 1,
     )
-    displayTraffic(world.parked, player, quality === 0 ? 78 : 122, 0)
-    reflectLights(player, field, quality, config.reflection)
+    displayTraffic(world.parked, player, quality === 0 ? 78 : 122, 0, 0, config.modelQuality ?? 1)
+    const env = conditions(time, raceConditions?.lighting ?? lighting, raceConditions?.weather ?? weather)
+    const auto = env.day < 0.61 || player.wet > 0.25 || env.mist > 0.32
+    player.autoLights = auto
+    player.lit = player.lights ?? auto
+    lamps(player, field, time, auto, quality, config.headlightQuality, followCam.bumper)
+    reflectLights(player, field, quality, config.reflection, auto)
     car.update(player, dt)
     const onRoad =
       roadsX.some((n) => Math.abs(n - player.x) < width(n) / 2) ||
@@ -330,8 +340,9 @@ export async function createGame(onShop) {
     car.root.visible = true
     if (config.mirror) renderMirror(player, car.root, water, dt, config.mirrorQuality ?? 1)
     const kmh = Math.round(player.kmh)
-    const band = player.spec.top / 6
-    const gear = player.v < -0.2 ? 'R' : kmh < 1 ? 'N' : Math.min(6, 1 + Math.floor(kmh / band))
+    const gears = { nsx: 5, mustang: 4, giulia: 8 }[player.spec.id] ?? 6
+    const band = player.spec.top / gears
+    const gear = player.v < -0.2 ? 'R' : kmh < 1 ? 'N' : Math.min(gears, 1 + Math.floor(kmh / band))
     const rpm =
       kmh < 1
         ? 0.09
@@ -359,7 +370,18 @@ export async function createGame(onShop) {
         Math.round(player.damage * 100) +
         '%  ·  F  Ремонт ' +
         money(repairCost(career, player.spec.id))
-      const districtName = zoneAt(player)
+      const districtName = zoneAt(player),
+        district = districtAt(player)
+      if (lastDistrict !== district) {
+        lastDistrict = district
+        const toast = $('#districtToast')
+        toast.textContent = district
+        toast.getAnimations().forEach((a) => a.cancel())
+        toast.animate(
+          [{ opacity: 0 }, { opacity: 1, offset: 0.12 }, { opacity: 1, offset: 0.74 }, { opacity: 0 }],
+          2600,
+        )
+      }
       if (!career.visited.includes(districtName)) {
         career.visited.push(districtName)
         save()
@@ -408,7 +430,9 @@ export async function createGame(onShop) {
       ;[player.front, player.rear, player.sideDamage] = career.panels[player.spec.id]
       const build = buildFor(career, player.spec.id)
       player.spec = tuned(findCar(player.spec.id), build)
-      car.customize(build)
+      player.tintLight = build.lights
+      player.ride = build.stance * 0.025
+      car.customize(build, career.designs?.[player.spec.id])
       scene.add(car.root)
       player.nitro = build.nitro
       car.update(player, 0)
@@ -436,7 +460,13 @@ export async function createGame(onShop) {
       scene.remove(car.root)
       car = factoryCar(spec)
       scene.add(car.root)
-      Object.assign(player, spawn(spec))
+      Object.assign(player, spawn(spec), {
+        stopUntil: 0,
+        hazards: false,
+        turn: 0,
+        lights: undefined,
+        fogLamps: false,
+      })
       player.damage = player.front = career.damage[spec.id] ?? 0
       followCam.reset(0)
       this.applyBuild(false)
@@ -447,7 +477,25 @@ export async function createGame(onShop) {
       chart.target(null)
       time = elapsed = hudTime = trafficTime = trafficFrame = trafficStep = 0
       const fresh = makeTraffic().concat(municipal())
-      allTraffic.forEach((car, i) => Object.assign(car, { pending: 0, wait: 0 }, fresh[i]))
+      allTraffic.forEach((car, i) =>
+        Object.assign(
+          car,
+          {
+            pending: 0,
+            wait: 0,
+            front: 0,
+            rear: 0,
+            sideDamage: 0,
+            damage: 0,
+            dirt: 0,
+            stopUntil: 0,
+            turnUntil: 0,
+            lastSpeed: undefined,
+            lastYaw: undefined,
+          },
+          fresh[i],
+        ),
+      )
     },
   }
 }

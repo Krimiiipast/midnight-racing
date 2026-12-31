@@ -25,6 +25,9 @@ const graphics = [
   'mirror',
   'mirrorQuality',
   'reflection',
+  'headlightQuality',
+  'modelQuality',
+  'textureQuality',
   'trees',
   'shadows',
   'drops',
@@ -218,9 +221,9 @@ $('#models').onchange = async (e) => {
   }
 }
 $('#about').onclick = () => {
-  const body = panel('Midnight Racing 0.6')
+  const body = panel('Midnight Racing 0.7')
   body.innerHTML =
-    '<p>CARBON Evolution · Смоленск и южные трассы</p><p>Выбери профиль и автомобиль. На карте M отметь событие, доедь до флага и нажми E. Победы открывают новые машины и детали для мастерских.</p><p>Карьера хранится в этом браузере. Экспорт JSON доступен в сохранениях.</p><button>Авторы и модели</button>'
+    '<p>CARBON · Custom &amp; World · Смоленск и южные трассы</p><p>Выбери профиль и автомобиль. На карте M отметь событие, доедь до флага и нажми E. Победы открывают новые машины и детали для мастерских.</p><p>Карьера хранится в этом браузере. Экспорт JSON доступен в сохранениях.</p><button>Авторы и модели</button>'
   body.querySelector('button').onclick = () => $('#authors').click()
 }
 document.addEventListener('click', (e) => {
@@ -494,6 +497,14 @@ window.addEventListener('keydown', (e) => {
     keys.add(code)
     if (e.repeat) return
     if (code === 'Escape') showMenu(true)
+    const driver = game.player
+    if (code === 'KeyH') driver.hazards = !driver.hazards
+    if (code === 'KeyL') driver.lights = driver.lights == null ? !driver.autoLights : undefined
+    if (code === 'KeyG') driver.fogLamps = !driver.fogLamps
+    if (code === 'BracketLeft' || code === 'BracketRight') {
+      const turn = code === 'BracketLeft' ? -1 : 1
+      driver.turn = driver.turn === turn ? 0 : turn
+    }
     if (code === 'KeyE' || code === 'Enter') game.accept()
     if (code === 'KeyM') toggleMap()
     if (code === 'KeyX') game.dismiss()

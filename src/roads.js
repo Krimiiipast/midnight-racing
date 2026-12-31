@@ -1,6 +1,5 @@
-export const border = { x: 3100, z: 1460, east: 4800, south: 8350 }
-export const bridges = [-565, 0, 565, 1360, -1000]
-export const river = (z) => 833 + 41 * Math.sin(z * 0.004) + 20 * Math.sin(z * 0.009)
+import { span, lift } from './overpass.js'
+export const border = { x: 9000, z: 1460, east: 4800, south: 8350 }
 export const inCore = (x, z) => Math.max(Math.abs(x), Math.abs(z)) <= 576
 const smooth = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x))
 export const quay = -359
@@ -11,17 +10,16 @@ export function arch(z) {
 export function elevation(x, z) {
   if (Math.abs(x) < 577 && Math.abs(z - quay) < 32) return arch(z)
   const edge = smooth((Math.max(Math.abs(x), Math.abs(z)) - 580) / 260)
-  const valley = smooth((Math.abs(x - river(z)) - 103) / 210)
-  if (!edge || !valley) return 0
+  if (!edge) return 0
   const hills =
     21 +
     14 * Math.sin(x * 0.006 + z * 0.003) +
     10 * Math.cos(z * 0.009 - x * 0.002) +
     6 * Math.sin(x * 0.012) * Math.cos(z * 0.013)
-  let flat = 268 * 268
+  let flat = Math.min(268 * 268, Math.max(0, Math.abs(x - span.x) - 125) ** 2 + (z - span.z) ** 2)
   for (const l of ponds) flat = Math.min(flat, (x - l.x) ** 2 + (z - l.z) ** 2)
   for (const l of lots) flat = Math.min(flat, (x - l.x) ** 2 + (z - l.z) ** 2)
-  return 0.62 * edge * valley * hills * smooth((Math.sqrt(flat) - 98) / 170)
+  return 0.62 * edge * hills * smooth((Math.sqrt(flat) - 98) / 170)
 }
 
 export const circles = [
@@ -30,31 +28,37 @@ export const circles = [
   [1140, 0],
 ]
 export const workshops = [
+  { x: -8200, z: -632, name: 'Рудня · мастерская', site: [-8184, -632] },
   { x: 3631, z: 7580, name: 'Починок · бокс', site: [3646, 7580] },
   { x: 2010, z: 4110, name: 'Пригорское · мастерская', site: [2025, 4110] },
   { x: 4, z: 53, name: 'Центральный бокс', site: [18, 53] },
-  { x: 1140, z: 190, name: 'Гараж за рекой', site: [1162, 190] },
+  { x: 1140, z: 190, name: 'Гараж на востоке', site: [1162, 190] },
   { x: -1009, z: 733, name: 'Западный сервис', site: [-998, 733] },
 ]
 export const stations = [
+  { x: -7850, z: -780, name: 'АЗС · Рудня' },
+  { x: -5450, z: -285, name: 'АЗС · Р-120 Запад' },
   { x: 3620, z: 7290, name: 'АЗС · Починок' },
   { x: 2670, z: 5830, name: 'АЗС · Р-120' },
   { x: 192, z: 215, name: 'АЗС · Крупской' },
   { x: 1510, z: 2790, name: 'АЗС · Рославльское шоссе' },
-  { x: 1140, z: 190 - 38, name: 'АЗС · Заречье' },
+  { x: 1140, z: 190 - 38, name: 'АЗС · Промышленный' },
 ].map((s) => ({ ...s, kind: 'fuel' }))
 export const washes = [
+  [-7850, -780],
   [3620, 7290],
   [1510, 2790],
   [192, 215],
   [2000, 4110],
 ].map(([x, z]) => ({ x: x - 25, z: z + 20, kind: 'wash', name: 'Автомойка' }))
 export const dealers = [
+  { x: -8465, z: -866, name: 'Рудня · автосалон' },
   { x: -1035, z: -451, name: 'Автосалон · Орбита' },
   { x: 1325, z: -581, name: 'Автосалон · Пассаж' },
 ].map((d) => ({ ...d, kind: 'dealer' }))
 export const services = [...workshops, ...stations, ...washes, ...dealers]
 export const ponds = [
+  { x: -6300, z: -937, w: 125, d: 76, name: 'Северный пруд' },
   { x: 1260, z: 4480, w: 95, d: 82, name: 'Пруд' },
   { x: 2920, z: 5450, w: 98, d: 92, name: 'Лесной пруд' },
 ]
@@ -68,22 +72,32 @@ export const lots = [
   { x: -1060, z: -435, w: 151, d: 116, name: 'ТЦ «Орбита»' },
   { x: 1300, z: -565, w: 159, d: 126, name: 'ТЦ «Пассаж»' },
   { x: -1020, z: 760, w: 83, d: 90, name: 'Западный сервис' },
-  { x: 1140, z: 190, w: 88, d: 92, name: 'Гараж за рекой' },
+  { x: 1140, z: 190, w: 88, d: 92, name: 'Гараж на востоке' },
   { x: 3620, z: 7580, w: 95, d: 76, name: 'Починок · бокс' },
   { x: 3620, z: 7290, w: 98, d: 92, name: 'АЗС · Починок' },
   { x: 2670, z: 5830, w: 97, d: 90, name: 'АЗС · Р-120' },
   { x: 1300, z: 4225, w: 83, d: 80, name: 'Цыбульники' },
   { x: 3760, z: 7280, w: 98, d: 94, name: 'Починок · рынок' },
+  { x: 913, z: 178, w: 148, d: 121, name: 'ТЦ «Восток»' },
+  { x: -5450, z: -285, w: 94, d: 80, name: 'Западная стоянка' },
+  { x: -6110, z: -530, w: 84, d: 79, name: 'Голынки' },
+  { x: -7850, z: -780, w: 95, d: 85, name: 'Рудня · въезд' },
+  { x: -8200, z: -632, w: 92, d: 78, name: 'Рудня · сервис' },
+  { x: -8490, z: -850, w: 158, d: 125, name: 'ТЦ «Линия»' },
+  { x: -8370, z: -320, w: 94, d: 86, name: 'Слобода' },
   { x: 275, z: 968, w: 161, d: 122, name: 'Южный парк' },
 ]
 export const secrets = [
   { x: -1450, z: -925, name: 'Каменный маяк' },
   { x: 1420, z: 1050, name: 'Забытая обсерватория' },
   { x: -653, z: 1195, name: 'Лесная часовня' },
-  { x: 695, z: -835, name: 'Причал' },
+  { x: 695, z: -835, name: 'Смотровая площадка' },
 ]
 export const places = [
   ...secrets,
+  { x: -6110, z: -530, name: 'Голынки' },
+  { x: -8200, z: -850, name: 'Рудня' },
+  { x: -4590, z: -240, name: 'Западный путепровод' },
   { x: 3760, z: 7280, name: 'Рынок Починка' },
   { x: 1300, z: 4225, name: 'Цыбульники' },
   { x: 4300, z: 7100, name: 'Южный автодром' },
@@ -96,13 +110,43 @@ export const places = [
   { x: -2680, z: 165, name: 'Гнёздово' },
   { x: -1850, z: 1130, name: 'Михновка' },
   { x: -340, z: 60, name: 'Крепость' },
-  { x: 697, z: 315, name: 'Набережная' },
+  { x: 697, z: 315, name: 'Бульвар' },
 ]
 
 // Roads are expressed in world metres. Round over bends without moving the endpoints.
 // These junctions also serve as road endpoints. Keep them on both
 // centrelines instead of rounding one branch away from the other.
 const junctions = new Set([
+  '-4360,-240',
+  '-4820,-240',
+  '-4590,-400',
+  '-4590,-80',
+  '-5450,-360',
+  '-6110,-530',
+  '-6920,-680',
+  '-7850,-850',
+  '-8200,-850',
+  '-8490,-850',
+  '-8200,-490',
+  '-8020,-1080',
+  '-8640,-1090',
+  '-8650,-570',
+  '-8370,-320',
+  '-7760,-290',
+  '-6380,-580',
+  '-5960,-471',
+  '1000,0',
+  '1000,-565',
+  '801,0',
+  '695,-260',
+  '1000,-255',
+  '695,315',
+  '1010,296',
+  '809,178',
+  '839,-270',
+  '843,340',
+  '1000,-920',
+  '695,-835',
   '-2300,760',
   '-1480,100',
   '-1350,325',
@@ -206,7 +250,74 @@ road(8, [-2130, 10], [-2280, 198], [-2350, 550])
 road(13, [-1270, 540], [-1470, 710], [-1640, 820], [-1850, 1130])
 road(11, [-2350, 550], [-2300, 760], [-2050, 905], [-1850, 1130], [-1530, 1210], [-1150, 990], [-1020, 760])
 road(7, [-1850, 1130], [-1950, 1190], [-2080, 1080], [-2220, 1100], [-2300, 760])
-for (const z of bridges.slice(0, 3)) road(17, [565, z], [1050, z], [1510, z])
+// West-northwest toward Golynki and Rudnya. Keep services off the through lanes.
+road(
+  20,
+  [-2680, 165],
+  [-3080, 95],
+  [-3370, -70],
+  [-3770, -35],
+  [-4100, -202],
+  [-4360, -240],
+  [-4820, -240],
+  [-5180, -352],
+  [-5450, -360],
+  [-5730, -388],
+  [-5960, -471],
+  [-6110, -530],
+  [-6380, -580],
+  [-6660, -525],
+  [-6920, -680],
+  [-7390, -736],
+  [-7650, -850],
+  [-7850, -850],
+  [-8200, -850],
+  [-8490, -850],
+  [-8710, -850],
+)
+export const rudnya = roads.at(-1).path
+road(12, [-4590, -400], [-4590, -80])
+for (const k of [-1, 1])
+  for (const j of [-1, 1])
+    road(
+      10,
+      [-4590 + k * 230, -240],
+      [-4590 + k * 142, -240 + j * 33],
+      [-4590 + k * 36, -240 + j * 129],
+      [-4590, -240 + j * 160],
+    )
+road(11, [-5450, -360], [-5450, -285], [-5730, -212], [-5960, -471])
+road(9, [-5960, -471], [-6035, -707], [-6250, -770], [-6380, -580])
+road(8, [-6110, -530], [-6140, -307], [-6480, -339], [-6380, -580])
+road(7, [-4590, -80], [-4590, 211], [-5020, 385], [-5360, 147], [-5450, -285])
+road(13, [-6920, -680], [-7100, -1060], [-7480, -1225], [-8020, -1080], [-8640, -1090], [-8710, -850])
+road(14, [-7850, -850], [-7850, -780], [-7830, -569], [-7760, -290], [-7390, -306], [-6920, -680])
+road(12, [-8020, -1080], [-8200, -850], [-8200, -632], [-8200, -490], [-8370, -320])
+road(11, [-8710, -850], [-8650, -570], [-8200, -490], [-7760, -290])
+road(10, [-8650, -570], [-8740, -350], [-8600, -212], [-8370, -320], [-7990, -120], [-7760, -290])
+road(10, [-8640, -1090], [-8380, -1250], [-8020, -1080], [-7850, -850])
+road(10, [-8490, -850], [-8470, -700], [-8650, -570])
+road(9, [-8200, -490], [-8050, -682], [-8040, -819], [-7850, -850])
+// Reclaimed eastern corridor. The north side follows the rail yards, then
+// the avenue bends past the shopping square into the southern neighbourhood.
+road(
+  16,
+  [695, -835],
+  [864, -758],
+  [881, -565],
+  [839, -270],
+  [805, -108],
+  [801, 0],
+  [809, 178],
+  [843, 340],
+  [918, 565],
+)
+road(11, [695, -260], [839, -270], [1000, -255])
+road(12, [695, 315], [843, 340], [1010, 296])
+road(10, [565, 425], [640, 466], [754, 480], [843, 340])
+road(10, [809, 178], [913, 178], [949, 174], [1010, 296])
+road(9, [839, -270], [956, -416], [1000, -565])
+for (const z of [-565, 0, 565]) road(17, [565, z], [1050, z], [1510, z])
 road(
   12,
   [695, -835],
@@ -438,6 +549,8 @@ export function closest(x, z, list = segments) {
   return best
 }
 export function outerDistrict(x, z) {
+  if (x < -7500) return 'Рудня'
+  if (x < -3100) return Math.abs(x + 6110) < 360 ? 'Голынки' : 'Р-120 · Витебское направление'
   if (x < -1700) return z < 450 ? 'Гнёздово' : z < 840 ? 'Краснинский выезд' : 'Михновка'
   if (z > 6500) return x > 4080 ? 'Южный автодром' : 'Починок'
   if (z > 4720) return 'Р-120'
@@ -445,25 +558,27 @@ export function outerDistrict(x, z) {
   if (z > 3890) return 'Пригорское'
   if (z > 3440) return 'Вербовка'
   if (z > 1450) return x > 1740 && z < 2700 ? 'Богородицкое' : z > 2300 ? 'Рославльское шоссе' : 'Южный выезд'
-  if (Math.abs(x - river(z)) < 145) return 'Днепровская набережная'
-  if (x > 980) return z < 0 ? 'Заречный' : 'Сосновый бор'
+  if (x > 620)
+    return z < quay ? 'Заднепровский район' : x > 930 && z > 0 ? 'Сосновый бор' : 'Промышленный район'
   if (z < -600) return 'Северные высоты'
   if (x < -580) return z > 360 ? 'Малиновка' : 'Красный тракт'
   return 'Южные холмы'
 }
 
-export function alignSlope(model, { x, z, yaw }) {
+export function alignSlope(model, vehicle) {
+  const { x, z, yaw } = vehicle
+  const height = (x, z) => elevation(x, z) + lift(vehicle, x)
   const s = Math.sin(yaw),
     c = Math.cos(yaw)
-  const grade = (a, b) => Math.atan((elevation(x + a, z + b) - elevation(x - a, z - b)) * 0.5)
+  const grade = (a, b) => Math.atan((height(x + a, z + b) - height(x - a, z - b)) * 0.5)
   model.rotation.set(grade(s, -c), -yaw, grade(c, s), 'YXZ')
-  model.position.y = elevation(x, z)
+  model.position.y = height(x, z)
 }
 
 export const badges = [
   { x: -275, z: 130, name: 'Стена' },
   { x: 124, z: -415, name: 'Башня' },
-  { x: 695, z: 402, name: 'Днепр' },
+  { x: 695, z: 402, name: 'Сквер' },
   { x: 1510, z: 2860, name: 'Магистраль' },
   { x: 2000, z: 4030, name: 'Село' },
 ]

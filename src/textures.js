@@ -39,6 +39,12 @@ export function asphalt() {
       c.ellipse(rand() * w, rand() * h, rand() * 38, rand() * 13, rand() * 6.28, 0, Math.PI * 2)
       c.fill()
     }
+    for (let i = 0; i < 14; i++) {
+      const a = rand() * w,
+        b = rand() * h
+      c.fillStyle = i % 2 ? '#151d251b' : '#a7acb111'
+      c.fillRect(a, b, 24 + rand() * 128, 2 + rand() * 44)
+    }
     for (let i = 0; i < 45; i++) {
       c.beginPath()
       let x = rand() * w,

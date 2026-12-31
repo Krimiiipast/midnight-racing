@@ -162,7 +162,7 @@ export const courses = [
   route('circuit', 'Два круга', 'Кольцо', [...lap, ...lap, lap[0]], 'first'),
   route(
     'bridges',
-    'Два берега',
+    'Восточная дуга',
     'Спринт',
     [
       [565, -565],
@@ -498,6 +498,36 @@ export const courses = [
     ],
     'series',
     { minimum: 630, lighting: 'night' },
+  ),
+  itinerary(
+    'rudnya',
+    'Витебский тракт',
+    'Закрытая трасса',
+    [
+      [-3080, 95],
+      [-4360, -240],
+      [-6110, -530],
+      [-6920, -680],
+      [-7850, -850],
+      [-8490, -850],
+    ],
+    'series',
+    { closed: true },
+  ),
+  itinerary(
+    'bypass',
+    'Западный обход',
+    'Закрытая трасса',
+    [
+      [-8710, -850],
+      [-8640, -1090],
+      [-8020, -1080],
+      [-6920, -680],
+      [-6110, -530],
+      [-4820, -240],
+    ],
+    'first',
+    { closed: true },
   ),
   route('autodrome', 'Южный автодром', 'Два круга', [...circuitSouth, ...circuitSouth.slice(1)], 'series'),
 ]

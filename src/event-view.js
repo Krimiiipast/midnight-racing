@@ -1,3 +1,4 @@
+import { wear } from './wear.js'
 import { badge } from './performance.js'
 import { eligibility } from './competition.js'
 import { prize, money, profile, buildFor } from './profile.js'
@@ -153,7 +154,7 @@ export function raceView(scene, events, player, followCam, onShop) {
     rivals.forEach((r, i) => {
       const dist = Math.hypot(player.x - r.x, player.z - r.z)
       if (r.finish !== null || dist > [100, 152, 190][events.quality]) return
-      const far = dist > 53
+      const far = dist > [34, 52, 84][events.modelQuality ?? 1]
       const key = course.police ? 'patrol' + i : [r.spec.id, r.color, r.kit, far].join('-')
       if (!bots.has(key)) {
         const bot = course.police ? patrol() : roadCar(r.spec, r.color, r.kit, far)
@@ -163,6 +164,7 @@ export function raceView(scene, events, player, followCam, onShop) {
       const car = bots.get(key)
       car.visible = true
       car.flash?.(time + i)
+      wear(car, r, far)
       roll(car, r.v, dt)
       car.position.set(r.x, 0, r.z)
       alignSlope(car, r)
