@@ -1,3 +1,4 @@
+import {design,designPrice} from './design.js'
 import { catalog, fleet } from './fleet.js'
 const key = 'mr-career-v4'
 export const series = [
@@ -32,6 +33,8 @@ export const costs = {
   front: [0, 420, 820],
   rear: [0, 420, 820],
   skirts: [0, 400, 700],
+  hood:[0,420,710],arches:[0,380,660],grille:[0,230,390],pipes:[0,320,580],stance:[0,240,410],
+  tint:[0,180,270],lights:[0,260,480],trim:[0,220,330],
   nitro: [0, 900, 1750],
   engine: [0, 1850, 4200],
   brakes: [0, 760, 1650],
@@ -62,9 +65,10 @@ export function profile(data = {}) {
   const stats = {}
   for (const name of ['seconds', 'meters', 'wins', 'races', 'duels', 'income', 'record'])
     stats[name] = value(data.stats?.[name])
-  const builds = {}
+  const builds = {}, designs={}
   for (const car of catalog) {
     const raw = data.builds?.[car.id]
+    if(data.designs?.[car.id])designs[car.id]=design(data.designs[car.id])
     if (raw && typeof raw === 'object')
       builds[car.id] = Object.fromEntries(
         Object.entries(raw).filter(
@@ -100,7 +104,7 @@ export function profile(data = {}) {
     found: list('found'),
     done: list('done'),
     achievements: list('achievements'),
-    builds,
+    builds,designs,
     selected: catalog.some((c) => c.id === data.selected) ? data.selected : 'coupe',
   }
 }
@@ -233,9 +237,9 @@ export function buyCar(p, id) {
   return true
 }
 export const repairCost = (p, id) => Math.ceil(600 * p.damage[id])
-export function quote(p, id, draft, fix = false) {
+export function quote(p, id, draft, fix = false, appearance) {
   if (!p.owned.includes(id)) return Infinity
-  let total = fix ? repairCost(p, id) : 0
+  let total = (fix ? repairCost(p, id) : 0)+designPrice(p.designs?.[id],appearance)
   for (const [k, n] of Object.entries(draft)) {
     if (
       !Object.hasOwn(costs, k) ||
@@ -248,8 +252,8 @@ export function quote(p, id, draft, fix = false) {
   }
   return total
 }
-export function install(p, id, draft, fix = false) {
-  const total = quote(p, id, draft, fix)
+export function install(p, id, draft, fix = false,appearance) {
+  const total = quote(p, id, draft, fix,appearance)
   if (!Number.isFinite(total) || total > p.cash) return false
   p.cash -= total
   if (fix) {
@@ -258,6 +262,7 @@ export function install(p, id, draft, fix = false) {
   }
   for (const [k, n] of Object.entries(draft))
     if (n && !p.purchases.includes(item(id, k, n))) p.purchases.push(item(id, k, n))
+  if(appearance)(p.designs??={})[id]=design(appearance)
   p.builds[id] = { ...draft }
   return true
 }
@@ -327,6 +332,14 @@ export const parts = {
   front: ['Передний бампер', ['Заводской'], ['Сплиттер', 'courier'], ['Гран туризмо', 'drift']],
   rear: ['Задний бампер', ['Заводской'], ['Диффузор', 'first'], ['Трек', 'master']],
   skirts: ['Пороги', ['Заводские'], ['Аэро', 'clock'], ['Карбон', 'series']],
+  hood:['Капот',['Заводской'],['Жабры'],['Воздухозаборник']],
+  arches:['Арки',['Заводские'],['Кромка'],['Расширение']],
+  grille:['Решётка',['Заводская'],['Ламели'],['Вертикальная']],
+  pipes:['Выхлоп',['Заводской'],['Двойной'],['Квадро']],
+  trim:['Акцент',['Нет'],['Буксирное кольцо'],['Канарды']],
+  stance:['Клиренс',['Заводской'],['−25 мм'],['−50 мм']],
+  tint:['Тонировка',['Заводская'],['Дымчатая'],['Ночная']],
+  lights:['Оптика',['Заводская'],['Лёд'],['Янтарь']],
   engine: ['Двигатель', ['Штатный'], ['Впуск', 'first'], ['Турбо', 'pro']],
   brakes: ['Тормоза', ['Штатные'], ['Вентилируемые', 'courier'], ['Керамика', 'known']],
   suspension: ['Подвеска', ['Штатная'], ['Спорт', 'first'], ['Трек', 'veteran']],

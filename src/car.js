@@ -1,3 +1,5 @@
+import {bodyKit,lampColors} from './body-kit.js'
+import {paintSurface} from './finish.js'
 import { fleet } from './fleet.js'
 import { parts } from './profile.js'
 import { alignSlope } from './roads.js'
@@ -130,6 +132,10 @@ function tire(style) {
       ).rotation.z = Math.PI / 2
     }
     cylinder(0.22, 0.012, metal(0x777a7b, 0.7, 0.42), side * 0.154)
+    for(let i=0;i<18;i++){
+      const a=i*Math.PI/9
+      part(wheel,new T.CylinderGeometry(.008,.008,.008,5),black,side*.162,.183*Math.cos(a),.183*Math.sin(a)).rotation.z=Math.PI/2
+    }
     const spokes = [8, 5, 16][style]
     for (let i = 0; i < spokes; i++) {
       const a = (i * Math.PI * 2) / spokes
@@ -211,22 +217,6 @@ export function buildCar(spec, forTraffic = false) {
     clearcoat: 0.76,
     clearcoatRoughness: 0.18,
   })
-  const grime = { value: 0 }
-  paintwork.onBeforeCompile = (shader) => {
-    shader.uniforms.grime = grime
-    shader.vertexShader =
-      'varying vec3 localPos;\n' +
-      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nlocalPos=position;')
-    shader.fragmentShader =
-      'varying vec3 localPos;uniform float grime;\n' +
-      shader.fragmentShader.replace(
-        '#include <color_fragment>',
-        `#include <color_fragment>
-      float grain=fract(sin(dot(floor(localPos*52.),vec3(13.71,23.18,7.99)))*1554.3);
-      float dirtAmount=grime*(0.39+grain*0.65)*(1.-smoothstep(.32,1.35,localPos.y));
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.18,.098,.044),dirtAmount);`,
-      )
-  }
   paintwork.map = lacquer()
   paintwork.roughnessMap = paintwork.map
   paintwork.envMapIntensity = 1.38
@@ -587,10 +577,26 @@ export function buildCar(spec, forTraffic = false) {
     part(fire, new T.ConeGeometry(0.126, 0.92, 12), blue, s * 0.73, 0.222, 2.88).rotation.x = Math.PI / 2
   }
   fire.visible = false
+  const finish=paintSurface(spec,[paintwork])
+  const kit=bodyKit(spec,body,wheels,belt,nose+.074)
+  const wingColor=metal(spec.color),kitColor=metal(spec.color)
+  for(const {group,key} of extras)for(const m of group.children)
+    if(m.material===paintwork||m.material===black)m.material=key==='wing'?wingColor:kitColor
+  let ride=0,lightColor=lampColors[0]
   let style = -1
-  function customize(build) {
-    paintwork.color.setHex(parts.body[1 + build.body][2] ?? spec.color)
-    alloy.color.setHex(parts.metal[1 + build.metal][2])
+  function customize(build,look) {
+    const colors=look?.colors??{},base=parts.body[1+build.body][2]??spec.color
+    finish.apply(look,base)
+    const main=colors.body??base
+    wingColor.color.set(colors.wing??(build.wing===2?0x171b23:main))
+    kitColor.color.set(colors.kit??main)
+    alloy.color.set(colors.rims??parts.metal[1+build.metal][2])
+    kit(build,colors,main)
+    windows.opacity=[.63,.8,.93][build.tint??0]
+    ride=(build.stance??0)*.025
+    lightColor=lampColors[build.lights??0]
+    headlights.color.setHex(lightColor)
+    for(const beam of beams)beam.material.color.setHex(lightColor)
     for (const { group, key, n } of extras) group.visible = build[key] === n
     if (style === build.wheels) return
     style = build.wheels
@@ -688,13 +694,13 @@ export function buildCar(spec, forTraffic = false) {
     scuffs.visible = p.rear > 0.065
     noseChips.visible = p.front > 0.065
     smoke.visible = p.damage >= 0.72
-    headlights.color.setHex(p.front > 0.54 ? 0x343338 : 0xfff3d9)
+    headlights.color.setHex(p.front > 0.54 ? 0x343338 : lightColor)
     beams.forEach((beam, i) => (beam.visible = p.front < (i ? 0.55 : 0.24)))
   }
   function update(p, dt) {
     time += dt
     damage(p)
-    grime.value = p.dirt ?? 0
+    finish.soil(p.dirt)
     cracks.visible = p.damage > 0.43
     fire.visible = !!p.boost
     fire.children[1].visible = p.nitro === 2
@@ -725,7 +731,7 @@ export function buildCar(spec, forTraffic = false) {
     body.rotation.x = p.pitch ?? 0
     body.position.y = T.MathUtils.damp(
       body.position.y,
-      (p.bounce ?? 0) -
+      (p.bounce ?? 0) -ride-
         (p.spec.suspension ?? 0) * 0.017 +
         Math.sin(p.z * 1.28 + p.x) * Math.min(0.012, Math.abs(p.v) * 0.00057),
       18,

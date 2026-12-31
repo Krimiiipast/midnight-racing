@@ -408,7 +408,7 @@ export async function createGame(onShop) {
       ;[player.front, player.rear, player.sideDamage] = career.panels[player.spec.id]
       const build = buildFor(career, player.spec.id)
       player.spec = tuned(findCar(player.spec.id), build)
-      car.customize(build)
+      car.customize(build,career.designs?.[player.spec.id])
       scene.add(car.root)
       player.nitro = build.nitro
       car.update(player, 0)

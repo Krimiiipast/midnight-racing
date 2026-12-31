@@ -1,3 +1,5 @@
+import {bodyKit,lampColors} from './body-kit.js'
+import {paintSurface} from './finish.js'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { modelBytes } from './imports.js'
@@ -65,9 +67,19 @@ export async function importedCar(spec) {
   root.add(smoke)
   let last = -1,
     base = spec.color
-  function customize(build) {
+  const finish=paintSurface(spec,materials.get('paint')??[])
+  const kit=bodyKit(spec,body,wheels)
+  let ride=0,tint=.58
+  function customize(build,look) {
     base = parts.body[1 + build.body][2] ?? spec.color
-    for (const m of materials.get('rim') ?? []) m.color.setHex(parts.metal[1 + build.metal][2])
+    const colors=look?.colors??{}
+    finish.apply(look,base)
+    ride=(build.stance??0)*.025
+    tint=[.51,.74,.92][build.tint??0]
+    last=-1
+    kit(build,colors,colors.body??base)
+    for(const m of materials.get('light')??[])m.emissive.setHex(lampColors[build.lights??0])
+    for (const m of materials.get('rim') ?? []) m.color.set(colors.rims??parts.metal[1 + build.metal][2])
   }
   function update(p, dt) {
     root.position.x = p.x
@@ -82,16 +94,16 @@ export async function importedCar(spec) {
     }
     body.rotation.z = p.roll ?? 0
     body.rotation.x = p.pitch ?? 0
-    body.position.y = -(p.spec.suspension ?? 0) * 0.016 + (p.bounce ?? 0)
+    body.position.y = -ride-(p.spec.suspension ?? 0) * 0.016 + (p.bounce ?? 0)
     fire.visible = !!p.boost
     smoke.visible = p.damage > 0.72
     smoke.position.set(0, 1.25 + 0.32 * Math.sin(performance.now() * 0.005), -1.42)
-    for (const m of materials.get('paint') ?? []) m.color.setHex(base).lerp(mud, p.dirt ?? 0)
+    finish.soil(p.dirt)
     for (const m of materials.get('rear') ?? []) m.emissive.setHex(p.brake ? 0xff2211 : 0x8c0504)
     if (last === p.damage) return
     last = p.damage
     for (const m of materials.get('light') ?? []) m.emissiveIntensity = p.front > 0.37 ? 0 : 1
-    for (const m of materials.get('glass') ?? []) m.opacity = 0.58 + p.damage * 0.35
+    for (const m of materials.get('glass') ?? []) m.opacity = Math.min(.98,tint + p.damage * .25)
     for (const [pos, orig] of panels) {
       for (let i = 0; i < pos.count; i++) {
         const x = orig[3 * i],
@@ -108,6 +120,6 @@ export async function importedCar(spec) {
       pos.needsUpdate = true
     }
   }
-  const mud = new T.Color(0x6c4a29)
+
   return { root, update, customize }
 }

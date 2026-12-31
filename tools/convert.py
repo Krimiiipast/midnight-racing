@@ -79,6 +79,8 @@ def kind(o, m):
         return "caliper"
     if "carbon" in k:
         return "carbon"
+    if k.startswith("coloured"):
+        return "trim"
     if "red" in k or "tail_lig" in k or "back main" in k:
         return "rear"
     if "amber" in k:
@@ -110,7 +112,6 @@ def maps(o, m):
             "Mechanicals": ("Mechanicals_D.png", "Mechanicals_N.png"),
             "INT_Stickers": ("INT_Stickers.png", "INT_Stickers_NM.png"),
             "Brake_Caliper": ("Caliper.png", "Brake_Caliper_N.png"),
-            "Head_Lights": ("Details_D.png", "Details_N.png"),
             "INT_Belt": ("Cintura_COLOR.png", "Cintura_COLOR_NM.png"),
         }.get(m, (None, None))
     if d == "2021":
@@ -134,7 +135,7 @@ def maps(o, m):
             return ("AlfaRomeo_GiuliaGTAm_2021_Wheel1A_DiffuseAOSO.png", None)
     if d == "toyota":
         key = m.split(".")[0]
-        if key == "Wheel2A":
+        if key in ("Wheel2A", "DISK1", "DISK2"):
             return ("Porsche_RWB993_1993_Wheel2A_DiffuseAOSO.png", "Porsche_RWB993_1993_Wheel2A_Normal.png")
         if key in [
             "InteriorA",
