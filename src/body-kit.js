@@ -11,6 +11,33 @@ const mounts = {
   alfa155: [0.85, 0.755, 1.04, 1.83, 2.12, 2.09, 0.38],
   giulia: [0.921, 0.94, 1.03, 1.89, 2.23, 2.24, 0.56],
 }
+// Front reach at 0, 20, 40, 60, 70, 80 and 85 cm from the centreline.
+// Last two dimensions give the sill's outboard edge and mounting height.
+const contours = {
+  nsx: [[2.21, 2.2, 2.17, 2.08, 2.03, 1.93, 1.85], 0.86, 0.139],
+  mustang: [[2.21, 2.21, 2.19, 2.18, 2.14, 2.11, 1.84], 0.793, 0.225],
+  alfa155: [[2.22, 2.21, 2.19, 2.15, 2.12, 2.05, 1.87], 0.849, 0.132],
+  supra: [[2.26, 2.25, 2.21, 2.12, 2.06, 1.96, 1.93], 0.93, 0.137],
+  giulia: [[2.34, 2.31, 2.24, 2.27, 2.18, 2.1, 2.03], 0.926, 0.116],
+}
+function splitter(points, width, depth, thickness) {
+  const g = new T.BoxGeometry(width * 2, thickness, depth, 48, 1, 1)
+  const p = g.attributes.position
+  const stations = [0, 0.2, 0.4, 0.6, 0.7, 0.8, 0.85]
+  for (let i = 0; i < p.count; i++) {
+    const x = Math.abs(p.getX(i))
+    const k = Math.max(0, stations.findIndex((d) => d >= x) - 1)
+    const reach = T.MathUtils.lerp(
+      points[k],
+      points[k + 1],
+      (x - stations[k]) / (stations[k + 1] - stations[k]),
+    )
+    p.setZ(i, p.getZ(i) - reach)
+    p.setY(i, p.getY(i) + 0.026 * (x / width) ** 4)
+  }
+  g.computeVertexNormals()
+  return g
+}
 const material = (color, metalness = 0.5, roughness = 0.3) =>
   new T.MeshStandardMaterial({ color, metalness, roughness })
 const dark = material(0x161b23, 0.27, 0.39),
@@ -112,23 +139,27 @@ export function bodyKit(spec, body, hubs, deck, hood) {
             shape(new T.CircleGeometry(0.058, 20), dark, x, 0.205, tail + 0.109)
           }
         if (!spec.local) continue
-        if (b.skirts)
-          box(
-            b.skirts === 2 ? dark : paint,
-            s * width,
-            0.134,
-            -0.02,
-            0.108,
-            0.096 + b.skirts * 0.028,
-            Math.abs(hubs[2].position.z - hubs[0].position.z) - 0.67,
-          )
-        if (b.front) box(paint, s * (width - 0.108), 0.215, -nose + 0.125, 0.19, 0.15, 0.46, 0, 0.19 * s)
+        if (b.skirts) {
+          const [, edge, height] = contours[spec.id]
+          const length = Math.abs(hubs[2].position.z - hubs[0].position.z) - 0.74
+          const mid = (hubs[2].position.z + hubs[0].position.z) / 2
+          const skirt = new RoundedBoxGeometry(0.13, 0.086, length, 4, 0.037)
+          const p = skirt.attributes.position
+          for (let i = 0; i < p.count; i++) {
+            const end = ((p.getZ(i) * 2) / length) ** 4
+            p.setY(i, p.getY(i) + 0.036 * end)
+            p.setX(i, p.getX(i) + s * 0.025 * end)
+          }
+          skirt.computeVertexNormals()
+          shape(skirt, b.skirts === 2 ? dark : paint, s * (edge - 0.032), height + 0.012, mid)
+          box(dark, s * (edge + 0.007), height - 0.028, mid, 0.086, 0.02, length - 0.04)
+        }
         if (b.rear)
           box(paint, s * (width - 0.165), floor + 0.038, tail - 0.178, 0.205, 0.152, 0.39, 0, -0.29 * s)
         if (b.wing === 1) box(wing, s * width * 0.69, top - 0.084, z, 0.078, 0.208, 0.122, 0.18)
         if (b.wing === 2) {
           box(dark, s * width * 0.64, top + 0.08, z, 0.052, 0.52, 0.105, 0.27)
-          box(wing, s * (width + 0.04), top + 0.315, z, 0.042, 0.21, 0.39, 0.06)
+          box(wing, s * (width + 0.04), top + 0.299, z, 0.042, 0.171, 0.39, 0.06)
         }
       }
       if (b.arches)
@@ -159,16 +190,18 @@ export function bodyKit(spec, body, hubs, deck, hood) {
           b.wing === 1 ? 0.146 : 0.27,
           sporty ? 0.11 : 0.03,
         )
-      if (b.front)
-        box(
-          b.front === 2 ? dark : paint,
+      if (b.front) {
+        const [profile, , height] = contours[spec.id]
+        const extent = spec.id === 'mustang' ? 0.814 : 0.847
+        shape(splitter(profile, extent, 0.174, 0.058), paint, 0, height + 0.014, 0.068)
+        shape(
+          splitter(profile, extent, 0.138, 0.022),
+          dark,
           0,
-          0.127,
-          -nose + 0.046,
-          width * 2 + 0.03,
-          0.075,
-          0.22 + b.front * 0.083,
+          height - 0.024,
+          b.front === 2 ? -0.022 : 0.019,
         )
+      }
       if (b.rear) {
         const valance = new RoundedBoxGeometry(width * 1.84, 0.132, 0.304, 5, 0.048)
         const pos = valance.attributes.position
@@ -176,7 +209,7 @@ export function bodyKit(spec, body, hubs, deck, hood) {
         valance.computeVertexNormals()
         shape(valance, paint, 0, floor - 0.024, tail - 0.073)
         for (let j = -b.rear; j <= b.rear; j++)
-          box(dark, j * 0.195, floor - 0.032, tail - 0.04, 0.026, 0.172, 0.29, 0.12)
+          box(dark, j * 0.195, floor - 0.015, tail - 0.04, 0.026, 0.122, 0.29, 0.12)
       }
     })
     if (spec.local && b.wheels)

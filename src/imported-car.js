@@ -99,7 +99,7 @@ export async function importedCar(spec) {
     }
     body.rotation.z = p.roll ?? 0
     body.rotation.x = p.pitch ?? 0
-    body.position.y = -ride - (p.spec.suspension ?? 0) * 0.016 + (p.bounce ?? 0)
+    body.position.y = -Math.max(ride, (p.spec.suspension ?? 0) * 0.016) + (p.bounce ?? 0)
     fire.visible = !!p.boost
     smoke.visible = p.damage > 0.72
     smoke.position.set(0, 1.25 + 0.32 * Math.sin(performance.now() * 0.005), -1.42)
