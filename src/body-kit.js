@@ -18,6 +18,20 @@ const dark = material(0x161b23, 0.27, 0.39),
 export const lampColors = [0xfff3d9, 0xa7ddff, 0xffae33]
 export function bodyKit(spec, body, hubs, deck, hood) {
   const [width, h, top, z, nose, tail, pipe] = mounts[spec.id] ?? [0.995, hood, deck, 2.02, 2.36, 2.35, 0.73]
+  // The wheel face can sit outside the nominal fender on wide-body models.
+  const offsets = hubs.map((hub) => {
+    const dir = Math.sign(hub.position.x)
+    let outer = 0
+    if (spec.local)
+      hub.traverse((m) => {
+        if (!m.isMesh) return
+        m.geometry.computeBoundingBox()
+        const box = m.geometry.boundingBox
+        outer = Math.max(outer, dir > 0 ? box.max.x : -box.min.x)
+      })
+    return dir * (outer + 0.005)
+  })
+  const floor = spec.id === 'mustang' ? 0.282 : spec.id === 'nsx' ? 0.197 : 0.17
   const sporty = spec.height < 1.32
   const paint = material(spec.color),
     wing = material(spec.color),
@@ -73,7 +87,7 @@ export function bodyKit(spec, body, hubs, deck, hood) {
       if (b.hood === 1)
         for (const s of [-1, 1])
           for (let i = 0; i < 5; i++)
-            box(dark, s * 0.38, h + 0.018 + i * 0.009, -1.62 + i * 0.071, 0.29, 0.042, 0.063, 0.22)
+            box(dark, s * 0.38, h + i * 0.009, -1.62 + i * 0.071, 0.27, 0.025, 0.059, 0.22)
       if (b.hood === 2) {
         box(paint, 0, h + 0.062, -1.47, 0.66, 0.126, 0.52, -0.088)
         box(dark, 0, h + 0.084, -1.733, 0.56, 0.056, 0.03)
@@ -109,9 +123,11 @@ export function bodyKit(spec, body, hubs, deck, hood) {
             Math.abs(hubs[2].position.z - hubs[0].position.z) - 0.67,
           )
         if (b.front) box(paint, s * (width - 0.108), 0.215, -nose + 0.125, 0.19, 0.15, 0.46, 0, 0.19 * s)
-        if (b.rear) box(paint, s * (width - 0.09), 0.2, tail - 0.09, 0.21, 0.122, 0.39, 0, -0.17 * s)
+        if (b.rear)
+          box(paint, s * (width - 0.165), floor + 0.038, tail - 0.178, 0.205, 0.152, 0.39, 0, -0.29 * s)
+        if (b.wing === 1) box(wing, s * width * 0.69, top - 0.084, z, 0.078, 0.208, 0.122, 0.18)
         if (b.wing === 2) {
-          box(dark, s * width * 0.64, top + 0.138, z, 0.052, 0.4, 0.105, 0.27)
+          box(dark, s * width * 0.64, top + 0.08, z, 0.052, 0.52, 0.105, 0.27)
           box(wing, s * (width + 0.04), top + 0.315, z, 0.042, 0.21, 0.39, 0.06)
         }
       }
@@ -138,7 +154,7 @@ export function bodyKit(spec, body, hubs, deck, hood) {
           0,
           top + (b.wing === 2 ? 0.328 : 0.02),
           z,
-          width * 2 + 0.08,
+          width * (b.wing === 1 ? 1.77 : 2.08),
           0.067,
           b.wing === 1 ? 0.146 : 0.27,
           sporty ? 0.11 : 0.03,
@@ -154,14 +170,19 @@ export function bodyKit(spec, body, hubs, deck, hood) {
           0.22 + b.front * 0.083,
         )
       if (b.rear) {
-        box(paint, 0, 0.146, tail - 0.041, width * 2, 0.104, 0.25)
-        for (let j = -b.rear; j <= b.rear; j++) box(dark, j * 0.195, 0.145, tail, 0.026, 0.172, 0.29, 0.12)
+        const valance = new RoundedBoxGeometry(width * 1.84, 0.132, 0.304, 5, 0.048)
+        const pos = valance.attributes.position
+        for (let i = 0; i < pos.count; i++) pos.setZ(i, pos.getZ(i) - 0.185 * (pos.getX(i) / width) ** 2)
+        valance.computeVertexNormals()
+        shape(valance, paint, 0, floor - 0.024, tail - 0.073)
+        for (let j = -b.rear; j <= b.rear; j++)
+          box(dark, j * 0.195, floor - 0.032, tail - 0.04, 0.026, 0.172, 0.29, 0.12)
       }
     })
     if (spec.local && b.wheels)
       for (const hub of hubs)
         make(hub, (shape, box) => {
-          const x = Math.sign(hub.position.x) * (width - Math.abs(hub.position.x) + 0.008)
+          const x = offsets[hubs.indexOf(hub)]
           const r = hub.position.y * 0.674
           shape(new T.CylinderGeometry(r, r, 0.017, 32), dark, x, 0, 0, 0, 0, Math.PI / 2)
           for (let i = 0; i < (b.wheels === 1 ? 5 : 12); i++) {

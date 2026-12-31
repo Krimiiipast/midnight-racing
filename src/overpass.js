@@ -33,7 +33,7 @@ export function approach(c, oldX, oldZ) {
     c.side = 0
   }
 }
-export function buildSpan({ box, neon, label }) {
+export function buildSpan({ box, neon, label, deck }) {
   for (let a = -160; a < 160; a += 4) {
     const x = span.x + a + 2,
       z = span.z,
@@ -41,7 +41,7 @@ export function buildSpan({ box, neon, label }) {
     const angle = Math.atan((rise(x + 2) - rise(x - 2)) / 4)
     const slab = (color, h, offset, w, d, len = 4.05) =>
       box(color, x, y + h, z + offset, len, w, d, 0, 0, angle)
-    slab(0x454449, -0.31, 0, 0.68, 20)
+    deck(x, y - 0.31, z, 4.05, 0.68, 20, 0, 0, angle)
     slab(0xf8e8bc, 0.048, 0, 0.02, 0.22)
     if (Math.abs(a + 2) > 13) slab(0x777779, -y * 0.5 - 0.26, 0, y + 0.34, 19.5)
     for (const k of [-1, 1]) {

@@ -36,6 +36,7 @@ export function outskirts({
   species,
   lamp,
   lightPool = () => {},
+  deck = box,
 }) {
   const rand = randomSeed(821)
   world.height = elevation
@@ -56,7 +57,7 @@ export function outskirts({
     white = 0xeedbc1,
     brick = 0xad5443
   const neon = (...args) => add(block, bright, ...args)
-  buildSpan({ box, neon, label })
+  buildSpan({ box, neon, label, deck })
   lineScenery({ box, detail, label, neon })
   label('ДЕПО № 3', '#973f2a', -204, 7.23, 494.4, 9)
   function solid(color, x, y, z, w, h, d) {

@@ -67,6 +67,9 @@ export const challenges = {
 export function profile(data = {}) {
   const list = (k) =>
     Array.isArray(data[k]) ? [...new Set(data[k].filter((x) => typeof x === 'string'))] : []
+  const migrated = (key, aliases) => [
+    ...new Set(list(key).map((v) => (Object.hasOwn(aliases, v) ? aliases[v] : v))),
+  ]
   const value = (n, def = 0) => (Number.isFinite(n) && n >= 0 && n <= Number.MAX_SAFE_INTEGER ? n : def)
   const stats = {}
   for (const name of ['seconds', 'meters', 'wins', 'races', 'duels', 'income', 'record'])
@@ -104,30 +107,17 @@ export function profile(data = {}) {
     purchases: list('purchases'),
     claimed: list('claimed'),
     discoveries: list('discoveries'),
-    tokens: [...new Set(list('tokens').map((v) => new Map(Object.entries({ Днепр: 'Сквер' })).get(v) ?? v))],
-    visited: [
-      ...new Set(
-        list('visited').map(
-          (v) =>
-            new Map(
-              Object.entries({
-                Заднепровье: 'Заднепровский район',
-                Ленинский: 'Ленинский район',
-                Промышленный: 'Промышленный район',
-                Заречный: 'Северная промзона',
-                Набережная: 'Восточный бульвар',
-              }),
-            ).get(v) ?? v,
-        ),
-      ),
-    ],
+    tokens: migrated('tokens', { Днепр: 'Сквер' }),
+    visited: migrated('visited', {
+      Заднепровье: 'Заднепровский район',
+      Ленинский: 'Ленинский район',
+      Промышленный: 'Промышленный район',
+      Заречный: 'Северная промзона',
+      Набережная: 'Восточный бульвар',
+    }),
     damage: Object.fromEntries(catalog.map((c) => [c.id, Math.min(1, value(data.damage?.[c.id]))])),
     wins: list('wins'),
-    found: [
-      ...new Set(
-        list('found').map((v) => new Map(Object.entries({ Причал: 'Смотровая площадка' })).get(v) ?? v),
-      ),
-    ],
+    found: migrated('found', { Причал: 'Смотровая площадка' }),
     done: list('done'),
     achievements: list('achievements'),
     builds,

@@ -1,3 +1,4 @@
+import { span } from './overpass.js'
 import * as T from 'three'
 import { surfaces, roads, lots, circles, elevation, inCore } from './roads.js'
 import { paint } from './textures.js'
@@ -136,6 +137,14 @@ function surface(x, z, res) {
     c.strokeStyle = '#eee7c7'
     for (const { cross } of nearby) for (const lane of cross) c.stroke(lane)
     c.setLineDash([])
+    // No false junction markings on the road beneath the deck.
+    if (x <= span.x + 14 && x + size >= span.x - 14 && z <= span.z + 15 && z + size >= span.z - 15) {
+      c.fillStyle = '#414246'
+      c.fillRect(span.x - 12, span.z - 14, 24, 28)
+      c.fillStyle = '#ddceac'
+      for (const dx of [-6, 6]) c.fillRect(span.x + dx, span.z - 14, 0.25, 28)
+      for (const dz of [-12, -3, 6]) c.fillRect(span.x, span.z + dz, 0.26, 4)
+    }
     for (const l of lots) {
       c.fillStyle = '#565558'
       c.fillRect(l.x - l.w / 2, l.z - l.d / 2, l.w, l.d)

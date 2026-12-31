@@ -194,6 +194,10 @@ export function atlas(world, p, events) {
       c.drawImage(background, (x + border.x) / 3, (z + border.z) / 3, 544 / 3, 544 / 3, x, z, 544, 544)
     } else {
       c.drawImage(background, -border.x, -border.z, background.width * 3, background.height * 3)
+      if (zoom < 0.12) {
+        for (const r of roads)
+          if (r.w > 9) path(c, r.path, (r.w > 14 ? 1.5 : 0.85) / zoom, r.w > 14 ? '#bdd0d3' : '#77939f')
+      }
       for (const [name, x, z, a, b] of zones) {
         if (zone === name) {
           c.fillStyle = '#87dbff22'
@@ -216,11 +220,11 @@ export function atlas(world, p, events) {
         for (const [name, x, z] of [
           ['СМОЛЕНСК', 0, -650],
           ['ГОЛЫНКИ', -6110, -930],
-          ['РУДНЯ', -8300, -1110],
+          ['РУДНЯ', -8490, -1100],
           ['ПОЧИНОК', 3670, 7450],
           ['ПРИГОРСКОЕ', 2040, 4170],
         ])
-          caption(c, x, z, name, 0, '#92eee2', 11)
+          caption(c, x, z + (distance({ x, z }, p) * zoom < 45 ? 26 / zoom : 0), name, 0, '#92eee2', 11)
       }
       for (const [name, x, z, a] of streets)
         if (zoom > 0.46 || (zoom > 0.16 && (z > 1450 || x < -3100))) caption(c, x, z, name, a, '#f1e2bd', 11)

@@ -460,7 +460,13 @@ export async function createGame(onShop) {
       scene.remove(car.root)
       car = factoryCar(spec)
       scene.add(car.root)
-      Object.assign(player, spawn(spec))
+      Object.assign(player, spawn(spec), {
+        stopUntil: 0,
+        hazards: false,
+        turn: 0,
+        lights: undefined,
+        fogLamps: false,
+      })
       player.damage = player.front = career.damage[spec.id] ?? 0
       followCam.reset(0)
       this.applyBuild(false)
@@ -471,7 +477,25 @@ export async function createGame(onShop) {
       chart.target(null)
       time = elapsed = hudTime = trafficTime = trafficFrame = trafficStep = 0
       const fresh = makeTraffic().concat(municipal())
-      allTraffic.forEach((car, i) => Object.assign(car, { pending: 0, wait: 0 }, fresh[i]))
+      allTraffic.forEach((car, i) =>
+        Object.assign(
+          car,
+          {
+            pending: 0,
+            wait: 0,
+            front: 0,
+            rear: 0,
+            sideDamage: 0,
+            damage: 0,
+            dirt: 0,
+            stopUntil: 0,
+            turnUntil: 0,
+            lastSpeed: undefined,
+            lastYaw: undefined,
+          },
+          fresh[i],
+        ),
+      )
     },
   }
 }

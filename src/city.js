@@ -769,7 +769,11 @@ export function buildCity(scene, trees, sky) {
         }
       }
     }
+  const deckBlock = block.clone()
+  const uv = deckBlock.attributes.uv
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * 4) / 1152, (uv.getY(i) * 20) / 1152)
   outskirts({
+    deck: (...args) => add(deckBlock, road.material, 0xffffff, ...args),
     world,
     add,
     box,
