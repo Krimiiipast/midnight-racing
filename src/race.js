@@ -162,7 +162,7 @@ export const courses = [
   route('circuit', 'Два круга', 'Кольцо', [...lap, ...lap, lap[0]], 'first'),
   route(
     'bridges',
-    'Два берега',
+    'Восточная дуга',
     'Спринт',
     [
       [565, -565],

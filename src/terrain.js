@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { surfaces, roads, lots, circles, river, elevation, inCore } from './roads.js'
+import { surfaces, roads, lots, circles, elevation, inCore } from './roads.js'
 import { paint } from './textures.js'
 import { randomSeed } from './drive.js'
 
@@ -116,7 +116,7 @@ function tile(x, z, grain, res, sky) {
   for (let i = 0; i < p.count; i++) {
     const a = x + size / 2 + p.getX(i),
       b = z + size / 2 + p.getZ(i)
-    p.setY(i, Math.abs(a - river(b)) < 59 ? -5 : elevation(a, b))
+    p.setY(i, elevation(a, b))
   }
   g.computeVertexNormals()
   const mat = new T.MeshPhongMaterial({
@@ -152,20 +152,6 @@ function tile(x, z, grain, res, sky) {
   return mesh
 }
 export function terrain(scene, grain, sky) {
-  const water = new T.Mesh(
-    new T.PlaneGeometry(260, 10600),
-    new T.MeshPhongMaterial({
-      color: 0x3e5960,
-      envMap: sky,
-      reflectivity: 0.28,
-      combine: T.MixOperation,
-      bumpMap: grain,
-      bumpScale: 0.24,
-    }),
-  )
-  water.rotation.x = -Math.PI / 2
-  water.position.set(833, -1.7, 3450)
-  scene.add(water)
   const loaded = new Map()
   let lastX, lastZ, lastRange
   return (p, range, night, wet, reflections) => {
@@ -175,7 +161,7 @@ export function terrain(scene, grain, sky) {
       tile.material.color.setScalar(1 - wet * 0.21)
       tile.material.specular.setScalar(0.032 + wet * 0.17)
     }
-    water.material.reflectivity = night ? 0.065 : 0.28
+
     if (lastRange === range && Math.hypot(p.x - lastX, p.z - lastZ) < 22) return
     lastX = p.x
     lastZ = p.z

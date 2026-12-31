@@ -4,7 +4,7 @@ import { raceTraffic } from './competition.js'
 import { municipal } from './transit.js'
 import { rearView } from './mirror.js'
 import { atmosphere, spray } from './weather.js'
-import { zoneAt, streets } from './navigation.js'
+import { zoneAt,districtAt, streets } from './navigation.js'
 import { terrain } from './terrain.js'
 import { elevation, alignSlope, inCore } from './roads.js'
 import * as T from 'three'
@@ -145,7 +145,7 @@ export async function createGame(onShop) {
     config.mirror = on
     $('#rear').hidden = !on
   }
-  let weather, lighting
+  let weather, lighting,lastDistrict
   const skyEffects = atmosphere(scene, ambient, sun, forest, streetLight)
   function configure(q, light = 'night', difficulty = 1, sky = 'cloud', settings = {}) {
     config = settings
@@ -366,7 +366,14 @@ export async function createGame(onShop) {
         Math.round(player.damage * 100) +
         '%  ·  F  Ремонт ' +
         money(repairCost(career, player.spec.id))
-      const districtName = zoneAt(player)
+      const districtName = zoneAt(player),district=districtAt(player)
+      if(lastDistrict!==district){
+        lastDistrict=district
+        const toast=$('#districtToast')
+        toast.textContent=district
+        toast.getAnimations().forEach(a=>a.cancel())
+        toast.animate([{opacity:0},{opacity:1,offset:.12},{opacity:1,offset:.74},{opacity:0}],2600)
+      }
       if (!career.visited.includes(districtName)) {
         career.visited.push(districtName)
         save()

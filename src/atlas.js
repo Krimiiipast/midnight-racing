@@ -1,7 +1,7 @@
 import { eligibility } from './competition.js'
 import { stops } from './transit.js'
 import { directions, zoneAt, zones, streets, distance, inMap } from './navigation.js'
-import { roads, places, services, river, circles, lots, border } from './roads.js'
+import { roads, places, services, circles, lots, border } from './roads.js'
 import { roadsX, roadsZ, width, clamp } from './drive.js'
 
 const $ = (s) => document.querySelector(s)
@@ -34,12 +34,6 @@ function base(world) {
   c.fillStyle = '#344349'
   for (const { x, z, w, d } of world.buildings) c.fillRect(x - w, z - d, w * 2, d * 2)
   c.lineJoin = c.lineCap = 'round'
-  path(
-    c,
-    Array.from({ length: 510 }, (_, i) => [river(i * 20 - 1500), i * 20 - 1500]),
-    123,
-    '#184c68',
-  )
   c.fillStyle = '#17587c'
   c.fillRect(-565, -381, 1130, 44)
   for (const { path: line, w } of roads) path(c, line, w, w <= 8 ? '#dca360' : '#8f9ea3')

@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { directions } from '../src/navigation.js'
-import { roads, places, services, circles, river, bridges } from '../src/roads.js'
-import { spawn } from '../src/drive.js'
+import { roads, places, services, circles, quay } from '../src/roads.js'
+import { spawn,roadsX } from '../src/drive.js'
 test('all road ends, landmarks and services are reachable', () => {
   for (const r of [
     ...roads.flatMap((r) => [r.path[0], r.path.at(-1)]).map(([x, z]) => ({ x, z })),
@@ -17,6 +17,7 @@ test('navigation uses bridges and goes around islands, with direct same-lane nav
     { x: 2000, z: 4110 },
     { x: -1122, z: 27 },
     { x: 1510, z: 0 },
+    {x:124,z:-415},
   ]) {
     const route = directions(spawn(), dest)
     for (const [i, [x, z]] of route.path.slice(1).entries()) {
@@ -25,7 +26,7 @@ test('navigation uses bridges and goes around islands, with direct same-lane nav
         const u = x + ((a - x) * n) / 100,
           v = z + ((b - z) * n) / 100
         assert.ok(!circles.some(([cx, cz]) => Math.hypot(u - cx, v - cz) < 23))
-        if (Math.abs(u - river(v)) < 59) assert.ok(bridges.includes(v))
+        if(Math.abs(v-quay)<21&&Math.abs(u)<565)assert.ok(roadsX.includes(u))
       }
     }
   }

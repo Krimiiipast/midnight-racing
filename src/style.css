@@ -1839,3 +1839,4 @@ strong {
 #passport{margin:.5em 0; font-size:.94em;line-height:1.45;color:#d4e4ed}
 #passport summary{cursor:pointer;color:#68ece0}
 #passport p{white-space:pre-line}
+#districtToast{opacity:0;position:absolute;top:14%;left:50%;transform:translateX(-50%);border-bottom:2px solid #65efdb;padding:.55em 1.8em;background:#08121bd6;color:white;font-size:1.28em;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;pointer-events:none}
