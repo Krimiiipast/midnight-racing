@@ -1,3 +1,4 @@
+import {wear} from './wear.js'
 import { badge } from './performance.js'
 import { eligibility } from './competition.js'
 import { prize, money, profile, buildFor } from './profile.js'
@@ -163,7 +164,7 @@ export function raceView(scene, events, player, followCam, onShop) {
       const car = bots.get(key)
       car.visible = true
       car.flash?.(time + i)
-      roll(car, r.v, dt)
+      wear(car,r,far);roll(car, r.v, dt)
       car.position.set(r.x, 0, r.z)
       alignSlope(car, r)
     })

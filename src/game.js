@@ -1,3 +1,5 @@
+import {vehicleLights} from './lighting.js'
+import {conditions} from './weather.js'
 import { raceTraffic } from './competition.js'
 import { municipal } from './transit.js'
 import { rearView } from './mirror.js'
@@ -96,7 +98,7 @@ export async function createGame(onShop) {
   const stream = terrain(scene, groundMap, sky)
   const water = puddles(groundMap)
   scene.add(water)
-  const reflectLights = lightTrails(scene)
+  const reflectLights = lightTrails(scene),lamps=vehicleLights(scene)
   const player = spawn(),
     followCam = chase(),
     allTraffic = makeTraffic().concat(municipal())
@@ -297,7 +299,12 @@ export async function createGame(onShop) {
       dt,
     )
     displayTraffic(world.parked, player, quality === 0 ? 78 : 122, 0)
-    reflectLights(player, field, quality, config.reflection)
+    const env=conditions(time,raceConditions?.lighting??lighting,raceConditions?.weather??weather)
+    const auto=env.day<.61||player.wet>.25||env.mist>.32
+    player.autoLights=auto
+    player.lit=player.lights??auto
+    lamps(player,field,time,auto,quality,config.headlightQuality,followCam.bumper)
+    reflectLights(player, field, quality, config.reflection,auto)
     car.update(player, dt)
     const onRoad =
       roadsX.some((n) => Math.abs(n - player.x) < width(n) / 2) ||
@@ -408,7 +415,7 @@ export async function createGame(onShop) {
       ;[player.front, player.rear, player.sideDamage] = career.panels[player.spec.id]
       const build = buildFor(career, player.spec.id)
       player.spec = tuned(findCar(player.spec.id), build)
-      car.customize(build,career.designs?.[player.spec.id])
+      player.tintLight=build.lights;player.ride=build.stance*.025;car.customize(build,career.designs?.[player.spec.id])
       scene.add(car.root)
       player.nitro = build.nitro
       car.update(player, 0)

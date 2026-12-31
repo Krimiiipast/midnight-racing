@@ -24,7 +24,7 @@ let animation,
 const graphics = [
   'mirror',
   'mirrorQuality',
-  'reflection',
+  'reflection','headlightQuality',
   'trees',
   'shadows',
   'drops',
@@ -494,6 +494,14 @@ window.addEventListener('keydown', (e) => {
     keys.add(code)
     if (e.repeat) return
     if (code === 'Escape') showMenu(true)
+    const driver=game.player
+    if(code==='KeyH')driver.hazards=!driver.hazards
+    if(code==='KeyL')driver.lights=driver.lights==null?!driver.autoLights:undefined
+    if(code==='KeyG')driver.fogLamps=!driver.fogLamps
+    if(code==='BracketLeft'||code==='BracketRight'){
+      const turn=code==='BracketLeft'?-1:1
+      driver.turn=driver.turn===turn?0:turn
+    }
     if (code === 'KeyE' || code === 'Enter') game.accept()
     if (code === 'KeyM') toggleMap()
     if (code === 'KeyX') game.dismiss()

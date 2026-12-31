@@ -25,3 +25,29 @@ test('imported styles cannot supply arbitrary paths, shader input or unbounded l
  assert.equal(a.layers[0].side,0)
  assert.deepEqual(a.colors,{})
 })
+import {signalsFor} from '../src/lighting.js'
+import {spawn,drive,Obstacles} from '../src/drive.js'
+import {extras,trims} from '../src/fleet.js'
+test('reference trims match optional models and known speed limits',()=>{
+ for(const c of extras){
+  assert.ok(trims[c.id])
+  if(trims[c.id][6])assert.equal(trims[c.id][6],c.top)
+ }
+})
+test('lamps respect auto visibility, braking hold, indicators, reversing and hazard priority',()=>{
+ const c={yaw:0,v:12}
+ assert.equal(signalsFor(c,false,1).on,false)
+ c.v=10;c.yaw=.24
+ assert.deepEqual(signalsFor(c,true,1.05),{on:true,braking:true,blink:1,reverse:false})
+ c.hazards=true;c.v=-1
+ assert.equal(signalsFor(c,true,1.1,true).blink,2)
+ assert.equal(signalsFor(c,true,1.35,true).reverse,true)
+ assert.equal(signalsFor(c,true,1.35,true).blink,0)
+})
+test('rear-end collision damages both cars on the correct panels',()=>{
+ const p=spawn(),world=new Obstacles()
+ p.v=28;p.yaw=0
+ const c={x:p.x,z:p.z-4,yaw:0,v:2}
+ for(let i=0;i<5;i++)drive(p,{left:false,right:false,up:false,down:false,hand:false},1/120,world,[c])
+ assert.ok(p.front>0&&c.rear>0&&c.damage>0)
+})

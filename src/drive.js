@@ -109,7 +109,15 @@ function resolve(p, nx, nz, depth, car) {
     p.side -= impulse * lateral
     if (moving) {
       car.v = Math.max(0, car.v + impulse * (nx * Math.sin(car.yaw) - nz * Math.cos(car.yaw)))
-      if (car.at != null) car.damage = Math.min(1, car.damage + Math.max(0, -hit - 3) * 0.016)
+      
+      const axis=nx*Math.sin(car.yaw)-nz*Math.cos(car.yaw)
+      const part=Math.abs(axis)<.55?'sideDamage':axis>0?'front':'rear'
+      const severity=Math.max(0,-hit-3)*.016
+      if(severity){
+       car.contact=part
+       car[part]=Math.min(1,(car[part]??0)+severity)
+       car.damage=Math.min(1,(car.damage??0)+severity)
+      }
     }
   }
 }
@@ -549,7 +557,7 @@ export function moveTraffic(cars, player, stepTime, time = 0, frame = 0, rivals 
       ? car.yaw + Math.atan2(Math.sin(heading - car.yaw), Math.cos(heading - car.yaw)) * Math.min(1, dt * 12)
       : heading
     const step = Math.min(dist, car.v * dt)
-    car.x += ux * step
+    car.dirt=Math.min(1,(car.dirt??0)+step*(player.wet>.3?.00022:.00005));car.x += ux * step
     car.z += uz * step
     if (step >= dist) {
       car.step = (car.step + 1) % car.path.length

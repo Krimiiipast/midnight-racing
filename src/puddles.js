@@ -60,13 +60,13 @@ export function lightTrails(scene) {
   const pose = new Object3D(),
     white = new Color(0xffe6bc),
     red = new Color(0xff3021)
-  return (player, cars, q, setting) => {
+  return (player, cars, q, setting,auto) => {
     lights.visible = setting !== 0 && player.wet > 0.08
     if (!lights.visible) return
     mat.opacity = 0.62 * player.wet
     let n = 0
-    for (const c of cars) {
-      if (c.finish != null || (c.x - player.x) ** 2 + (c.z - player.z) ** 2 > [40, 56, 78][q] ** 2) continue
+    for (const c of [player,...cars]) {
+      if (!(c===player?c.lit:auto)||c.model===null||c.finish != null || (c.x - player.x) ** 2 + (c.z - player.z) ** 2 > [40, 56, 78][q] ** 2) continue
       const { yaw } = c,
         s = Math.sin(yaw),
         b = Math.cos(yaw)

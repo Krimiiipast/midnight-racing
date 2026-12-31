@@ -1,3 +1,4 @@
+import {wear} from './wear.js'
 import {bodyKit,lampColors} from './body-kit.js'
 import {paintSurface} from './finish.js'
 import { fleet } from './fleet.js'
@@ -738,8 +739,9 @@ export function buildCar(spec, forTraffic = false) {
       dt,
     )
     halo.opacity = (p.brake ? 1 : 0.54) * (0.46 + 0.54 * (p.wet ?? 0))
-    for (const beam of beams) beam.material.opacity = 0.31 + 0.23 * (p.wet ?? 0)
-    lamps.color.setHex(p.brake ? 0xff6542 : 0xff1d0b)
+    headlights.color.setHex(p.lit===false?0x686b78:lightColor)
+    for (const beam of beams) beam.material.opacity = p.lit===false?0:.14+.19*(p.wet??0)
+    lamps.color.setHex(p.brake ? 0xff6542 : p.lit===false?0x77170e:0xff1d0b)
   }
   return { root, update, customize }
 }
@@ -834,7 +836,7 @@ export function roadCar(spec, color, kit = 0, far = false) {
   if (!finishes.has(color)) finishes.set(color, metal(color, 0.53, 0.27))
   const root = new T.Group(),
     data = shells.get(key)
-  root.scale.copy(data.scale)
+  root.scale.copy(data.scale);root.userData.lenses=[.68,.64,2.32*root.scale.z,.65,.76,2.34*root.scale.z]
   attach(root, data.batches, finishes.get(color))
   for (const x of [-0.921, 0.921])
     for (const z of [-1.47, 1.48]) {
@@ -920,7 +922,7 @@ function coach(type, far) {
     box(group, sign, 0, h - 0.49, -half, 0.91, 0.46, 0.085)
   }
   weld(group)
-  return group
+  group.userData.lenses=[.8,.79,half,.82,.8,half];return group
 }
 
 export function trafficPool(scene) {
@@ -974,7 +976,7 @@ export function trafficPool(scene) {
           0,
           car.z - car.v * Math.cos(car.yaw) * lead,
         )
-        alignSlope(car.model, car)
+        alignSlope(car.model, car);wear(car.model,car,dist>54)
         if (!car.type && dist < 53) roll(car.model, car.v, dt)
       }
     }

@@ -99,10 +99,10 @@ export async function importedCar(spec) {
     smoke.visible = p.damage > 0.72
     smoke.position.set(0, 1.25 + 0.32 * Math.sin(performance.now() * 0.005), -1.42)
     finish.soil(p.dirt)
-    for (const m of materials.get('rear') ?? []) m.emissive.setHex(p.brake ? 0xff2211 : 0x8c0504)
+    for (const m of materials.get('rear') ?? []) m.emissive.setHex(p.brake ? 0xff2211 : p.lit===false?0x170102:0x8c0504)
+    for (const m of materials.get('light') ?? []) m.emissiveIntensity = p.front > 0.37 || p.lit===false ? 0 : .46
     if (last === p.damage) return
     last = p.damage
-    for (const m of materials.get('light') ?? []) m.emissiveIntensity = p.front > 0.37 ? 0 : 1
     for (const m of materials.get('glass') ?? []) m.opacity = Math.min(.98,tint + p.damage * .25)
     for (const [pos, orig] of panels) {
       for (let i = 0; i < pos.count; i++) {
